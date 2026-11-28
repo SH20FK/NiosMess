@@ -17,6 +17,7 @@ import 'package:pulse_flutter/services/miniapps/miniapp_e2ee_client.dart';
 import 'package:pulse_flutter/widgets/pulse_loading_indicator.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
+import 'package:webview_windows/webview_windows.dart' as win_wv;
 
 /// Strict Content-Security-Policy blocking all network, frames, plugins, and external scripts.
 const String _kMiniAppSandboxCsp =
@@ -119,6 +120,8 @@ class _MiniAppScreenState extends ConsumerState<MiniAppScreen> {
   MiniAppE2eeClient? _client;
   StreamSubscription<MiniAppTunnelEvent>? _sub;
   WebViewController? _webController;
+  win_wv.WebviewController? _winController;
+  StreamSubscription<dynamic>? _winMsgSub;
   DesktopMiniAppHost? _desktopHost;
   Uri? _desktopUri;
 
@@ -127,11 +130,13 @@ class _MiniAppScreenState extends ConsumerState<MiniAppScreen> {
   String? _errorMessage;
   bool _loading = true;
   bool _isEmbeddedWebViewSupported = false;
+  bool _isWindows = false;
 
   @override
   void initState() {
     super.initState();
     _title = '@${widget.botUsername.replaceFirst(RegExp(r'^@+'), '')}';
+    _isWindows = !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
     _isEmbeddedWebViewSupported = !kIsWeb &&
         (defaultTargetPlatform == TargetPlatform.android ||
             defaultTargetPlatform == TargetPlatform.iOS ||
@@ -214,6 +219,10 @@ class _MiniAppScreenState extends ConsumerState<MiniAppScreen> {
     if (event is MiniAppBundleEvent) {
       final scheme = Theme.of(context).colorScheme;
       final sandboxedHtml = wrapSandboxedMiniAppHtml(event.html, event.user, scheme);
+      if (_isWindows) {
+        unawaited(_openWindowsWebView(sandboxedHtml, event.title));
+        return;
+      }
       if (!_isEmbeddedWebViewSupported) {
         if (kIsWeb) {
           setState(() {
@@ -287,8 +296,74 @@ class _MiniAppScreenState extends ConsumerState<MiniAppScreen> {
       final encoded = jsonEncode(event.data);
       _desktopHost?.dispatchToApp(encoded);
       unawaited(
+        _winController?.executeScript('window.__niosDispatch($encoded);').catchError((_) {}),
+      );
+      unawaited(
         _webController?.runJavaScript('window.__niosDispatch($encoded);').catchError((_) {}),
       );
+    }
+  }
+
+  Future<void> _openWindowsWebView(String sandboxedHtml, String title) async {
+    try {
+      await _winMsgSub?.cancel();
+      await _winController?.dispose();
+      final ctrl = win_wv.WebviewController();
+      await ctrl.initialize();
+      await ctrl.setBackgroundColor(const Color(0xFF101318));
+      _winMsgSub = ctrl.webMessage.listen((dynamic raw) {
+        try {
+          final dynamic msg = raw is String ? jsonDecode(raw) : raw;
+          if (msg is! Map) return;
+          final data = msg['data']?.toString() ?? '';
+          if (msg['channel'] == 'bridge') {
+            _handleBridgeMessage(data);
+          } else if (msg['channel'] == 'control') {
+            _handleControlMessage(data);
+          }
+        } catch (_) {}
+      });
+      const winShim = '''
+<script>
+(function() {
+  function _post(ch, s) {
+    try {
+      if (window.chrome && window.chrome.webview) {
+        window.chrome.webview.postMessage({channel: ch, data: String(s || '')});
+      }
+    } catch (_) {}
+  }
+  window.NiosBridge = { postMessage: function(s) { _post('bridge', s); } };
+  window.NiosControl = { postMessage: function(s) { _post('control', s); } };
+})();
+</script>
+''';
+      final lower = sandboxedHtml.toLowerCase();
+      final headIdx = lower.indexOf('<head>');
+      final winHtml = headIdx != -1
+          ? sandboxedHtml.substring(0, headIdx + 6) +
+              winShim +
+              sandboxedHtml.substring(headIdx + 6)
+          : '$winShim$sandboxedHtml';
+      await ctrl.loadStringContent(winHtml);
+      if (!mounted) {
+        await ctrl.dispose();
+        return;
+      }
+      setState(() {
+        _title = title;
+        _winController = ctrl;
+        _loading = false;
+        _errorCode = null;
+        _errorMessage = null;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _errorCode = 'webview2_error';
+        _errorMessage = 'Не удалось запустить WebView2: $e';
+      });
     }
   }
 
@@ -414,6 +489,8 @@ class _MiniAppScreenState extends ConsumerState<MiniAppScreen> {
   @override
   void dispose() {
     unawaited(_sub?.cancel());
+    unawaited(_winMsgSub?.cancel());
+    unawaited(_winController?.dispose());
     unawaited(_client?.dispose());
     unawaited(_desktopHost?.dispose());
     super.dispose();
@@ -422,8 +499,22 @@ class _MiniAppScreenState extends ConsumerState<MiniAppScreen> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Scaffold(
+    final bool isDesktopWindow = !kIsWeb &&
+        (defaultTargetPlatform == TargetPlatform.windows ||
+            defaultTargetPlatform == TargetPlatform.macOS ||
+            defaultTargetPlatform == TargetPlatform.linux);
+    final botTag = '@${widget.botUsername.replaceFirst(RegExp(r'^@+'), '')}';
+    final scaffold = Scaffold(
       appBar: AppBar(
+        leading: isDesktopWindow
+            ? IconButton(
+                tooltip: 'Назад',
+                icon: const Icon(Icons.arrow_back_rounded),
+                onPressed: () {
+                  if (context.canPop()) context.pop();
+                },
+              )
+            : null,
         title: Row(
           children: <Widget>[
             Expanded(
@@ -460,12 +551,46 @@ class _MiniAppScreenState extends ConsumerState<MiniAppScreen> {
         actions: <Widget>[
           IconButton(
             tooltip: 'Пожаловаться',
-            icon: const Icon(Icons.flag_outlined),
+            icon: const Icon(Icons.more_vert_rounded),
             onPressed: _openReportDialog,
           ),
+          if (isDesktopWindow)
+            IconButton(
+              tooltip: 'Закрыть',
+              icon: const Icon(Icons.close_rounded),
+              onPressed: () {
+                if (context.canPop()) context.pop();
+              },
+            ),
         ],
       ),
       body: _buildBody(scheme),
+      bottomNavigationBar: isDesktopWindow
+          ? Container(
+              height: 28,
+              alignment: Alignment.center,
+              color: scheme.surfaceContainerLow,
+              child: Text(
+                botTag,
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+              ),
+            )
+          : null,
+    );
+    if (!isDesktopWindow) return scaffold;
+    return Material(
+      color: Colors.black54,
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 420, maxHeight: 680),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(20),
+            child: scaffold,
+          ),
+        ),
+      ),
     );
   }
 
@@ -526,6 +651,10 @@ class _MiniAppScreenState extends ConsumerState<MiniAppScreen> {
           ),
         ),
       );
+    }
+    final winCtrl = _winController;
+    if (winCtrl != null) {
+      return win_wv.Webview(winCtrl);
     }
     final desktopUri = _desktopUri;
     if (desktopUri != null) {
