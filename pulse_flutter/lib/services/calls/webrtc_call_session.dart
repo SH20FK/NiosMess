@@ -479,12 +479,18 @@ class WebRtcCallSession {
           _remoteScreenStreams[peerId] = stream;
         } else {
           _remoteStreams[peerId] = stream;
-          // The single 1:1 renderer sticks to the first peer instead of
-          // flickering to whichever peer produced the latest track.
-          _remoteStream ??= stream;
-          if (!_remoteRendererBound) {
+          // Rebind the 1:1 renderer if it was initially bound to an audio-only
+          // stream and a separate video stream arrives for the same peer.
+          final bool upgradeAudioOnly = _remoteStream != null &&
+              event.track.kind == 'video' &&
+              _remoteStream!.getVideoTracks().isEmpty &&
+              stream.getVideoTracks().isNotEmpty;
+          if (_remoteStream == null || upgradeAudioOnly) {
+            _remoteStream = stream;
+          }
+          if (!_remoteRendererBound || upgradeAudioOnly) {
             _remoteRendererBound = true;
-            remoteRenderer.srcObject = stream;
+            remoteRenderer.srcObject = _remoteStream;
             if (devices.output.isNotEmpty) {
               unawaited(devices.applyOutput(remoteRenderer).catchError((Object _) {}));
             }
