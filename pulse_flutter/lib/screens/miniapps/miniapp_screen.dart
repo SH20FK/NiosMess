@@ -11,8 +11,11 @@ import 'package:pulse_flutter/core/utils/app_toast.dart';
 import 'package:pulse_flutter/core/utils/haptic_service.dart';
 import 'package:pulse_flutter/providers/auth_provider.dart';
 import 'package:pulse_flutter/providers/web_socket_provider.dart';
+import 'package:pulse_flutter/services/miniapps/miniapp_desktop_host_stub.dart'
+    if (dart.library.io) 'package:pulse_flutter/services/miniapps/miniapp_desktop_host_io.dart';
 import 'package:pulse_flutter/services/miniapps/miniapp_e2ee_client.dart';
 import 'package:pulse_flutter/widgets/pulse_loading_indicator.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 /// Strict Content-Security-Policy blocking all network, frames, plugins, and external scripts.
@@ -116,20 +119,23 @@ class _MiniAppScreenState extends ConsumerState<MiniAppScreen> {
   MiniAppE2eeClient? _client;
   StreamSubscription<MiniAppTunnelEvent>? _sub;
   WebViewController? _webController;
+  DesktopMiniAppHost? _desktopHost;
+  Uri? _desktopUri;
 
   String _title = '';
   String? _errorCode;
   String? _errorMessage;
   bool _loading = true;
-  bool _isMobileSupported = false;
+  bool _isEmbeddedWebViewSupported = false;
 
   @override
   void initState() {
     super.initState();
     _title = '@${widget.botUsername.replaceFirst(RegExp(r'^@+'), '')}';
-    _isMobileSupported = !kIsWeb &&
+    _isEmbeddedWebViewSupported = !kIsWeb &&
         (defaultTargetPlatform == TargetPlatform.android ||
-            defaultTargetPlatform == TargetPlatform.iOS);
+            defaultTargetPlatform == TargetPlatform.iOS ||
+            defaultTargetPlatform == TargetPlatform.macOS);
     _startTunnel();
   }
 
@@ -153,6 +159,48 @@ class _MiniAppScreenState extends ConsumerState<MiniAppScreen> {
     unawaited(client.connect());
   }
 
+  void _handleBridgeMessage(String raw) {
+    try {
+      final decoded = jsonDecode(raw);
+      unawaited(_client?.sendEvent(decoded));
+    } catch (_) {}
+  }
+
+  void _handleControlMessage(String raw) {
+    if (!mounted) return;
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map) return;
+      switch (decoded['cmd']) {
+        case 'haptic':
+          final t = decoded['type']?.toString();
+          if (t == 'confirm') {
+            HapticService.confirm();
+          } else {
+            HapticService.tap();
+          }
+        case 'toast':
+          final text = decoded['text']?.toString() ?? '';
+          if (text.isEmpty) return;
+          final t = decoded['type']?.toString();
+          if (t == 'success') {
+            AppToast.showSuccess(context, text);
+          } else if (t == 'error') {
+            AppToast.showError(context, text);
+          } else {
+            AppToast.showInfo(context, text);
+          }
+        case 'set_title':
+          final nextTitle = decoded['title']?.toString().trim() ?? '';
+          if (nextTitle.isNotEmpty) {
+            setState(() => _title = nextTitle);
+          }
+        case 'close':
+          if (context.canPop()) context.pop();
+      }
+    } catch (_) {}
+  }
+
   void _onTunnelEvent(MiniAppTunnelEvent event) {
     if (!mounted) return;
     if (event is MiniAppErrorEvent) {
@@ -164,17 +212,41 @@ class _MiniAppScreenState extends ConsumerState<MiniAppScreen> {
       return;
     }
     if (event is MiniAppBundleEvent) {
-      if (!_isMobileSupported) {
-        setState(() {
-          _loading = false;
-          _title = event.title;
-          _errorCode = 'mobile_only';
-          _errorMessage = 'Песочница мини-аппов сейчас доступна в мобильном приложении (Android / iOS).';
-        });
-        return;
-      }
       final scheme = Theme.of(context).colorScheme;
       final sandboxedHtml = wrapSandboxedMiniAppHtml(event.html, event.user, scheme);
+      if (!_isEmbeddedWebViewSupported) {
+        if (kIsWeb) {
+          setState(() {
+            _loading = false;
+            _title = event.title;
+            _errorCode = 'web_unsupported';
+            _errorMessage = 'Песочница мини-аппов доступна в приложении (Android, iOS, Windows, macOS, Linux).';
+          });
+          return;
+        }
+        final host = DesktopMiniAppHost(
+          onBridgeMessage: _handleBridgeMessage,
+          onControlMessage: _handleControlMessage,
+        );
+        unawaited(_desktopHost?.dispose());
+        _desktopHost = host;
+        unawaited(() async {
+          final uri = await host.start(sandboxedHtml);
+          if (!mounted) return;
+          if (uri != null) {
+            await launchUrl(uri, mode: LaunchMode.externalApplication);
+          }
+          if (!mounted) return;
+          setState(() {
+            _title = event.title;
+            _desktopUri = uri;
+            _loading = false;
+            _errorCode = null;
+            _errorMessage = null;
+          });
+        }());
+        return;
+      }
       final controller = WebViewController()
         ..setJavaScriptMode(JavaScriptMode.unrestricted)
         ..setBackgroundColor(const Color(0xFF101318))
@@ -195,49 +267,11 @@ class _MiniAppScreenState extends ConsumerState<MiniAppScreen> {
         )
         ..addJavaScriptChannel(
           'NiosBridge',
-          onMessageReceived: (JavaScriptMessage msg) {
-            try {
-              final decoded = jsonDecode(msg.message);
-              unawaited(_client?.sendEvent(decoded));
-            } catch (_) {}
-          },
+          onMessageReceived: (JavaScriptMessage msg) => _handleBridgeMessage(msg.message),
         )
         ..addJavaScriptChannel(
           'NiosControl',
-          onMessageReceived: (JavaScriptMessage msg) {
-            if (!mounted) return;
-            try {
-              final decoded = jsonDecode(msg.message);
-              if (decoded is! Map) return;
-              switch (decoded['cmd']) {
-                case 'haptic':
-                  final t = decoded['type']?.toString();
-                  if (t == 'confirm') {
-                    HapticService.confirm();
-                  } else {
-                    HapticService.tap();
-                  }
-                case 'toast':
-                  final text = decoded['text']?.toString() ?? '';
-                  if (text.isEmpty) return;
-                  final t = decoded['type']?.toString();
-                  if (t == 'success') {
-                    AppToast.showSuccess(context, text);
-                  } else if (t == 'error') {
-                    AppToast.showError(context, text);
-                  } else {
-                    AppToast.showInfo(context, text);
-                  }
-                case 'set_title':
-                  final nextTitle = decoded['title']?.toString().trim() ?? '';
-                  if (nextTitle.isNotEmpty) {
-                    setState(() => _title = nextTitle);
-                  }
-                case 'close':
-                  if (context.canPop()) context.pop();
-              }
-            } catch (_) {}
-          },
+          onMessageReceived: (JavaScriptMessage msg) => _handleControlMessage(msg.message),
         );
       unawaited(controller.loadHtmlString(sandboxedHtml));
       setState(() {
@@ -251,6 +285,7 @@ class _MiniAppScreenState extends ConsumerState<MiniAppScreen> {
     }
     if (event is MiniAppMessageEvent) {
       final encoded = jsonEncode(event.data);
+      _desktopHost?.dispatchToApp(encoded);
       unawaited(
         _webController?.runJavaScript('window.__niosDispatch($encoded);').catchError((_) {}),
       );
@@ -380,6 +415,7 @@ class _MiniAppScreenState extends ConsumerState<MiniAppScreen> {
   void dispose() {
     unawaited(_sub?.cancel());
     unawaited(_client?.dispose());
+    unawaited(_desktopHost?.dispose());
     super.dispose();
   }
 
@@ -486,6 +522,32 @@ class _MiniAppScreenState extends ConsumerState<MiniAppScreen> {
                   },
                   child: const Text('Повторить'),
                 ),
+            ],
+          ),
+        ),
+      );
+    }
+    final desktopUri = _desktopUri;
+    if (desktopUri != null) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Icon(Icons.open_in_browser_rounded, size: 56, color: scheme.primary),
+              const SizedBox(height: 16),
+              Text(
+                'Мини-апп «$_title» открыт в браузере через локальный E2EE-мост.',
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              const SizedBox(height: 16),
+              FilledButton.icon(
+                onPressed: () => launchUrl(desktopUri, mode: LaunchMode.externalApplication),
+                icon: const Icon(Icons.open_in_new_rounded),
+                label: const Text('Открыть снова'),
+              ),
             ],
           ),
         ),
