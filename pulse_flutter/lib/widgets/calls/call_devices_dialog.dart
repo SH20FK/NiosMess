@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 import 'package:pulse_flutter/core/localization/l10n.dart';
 import 'package:pulse_flutter/core/modal/app_modal.dart';
+import 'package:pulse_flutter/providers/auth_provider.dart';
 import 'package:pulse_flutter/services/calls/call_devices.dart';
 import 'package:pulse_flutter/services/calls/microphone_meter_stub.dart'
     if (dart.library.js_interop) 'package:pulse_flutter/services/calls/microphone_meter_web.dart';
@@ -44,6 +45,9 @@ class CallDevicesDialog extends ConsumerStatefulWidget {
 
 class _CallDevicesDialogState extends ConsumerState<CallDevicesDialog> {
   late CallDevices _selection;
+  late TextEditingController _customServerCtrl;
+  late TextEditingController _customUserCtrl;
+  late TextEditingController _customPassCtrl;
   List<MediaDeviceInfo> _devices = [];
   final _renderer = RTCVideoRenderer();
   Future<void>? _rendererInit;
@@ -58,6 +62,9 @@ class _CallDevicesDialogState extends ConsumerState<CallDevicesDialog> {
   void initState() {
     super.initState();
     _selection = ref.read(callDevicesProvider);
+    _customServerCtrl = TextEditingController(text: _selection.customServerUrl);
+    _customUserCtrl = TextEditingController(text: _selection.customIceUsername);
+    _customPassCtrl = TextEditingController(text: _selection.customIceCredential);
     unawaited(_enumerate());
   }
 
@@ -154,8 +161,14 @@ class _CallDevicesDialogState extends ConsumerState<CallDevicesDialog> {
     try {
       ++_generation;
       await _releasePreview(); // Release test capture before starting real call capture.
-      await widget.onApply?.call(_selection);
-      ref.read(callDevicesProvider.notifier).select(_selection);
+      final nextSelection = _selection.copyWith(
+        customServerUrl: _customServerCtrl.text.trim(),
+        customIceUsername: _customUserCtrl.text.trim(),
+        customIceCredential: _customPassCtrl.text.trim(),
+      );
+      _selection = nextSelection;
+      await widget.onApply?.call(nextSelection);
+      ref.read(callDevicesProvider.notifier).select(nextSelection);
       if (mounted) Navigator.of(context).pop(true);
     } catch (_) {
       if (mounted) setState(() => _error = context.l10n.callDevicesApplyFailed);
@@ -212,6 +225,9 @@ class _CallDevicesDialogState extends ConsumerState<CallDevicesDialog> {
   void dispose() {
     ++_generation;
     _timer?.cancel();
+    _customServerCtrl.dispose();
+    _customUserCtrl.dispose();
+    _customPassCtrl.dispose();
     unawaited(
       _releasePreview().whenComplete(() async {
         try {
@@ -226,6 +242,10 @@ class _CallDevicesDialogState extends ConsumerState<CallDevicesDialog> {
   @override
   Widget build(BuildContext context) {
     final l = context.l10n, scheme = Theme.of(context).colorScheme;
+    final bool isPlus = ref.watch(authProvider).profile?.isNiosPlus ?? false;
+    final int selectedSendH = isPlus
+        ? _selection.sendVideoHeight
+        : _selection.sendVideoHeight.clamp(144, 720);
     return PopScope(
       canPop: !_busy,
       child: SingleChildScrollView(
@@ -245,33 +265,185 @@ class _CallDevicesDialogState extends ConsumerState<CallDevicesDialog> {
                 'audioinput',
                 l.callDeviceMicrophone,
                 _selection.microphone,
-                (v) => _selection = CallDevices(
-                  microphone: v,
-                  camera: _selection.camera,
-                  output: _selection.output,
-                ),
+                (v) => _selection = _selection.copyWith(microphone: v),
               ),
               if (widget.video)
                 _selector(
                   'videoinput',
                   l.callDeviceCamera,
                   _selection.camera,
-                  (v) => _selection = CallDevices(
-                    microphone: _selection.microphone,
-                    camera: v,
-                    output: _selection.output,
-                  ),
+                  (v) => _selection = _selection.copyWith(camera: v),
                 ),
               _selector(
                 'audiooutput',
                 l.callDeviceOutput,
                 _selection.output,
-                (v) => _selection = CallDevices(
-                  microphone: _selection.microphone,
-                  camera: _selection.camera,
-                  output: v,
-                ),
+                (v) => _selection = _selection.copyWith(output: v),
               ),
+              const SizedBox(height: 16),
+              Text(
+                'Качество видео',
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
+              const SizedBox(height: 8),
+              DropdownMenu<int>(
+                expandedInsets: EdgeInsets.zero,
+                initialSelection: selectedSendH,
+                enabled: !_busy,
+                label: const Text('Качество отправки'),
+                dropdownMenuEntries: [
+                  const DropdownMenuEntry(value: 144, label: '144p (экономия)'),
+                  const DropdownMenuEntry(value: 240, label: '240p'),
+                  const DropdownMenuEntry(value: 360, label: '360p'),
+                  const DropdownMenuEntry(value: 480, label: '480p (по умолчанию)'),
+                  const DropdownMenuEntry(value: 720, label: '720p HD'),
+                  DropdownMenuEntry(
+                    value: 1080,
+                    label: isPlus ? '1080p Full HD' : '1080p Full HD · NiosPlus',
+                    enabled: isPlus,
+                  ),
+                  DropdownMenuEntry(
+                    value: 1440,
+                    label: isPlus ? '1440p 2K' : '1440p 2K · NiosPlus',
+                    enabled: isPlus,
+                  ),
+                ],
+                onSelected: (v) {
+                  if (v == null) return;
+                  if (v > 720 && !isPlus) return;
+                  setState(() => _selection = _selection.copyWith(sendVideoHeight: v));
+                },
+              ),
+              const SizedBox(height: 10),
+              DropdownMenu<int>(
+                expandedInsets: EdgeInsets.zero,
+                initialSelection: _selection.receiveVideoHeight,
+                enabled: !_busy,
+                label: const Text('Качество приёма (при слабом интернете)'),
+                dropdownMenuEntries: const [
+                  DropdownMenuEntry(value: 0, label: 'Авто'),
+                  DropdownMenuEntry(value: 144, label: '144p (мин. трафик)'),
+                  DropdownMenuEntry(value: 240, label: '240p'),
+                  DropdownMenuEntry(value: 360, label: '360p'),
+                  DropdownMenuEntry(value: 480, label: '480p'),
+                  DropdownMenuEntry(value: 720, label: '720p'),
+                  DropdownMenuEntry(value: 1080, label: '1080p'),
+                ],
+                onSelected: (v) {
+                  if (v == null) return;
+                  setState(
+                    () => _selection = _selection.copyWith(receiveVideoHeight: v),
+                  );
+                },
+              ),
+              const SizedBox(height: 12),
+              Text(
+                'Комфорт и связь',
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                title: const Text('Шумоподавление'),
+                value: _selection.noiseSuppression,
+                onChanged: _busy
+                    ? null
+                    : (v) => setState(
+                        () => _selection = _selection.copyWith(noiseSuppression: v),
+                      ),
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                title: const Text('Эхоподавление'),
+                value: _selection.echoCancellation,
+                onChanged: _busy
+                    ? null
+                    : (v) => setState(
+                        () => _selection = _selection.copyWith(echoCancellation: v),
+                      ),
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                title: const Text('Экономия трафика (скрыть входящее видео)'),
+                value: _selection.audioOnlyReceive,
+                onChanged: _busy
+                    ? null
+                    : (v) => setState(
+                        () => _selection = _selection.copyWith(audioOnlyReceive: v),
+                      ),
+              ),
+              const SizedBox(height: 8),
+              DropdownMenu<String>(
+                expandedInsets: EdgeInsets.zero,
+                initialSelection: isPlus ? _selection.serverPreset : 'niosmess',
+                enabled: !_busy && isPlus,
+                label: Text(
+                  isPlus
+                      ? 'Сервер звонка'
+                      : 'Сервер звонка (только NiosPlus)',
+                ),
+                dropdownMenuEntries: const [
+                  DropdownMenuEntry(
+                    value: 'niosmess',
+                    label: 'NiosMess (по умолчанию)',
+                  ),
+                  DropdownMenuEntry(
+                    value: 'open_relay',
+                    label: 'OpenRelay / Cloudflare (резерв)',
+                  ),
+                  DropdownMenuEntry(
+                    value: 'custom',
+                    label: 'Кастомный сервер',
+                  ),
+                ],
+                onSelected: (v) {
+                  if (v == null || !isPlus) return;
+                  setState(() => _selection = _selection.copyWith(serverPreset: v));
+                },
+              ),
+              if (isPlus && _selection.serverPreset == 'custom') ...[
+                const SizedBox(height: 10),
+                TextField(
+                  controller: _customServerCtrl,
+                  enabled: !_busy,
+                  decoration: const InputDecoration(
+                    labelText: 'Адрес сервера (wss://... или turn:/stun:...)',
+                    border: OutlineInputBorder(),
+                    isDense: true,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _customUserCtrl,
+                        enabled: !_busy,
+                        decoration: const InputDecoration(
+                          labelText: 'TURN логин',
+                          border: OutlineInputBorder(),
+                          isDense: true,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: TextField(
+                        controller: _customPassCtrl,
+                        enabled: !_busy,
+                        obscureText: true,
+                        decoration: const InputDecoration(
+                          labelText: 'TURN пароль',
+                          border: OutlineInputBorder(),
+                          isDense: true,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
               const SizedBox(height: 12),
               if (_stream != null) ...[
                 if (widget.video)

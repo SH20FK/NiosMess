@@ -241,6 +241,7 @@ class WebRtcSignalingClient {
     bool screen = false,
     String? screenStreamId,
     String voiceEffect = 'none',
+    int? preferredReceiveHeight,
   }) {
     send({
       'type': WebRtcSignalType.mediaState,
@@ -250,6 +251,7 @@ class WebRtcSignalingClient {
       'screen': screen,
       'voice_effect': voiceEffect,
       if (screen && screenStreamId != null) 'screen_stream_id': screenStreamId,
+      'preferred_receive_height': ?preferredReceiveHeight,
     });
   }
 

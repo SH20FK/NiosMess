@@ -111,8 +111,21 @@ class WebRtcCallSession {
   bool _peerSeen = false;
   Timer? _statsTimer, _recoveryTimer, _recoveryDeadline;
   final _samplers = <int, CallQualitySampler>{};
+  final Map<int, int> _peerRequestedMaxHeight = {};
   CallQuality _quality = const CallQuality();
   bool _sampling = false;
+
+  int _effectiveSendHeight([int? peerId]) {
+    int h = devices.effectiveSendHeight(
+      isPlus: _gatewayInfo.isPlus,
+      gatewayMaxHeight: _gatewayInfo.maxVideoHeight,
+    );
+    if (peerId != null) {
+      final req = _peerRequestedMaxHeight[peerId] ?? 0;
+      if (req > 0 && req < h) h = req;
+    }
+    return h;
+  }
   int _recoveryAttempt = 0;
   bool _recovering = false;
 
@@ -168,7 +181,7 @@ class WebRtcCallSession {
       voiceEffect: _voiceEffect,
       forceRelay: _forceRelay,
       isPlus: _gatewayInfo.isPlus,
-      maxVideoHeight: _gatewayInfo.maxVideoHeight,
+      maxVideoHeight: _effectiveSendHeight(),
       maxScreenHeight: _gatewayInfo.maxScreenHeight,
       maxFps: _gatewayInfo.maxFps,
       activeScreenPeerId: activeScreenId,
@@ -210,9 +223,15 @@ class WebRtcCallSession {
       await setSpeakerOn(_isSpeakerOn);
       if (_ended) return;
 
-      final String signalUrl = _gatewayInfo.signalUrl.isNotEmpty
+      String signalUrl = _gatewayInfo.signalUrl.isNotEmpty
           ? _gatewayInfo.signalUrl
           : 'wss://c.ni-os.ru/signal';
+      if (_gatewayInfo.isPlus && devices.serverPreset == 'custom') {
+        final custom = devices.customServerUrl.trim();
+        if (custom.startsWith('wss://') || custom.startsWith('ws://')) {
+          signalUrl = custom;
+        }
+      }
 
       _signaling = WebRtcSignalingClient(
         signalUrl: signalUrl,
@@ -283,7 +302,7 @@ class WebRtcCallSession {
 
     try {
       final profile = CallCaptureProfile(
-        _gatewayInfo.maxVideoHeight,
+        _effectiveSendHeight(),
         maxFps: _gatewayInfo.maxFps,
       );
       final mediaConstraints = devices.constraints(
@@ -326,6 +345,34 @@ class WebRtcCallSession {
 
   Map<String, dynamic> buildRtcConfiguration() {
     final List<Map<String, dynamic>> iceServers = [];
+
+    if (_gatewayInfo.isPlus) {
+      if (devices.serverPreset == 'open_relay') {
+        iceServers.add({
+          'urls': [
+            'stun:stun.cloudflare.com:3478',
+            'stun:stun.relay.metered.ca:80',
+            'stun:stun.l.google.com:19302',
+          ],
+        });
+      } else if (devices.serverPreset == 'custom') {
+        final custom = devices.customServerUrl.trim();
+        if (custom.startsWith('stun:') ||
+            custom.startsWith('turn:') ||
+            custom.startsWith('turns:')) {
+          final Map<String, dynamic> customSrv = {
+            'urls': [custom],
+          };
+          if (devices.customIceUsername.trim().isNotEmpty) {
+            customSrv['username'] = devices.customIceUsername.trim();
+          }
+          if (devices.customIceCredential.trim().isNotEmpty) {
+            customSrv['credential'] = devices.customIceCredential.trim();
+          }
+          iceServers.add(customSrv);
+        }
+      }
+    }
 
     for (final s in _gatewayInfo.iceServers) {
       final dynamic rawUrls = s['urls'];
@@ -479,11 +526,15 @@ class WebRtcCallSession {
     }
   }
 
-  Future<void> _configureSenders(RTCPeerConnection pc) async {
+  Future<void> _configureSenders(
+    RTCPeerConnection pc, {
+    int? peerId,
+    bool forceUpdate = false,
+  }) async {
     if (_ended) return;
     final int peerCount = _peerConnections.length + 1;
     final videoProfile = CallCaptureProfile(
-      _gatewayInfo.maxVideoHeight,
+      _effectiveSendHeight(peerId),
       maxFps: _gatewayInfo.maxFps,
     );
     final screenProfile = CallCaptureProfile(
@@ -503,6 +554,7 @@ class WebRtcCallSession {
             isScreenSender ? screenProfile : videoProfile,
             peerCount: peerCount,
             isScreenShare: isScreenSender,
+            forceUpdate: forceUpdate,
           );
         } catch (_) {
           // Older engines may reject optional tuning. Their negotiated defaults
@@ -680,6 +732,16 @@ class WebRtcCallSession {
       case WebRtcSignalType.mediaState:
         final int fromId = (msg['from_id'] as num?)?.toInt() ?? 0;
         if (fromId > 0) {
+          final int? reqH = (msg['preferred_receive_height'] as num?)?.toInt();
+          if (reqH != null && reqH >= 0 && _peerRequestedMaxHeight[fromId] != reqH) {
+            _peerRequestedMaxHeight[fromId] = reqH;
+            final peerPc = _peerConnections[fromId];
+            if (peerPc != null) {
+              unawaited(
+                _configureSenders(peerPc, peerId: fromId, forceUpdate: true),
+              );
+            }
+          }
           _handleMediaState(
             fromId,
             audio: msg['audio'] == true,
@@ -1356,9 +1418,21 @@ class WebRtcCallSession {
       devices = selection;
       return;
     }
-    final audioChanged = devices.microphone != selection.microphone;
+    final prevDevices = devices;
+    final audioChanged = prevDevices.microphone != selection.microphone ||
+        prevDevices.noiseSuppression != selection.noiseSuppression ||
+        prevDevices.echoCancellation != selection.echoCancellation;
+    final int nextSendHeight = selection.effectiveSendHeight(
+      isPlus: _gatewayInfo.isPlus,
+      gatewayMaxHeight: _gatewayInfo.maxVideoHeight,
+    );
+    final int prevSendHeight = prevDevices.effectiveSendHeight(
+      isPlus: _gatewayInfo.isPlus,
+      gatewayMaxHeight: _gatewayInfo.maxVideoHeight,
+    );
     final videoChanged =
-        (isVideo || _isSelfVideoEnabled) && devices.camera != selection.camera;
+        (isVideo || _isSelfVideoEnabled) &&
+        (prevDevices.camera != selection.camera || nextSendHeight > prevSendHeight);
     MediaStream? replacement;
     final changed = <(RTCRtpSender, MediaStreamTrack?)>[];
     final captured = <MediaStreamTrack>[];
@@ -1366,7 +1440,7 @@ class WebRtcCallSession {
       if (audioChanged || videoChanged) {
         final constraints = selection.constraints(
           video: videoChanged,
-          maxHeight: _gatewayInfo.maxVideoHeight,
+          maxHeight: nextSendHeight,
           maxFps: _gatewayInfo.maxFps,
         );
         if (!audioChanged) constraints['audio'] = false;
@@ -1411,8 +1485,24 @@ class WebRtcCallSession {
         localRenderer.srcObject = _isSelfVideoEnabled ? original : null;
       }
       devices = selection;
-      for (final peer in _peerConnections.values.toList()) {
-        await _configureSenders(peer);
+      for (final stream in _remoteStreams.values) {
+        for (final track in stream.getVideoTracks()) {
+          track.enabled = !selection.audioOnlyReceive;
+        }
+      }
+      for (final entry in _peerConnections.entries.toList()) {
+        await _configureSenders(
+          entry.value,
+          peerId: entry.key,
+          forceUpdate: true,
+        );
+      }
+      _sendMediaState();
+      _triggerStateUpdate();
+      if (_gatewayInfo.isPlus &&
+          (prevDevices.serverPreset != selection.serverPreset ||
+              prevDevices.customServerUrl != selection.customServerUrl)) {
+        unawaited(_rebuildAllPeerConnections());
       }
     } catch (_) {
       for (final (sender, old) in changed.reversed) {
@@ -1539,6 +1629,9 @@ class WebRtcCallSession {
   }
 
   void _sendMediaState() {
+    final int prefReceive = devices.audioOnlyReceive
+        ? 144
+        : devices.receiveVideoHeight;
     for (final peerId in _peerConnections.keys) {
       _signaling?.sendMediaState(
         targetId: peerId,
@@ -1547,6 +1640,7 @@ class WebRtcCallSession {
         screen: _isScreenSharing,
         screenStreamId: _isScreenSharing ? _localScreenStream?.id : null,
         voiceEffect: _voiceEffect.id,
+        preferredReceiveHeight: prefReceive,
       );
     }
   }
@@ -1648,9 +1742,20 @@ class WebRtcCallSession {
     localRenderer.srcObject = null;
     remoteRenderer.srcObject = null;
     _remoteStream = null;
+    final allRemote = <MediaStream>{
+      ..._remoteStreams.values,
+      ..._remoteScreenStreams.values,
+      for (final m in _peerStreams.values) ...m.values,
+    };
     _remoteStreams.clear();
     _remoteScreenStreams.clear();
     _peerStreams.clear();
+    _peerRequestedMaxHeight.clear();
+    for (final s in allRemote) {
+      try {
+        await s.dispose();
+      } catch (_) {}
+    }
     _remoteRendererBound = false;
 
     if (!_stateController.isClosed) {

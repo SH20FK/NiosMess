@@ -5,12 +5,12 @@ class ApiCallGatewayInfo {
     required this.callAccessToken,
     required this.signalUrl,
     required this.iceServers,
-    this.maxVideoHeight = 480,
-    this.maxScreenHeight = 480,
+    this.maxVideoHeight = 720,
+    this.maxScreenHeight = 720,
     this.maxFps = 30,
     this.isPlus = false,
     this.isGroup = false,
-    this.maxDurationSeconds = 1800,
+    this.maxDurationSeconds,
   });
 
   final String callAccessToken;
@@ -30,7 +30,7 @@ class ApiCallGatewayInfo {
     String token = '',
     String signalUrl = '',
   }) {
-    final int defaultHeight = isNiosPlus ? 1440 : (isCallsTester ? 720 : 480);
+    final int defaultHeight = isNiosPlus ? 1440 : 720;
     return ApiCallGatewayInfo(
       callAccessToken: token,
       signalUrl: signalUrl,
@@ -43,7 +43,7 @@ class ApiCallGatewayInfo {
       maxFps: isNiosPlus ? 60 : 30,
       isPlus: isNiosPlus,
       isGroup: isGroup,
-      maxDurationSeconds: (isCallsTester || isNiosPlus) ? null : 1800,
+      maxDurationSeconds: null,
     );
   }
 
@@ -70,8 +70,7 @@ class ApiCallGatewayInfo {
 
     final bool resolvedPlus = json['is_plus'] as bool? ?? isNiosPlus;
     final bool resolvedGroup = json['is_group'] as bool? ?? isGroup;
-    final int defaultHeight = resolvedPlus ? 1440 : (isCallsTester ? 720 : 480);
-    final int? defaultDuration = (isCallsTester || resolvedPlus) ? null : 1800;
+    final int defaultHeight = resolvedPlus ? 1440 : 720;
     final int parsedHeight =
         (json['max_video_height'] as num?)?.toInt() ?? defaultHeight;
 
@@ -85,9 +84,7 @@ class ApiCallGatewayInfo {
       maxFps: (json['max_fps'] as num?)?.toInt() ?? (resolvedPlus ? 60 : 30),
       isPlus: resolvedPlus,
       isGroup: resolvedGroup,
-      maxDurationSeconds: json.containsKey('max_duration_seconds')
-          ? (json['max_duration_seconds'] as num?)?.toInt()
-          : defaultDuration,
+      maxDurationSeconds: null,
     );
   }
 

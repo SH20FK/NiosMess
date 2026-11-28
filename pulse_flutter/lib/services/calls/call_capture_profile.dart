@@ -7,8 +7,12 @@ class CallCaptureProfile {
   final int height;
   final int maxFps;
   int get width => (((height * 16 / 9).round() ~/ 2) * 2).clamp(2, 2560);
-  int get videoBitrate => height <= 240
+  int get videoBitrate => height <= 144
+      ? 180000
+      : height <= 240
       ? 400000
+      : height <= 360
+      ? 750000
       : height <= 480
       ? 1200000
       : height <= 720
@@ -26,19 +30,21 @@ class CallCaptureProfile {
   Map<String, dynamic> constraints({
     required bool isWeb,
     required bool video,
+    bool echoCancellation = true,
+    bool noiseSuppression = true,
   }) => {
     'audio': {
-      'echoCancellation': true,
-      'noiseSuppression': true,
+      'echoCancellation': echoCancellation,
+      'noiseSuppression': noiseSuppression,
       'autoGainControl': true,
       if (isWeb) 'channelCount': {'ideal': 1},
       if (isWeb) 'sampleRate': {'ideal': 48000},
       if (!isWeb)
         'optional': [
-          {'googEchoCancellation': true},
-          {'googNoiseSuppression': true},
+          {'googEchoCancellation': echoCancellation},
+          {'googNoiseSuppression': noiseSuppression},
           {'googAutoGainControl': true},
-          {'googHighpassFilter': true},
+          {'googHighpassFilter': noiseSuppression},
         ],
     },
     'video': video

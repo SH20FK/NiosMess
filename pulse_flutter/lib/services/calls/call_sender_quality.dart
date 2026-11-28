@@ -9,6 +9,7 @@ Future<bool> configureCallSender(
   CallCaptureProfile profile, {
   int peerCount = 1,
   bool isScreenShare = false,
+  bool forceUpdate = false,
 }) async {
   final kind = sender.track?.kind;
   if (kind != 'audio' && kind != 'video') return false;
@@ -24,9 +25,9 @@ Future<bool> configureCallSender(
         isScreenShare ? profile.screenBitrate : profile.videoBitrate;
     final int limit = kind == 'audio'
         ? 64000
-        : (baseVideoLimit * groupScale).round().clamp(250000, baseVideoLimit);
+        : (baseVideoLimit * groupScale).round().clamp(120000, baseVideoLimit);
     final existingLimit = encoding.maxBitrate;
-    encoding.maxBitrate = existingLimit != null && existingLimit > 0
+    encoding.maxBitrate = (!forceUpdate && existingLimit != null && existingLimit > 0)
         ? math.min(existingLimit, limit)
         : limit;
     encoding.priority = kind == 'audio'
@@ -36,7 +37,7 @@ Future<bool> configureCallSender(
       final int targetFps =
           isScreenShare ? (profile.height >= 1080 ? profile.maxFps : 20) : profile.maxFps;
       final existingRate = encoding.maxFramerate;
-      encoding.maxFramerate = existingRate != null && existingRate > 0
+      encoding.maxFramerate = (!forceUpdate && existingRate != null && existingRate > 0)
           ? math.min(existingRate, targetFps)
           : targetFps;
       try {
@@ -44,13 +45,15 @@ Future<bool> configureCallSender(
         final height = settings['height'];
         final width = settings['width'];
         final scale = math.max(
-          height is num ? height / profile.height : 1.0,
-          width is num ? width / profile.width : 1.0,
+          1.0,
+          math.max(
+            height is num ? height / profile.height : 1.0,
+            width is num ? width / profile.width : 1.0,
+          ),
         );
-        encoding.scaleResolutionDownBy = math.max(
-          encoding.scaleResolutionDownBy ?? 1.0,
-          scale,
-        );
+        encoding.scaleResolutionDownBy = forceUpdate
+            ? scale
+            : math.max(encoding.scaleResolutionDownBy ?? 1.0, scale);
       } catch (_) {
         /* Track settings are optional on older native engines. */
       }
