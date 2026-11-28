@@ -1,0 +1,499 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:http/http.dart' as http;
+import 'package:material_ui/material_ui.dart';
+import 'package:pulse_flutter/core/network/api_constants.dart';
+import 'package:pulse_flutter/core/utils/app_toast.dart';
+import 'package:pulse_flutter/core/utils/haptic_service.dart';
+import 'package:pulse_flutter/providers/auth_provider.dart';
+import 'package:pulse_flutter/providers/web_socket_provider.dart';
+import 'package:pulse_flutter/services/miniapps/miniapp_e2ee_client.dart';
+import 'package:webview_flutter/webview_flutter.dart';
+
+/// Strict Content-Security-Policy blocking all network, frames, plugins, and external scripts.
+const String _kMiniAppSandboxCsp =
+    "default-src 'none'; "
+    "script-src 'unsafe-inline'; "
+    "style-src 'unsafe-inline'; "
+    "img-src data: blob:; "
+    "font-src data:; "
+    "connect-src 'none'; "
+    "frame-src 'none'; "
+    "object-src 'none'; "
+    "base-uri 'none'; "
+    "form-action 'none';";
+
+String _hexColor(Color c) {
+  final argb = c.toARGB32() & 0xFFFFFF;
+  return '#${argb.toRadixString(16).padLeft(6, '0')}';
+}
+
+String wrapSandboxedMiniAppHtml(
+  String rawHtml,
+  MiniAppUserInfo user,
+  ColorScheme scheme,
+) {
+  final userJson = jsonEncode(<String, dynamic>{
+    'id': user.id,
+    'username': user.username,
+    'display_name': user.displayName,
+    'avatar_url': user.avatarUrl,
+    'bio': user.bio,
+    'is_plus': user.isPlus,
+  });
+  final themeJson = jsonEncode(<String, dynamic>{
+    'dark': scheme.brightness == Brightness.dark,
+    'primary': _hexColor(scheme.primary),
+    'surface': _hexColor(scheme.surface),
+    'onSurface': _hexColor(scheme.onSurface),
+  });
+  final bridgeScript = '''
+<meta http-equiv="Content-Security-Policy" content="$_kMiniAppSandboxCsp">
+<script>
+(function() {
+  const _listeners = [];
+  function _postControl(cmd, payload) {
+    try {
+      if (window.NiosControl && typeof window.NiosControl.postMessage === 'function') {
+        window.NiosControl.postMessage(JSON.stringify(Object.assign({cmd: cmd}, payload || {})));
+      }
+    } catch (_) {}
+  }
+  window.__niosDispatch = function(payload) {
+    for (const fn of _listeners) {
+      try { fn(payload); } catch (_) {}
+    }
+  };
+  window.NiosApp = Object.freeze({
+    user: Object.freeze($userJson),
+    theme: Object.freeze($themeJson),
+    send: function(data) {
+      try {
+        if (window.NiosBridge && typeof window.NiosBridge.postMessage === 'function') {
+          window.NiosBridge.postMessage(JSON.stringify(data));
+        }
+      } catch (_) {}
+    },
+    onMessage: function(cb) {
+      if (typeof cb === 'function') _listeners.push(cb);
+    },
+    haptic: function(type) { _postControl('haptic', {type: type || 'tap'}); },
+    showToast: function(text, type) { _postControl('toast', {text: String(text || ''), type: type || 'info'}); },
+    setTitle: function(title) { _postControl('set_title', {title: String(title || '')}); },
+    close: function() { _postControl('close'); }
+  });
+})();
+</script>
+''';
+
+  final lower = rawHtml.toLowerCase();
+  final headIdx = lower.indexOf('<head>');
+  if (headIdx != -1) {
+    final insertAt = headIdx + '<head>'.length;
+    return rawHtml.substring(0, insertAt) + bridgeScript + rawHtml.substring(insertAt);
+  }
+  return '<!doctype html><html><head>$bridgeScript</head><body>$rawHtml</body></html>';
+}
+
+class MiniAppScreen extends ConsumerStatefulWidget {
+  const MiniAppScreen({
+    required this.botUsername,
+    super.key,
+  });
+
+  final String botUsername;
+
+  @override
+  ConsumerState<MiniAppScreen> createState() => _MiniAppScreenState();
+}
+
+class _MiniAppScreenState extends ConsumerState<MiniAppScreen> {
+  MiniAppE2eeClient? _client;
+  StreamSubscription<MiniAppTunnelEvent>? _sub;
+  WebViewController? _webController;
+
+  String _title = '';
+  String? _errorCode;
+  String? _errorMessage;
+  bool _loading = true;
+  bool _isMobileSupported = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _title = '@${widget.botUsername.replaceFirst(RegExp(r'^@+'), '')}';
+    _isMobileSupported = !kIsWeb &&
+        (defaultTargetPlatform == TargetPlatform.android ||
+            defaultTargetPlatform == TargetPlatform.iOS);
+    _startTunnel();
+  }
+
+  void _startTunnel() {
+    final token = ref.read(authProvider).session?.accessToken ?? '';
+    if (token.isEmpty) {
+      setState(() {
+        _loading = false;
+        _errorCode = 'unauthorized';
+        _errorMessage = 'Требуется авторизация';
+      });
+      return;
+    }
+
+    final client = MiniAppE2eeClient(
+      botUsername: widget.botUsername,
+      wsClient: ref.read(webSocketClientProvider),
+    );
+    _client = client;
+    _sub = client.events.listen(_onTunnelEvent);
+    unawaited(client.connect());
+  }
+
+  void _onTunnelEvent(MiniAppTunnelEvent event) {
+    if (!mounted) return;
+    if (event is MiniAppErrorEvent) {
+      setState(() {
+        _loading = false;
+        _errorCode = event.code;
+        _errorMessage = event.message;
+      });
+      return;
+    }
+    if (event is MiniAppBundleEvent) {
+      if (!_isMobileSupported) {
+        setState(() {
+          _loading = false;
+          _title = event.title;
+          _errorCode = 'mobile_only';
+          _errorMessage = 'Песочница мини-аппов сейчас доступна в мобильном приложении (Android / iOS).';
+        });
+        return;
+      }
+      final scheme = Theme.of(context).colorScheme;
+      final sandboxedHtml = wrapSandboxedMiniAppHtml(event.html, event.user, scheme);
+      final controller = WebViewController()
+        ..setJavaScriptMode(JavaScriptMode.unrestricted)
+        ..setBackgroundColor(const Color(0xFF101318))
+        ..setNavigationDelegate(
+          NavigationDelegate(
+            onNavigationRequest: (NavigationRequest req) {
+              final url = req.url.trim();
+              final lower = url.toLowerCase();
+              if (lower == 'about:blank' || lower.startsWith('data:text/html')) {
+                return NavigationDecision.navigate;
+              }
+              if (lower.startsWith('http://') || lower.startsWith('https://')) {
+                unawaited(_openProxiedLink(url));
+              }
+              return NavigationDecision.prevent;
+            },
+          ),
+        )
+        ..addJavaScriptChannel(
+          'NiosBridge',
+          onMessageReceived: (JavaScriptMessage msg) {
+            try {
+              final decoded = jsonDecode(msg.message);
+              unawaited(_client?.sendEvent(decoded));
+            } catch (_) {}
+          },
+        )
+        ..addJavaScriptChannel(
+          'NiosControl',
+          onMessageReceived: (JavaScriptMessage msg) {
+            if (!mounted) return;
+            try {
+              final decoded = jsonDecode(msg.message);
+              if (decoded is! Map) return;
+              switch (decoded['cmd']) {
+                case 'haptic':
+                  final t = decoded['type']?.toString();
+                  if (t == 'confirm') {
+                    HapticService.confirm();
+                  } else {
+                    HapticService.tap();
+                  }
+                case 'toast':
+                  final text = decoded['text']?.toString() ?? '';
+                  if (text.isEmpty) return;
+                  final t = decoded['type']?.toString();
+                  if (t == 'success') {
+                    AppToast.showSuccess(context, text);
+                  } else if (t == 'error') {
+                    AppToast.showError(context, text);
+                  } else {
+                    AppToast.showInfo(context, text);
+                  }
+                case 'set_title':
+                  final nextTitle = decoded['title']?.toString().trim() ?? '';
+                  if (nextTitle.isNotEmpty) {
+                    setState(() => _title = nextTitle);
+                  }
+                case 'close':
+                  if (context.canPop()) context.pop();
+              }
+            } catch (_) {}
+          },
+        );
+      unawaited(controller.loadHtmlString(sandboxedHtml));
+      setState(() {
+        _title = event.title;
+        _webController = controller;
+        _loading = false;
+        _errorCode = null;
+        _errorMessage = null;
+      });
+      return;
+    }
+    if (event is MiniAppMessageEvent) {
+      final encoded = jsonEncode(event.data);
+      unawaited(
+        _webController?.runJavaScript('window.__niosDispatch($encoded);').catchError((_) {}),
+      );
+    }
+  }
+
+  Future<void> _openProxiedLink(String targetUrl) async {
+    if (!mounted) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Открыть ссылку через сервер?'),
+        content: Text(
+          'Чтобы не раскрывать ваш IP, страница откроется через прокси NiosMess:\n\n$targetUrl',
+          style: const TextStyle(fontSize: 13),
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Отмена'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Открыть'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    final token = ref.read(authProvider).session?.accessToken ?? '';
+    if (token.isEmpty) return;
+    try {
+      final proxyUri = Uri.parse('${ApiConstants.devProxyOrigin}/api/miniapps/proxy')
+          .replace(queryParameters: <String, String>{'url': targetUrl});
+      final resp = await http.get(
+        proxyUri,
+        headers: <String, String>{'Authorization': 'Bearer $token'},
+      ).timeout(const Duration(seconds: 12));
+      if (!mounted) return;
+      if (resp.statusCode >= 400) {
+        AppToast.showError(context, 'Не удалось открыть ссылку (${resp.statusCode})');
+        return;
+      }
+      await _webController?.loadHtmlString(resp.body);
+    } catch (e) {
+      if (mounted) AppToast.showError(context, e);
+    }
+  }
+
+  Future<void> _openReportDialog() async {
+    String selectedReason = 'Вредоносный или подозрительный контент';
+    final detailsCtrl = TextEditingController();
+    final reasons = <String>[
+      'Вредоносный или подозрительный контент',
+      'Фишинг / обман пользователей',
+      'Спам или запрещённый контент',
+      'Не работает / сломан',
+    ];
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (ctx, setDialogState) {
+            return AlertDialog(
+              title: const Text('Пожаловаться на мини-апп'),
+              content: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    for (final r in reasons)
+                      RadioListTile<String>(
+                        value: r,
+                        groupValue: selectedReason,
+                        title: Text(r, style: const TextStyle(fontSize: 14)),
+                        onChanged: (v) {
+                          if (v != null) setDialogState(() => selectedReason = v);
+                        },
+                      ),
+                    const SizedBox(height: 8),
+                    TextField(
+                      controller: detailsCtrl,
+                      maxLines: 3,
+                      decoration: const InputDecoration(
+                        labelText: 'Подробности (необязательно)',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              actions: <Widget>[
+                TextButton(
+                  onPressed: () => Navigator.of(ctx).pop(false),
+                  child: const Text('Отмена'),
+                ),
+                FilledButton(
+                  onPressed: () => Navigator.of(ctx).pop(true),
+                  child: const Text('Отправить'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+
+    if (confirmed != true || !mounted) return;
+    try {
+      await MiniAppE2eeClient.reportMiniApp(
+        botUsername: widget.botUsername,
+        wsClient: ref.read(webSocketClientProvider),
+        reason: selectedReason,
+        details: detailsCtrl.text.trim(),
+      );
+      if (mounted) {
+        AppToast.showSuccess(context, 'Жалоба отправлена');
+      }
+    } catch (e) {
+      if (mounted) {
+        AppToast.showError(context, e);
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    unawaited(_sub?.cancel());
+    unawaited(_client?.dispose());
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Scaffold(
+      appBar: AppBar(
+        title: Row(
+          children: <Widget>[
+            Expanded(
+              child: Text(
+                _title,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(
+                color: scheme.primaryContainer,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  Icon(Icons.lock_rounded, size: 13, color: scheme.onPrimaryContainer),
+                  const SizedBox(width: 4),
+                  Text(
+                    'E2EE',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: scheme.onPrimaryContainer,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        actions: <Widget>[
+          IconButton(
+            tooltip: 'Пожаловаться',
+            icon: const Icon(Icons.flag_outlined),
+            onPressed: _openReportDialog,
+          ),
+        ],
+      ),
+      body: _buildBody(scheme),
+    );
+  }
+
+  Widget _buildBody(ColorScheme scheme) {
+    if (_loading) {
+      return const Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            CircularProgressIndicator(),
+            SizedBox(height: 12),
+            Text('E2EE-подключение к мини-аппу...'),
+          ],
+        ),
+      );
+    }
+    if (_errorMessage != null) {
+      final isPlus = _errorCode == 'plus_required';
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Icon(
+                isPlus ? Icons.workspace_premium_rounded : Icons.shield_outlined,
+                size: 56,
+                color: isPlus ? scheme.primary : scheme.error,
+              ),
+              const SizedBox(height: 16),
+              Text(
+                _errorMessage!,
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              const SizedBox(height: 16),
+              if (isPlus)
+                FilledButton.icon(
+                  onPressed: () => context.push('/settings'),
+                  icon: const Icon(Icons.star_rounded),
+                  label: const Text('Оформить NiosPlus'),
+                )
+              else
+                OutlinedButton(
+                  onPressed: () {
+                    setState(() {
+                      _loading = true;
+                      _errorMessage = null;
+                      _errorCode = null;
+                    });
+                    unawaited(_sub?.cancel());
+                    unawaited(_client?.dispose());
+                    _startTunnel();
+                  },
+                  child: const Text('Повторить'),
+                ),
+            ],
+          ),
+        ),
+      );
+    }
+    final ctrl = _webController;
+    if (ctrl == null) {
+      return const SizedBox.shrink();
+    }
+    return WebViewWidget(controller: ctrl);
+  }
+}

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:pulse_flutter/core/motion/m3_motion.dart';
 import 'package:pulse_flutter/core/localization/l10n.dart';
 import 'package:pulse_flutter/core/motion/m3_spring_constants.dart';
@@ -216,16 +217,41 @@ class _InlineButton extends ConsumerStatefulWidget {
 }
 
 class _InlineButtonState extends ConsumerState<_InlineButton> {
+  static String? _extractMiniAppUsername(String rawUrl) {
+    final uri = Uri.tryParse(rawUrl);
+    if (uri == null) return null;
+    if (uri.scheme == 'nios' && uri.host == 'miniapp') {
+      final seg = uri.pathSegments.where((s) => s.isNotEmpty).toList();
+      if (seg.isNotEmpty) return seg.first.replaceFirst(RegExp(r'^@+'), '');
+    }
+    if ((uri.scheme == 'https' || uri.scheme == 'http') &&
+        uri.host.toLowerCase() == 'ni-os.ru' &&
+        uri.pathSegments.length >= 2 &&
+        uri.pathSegments[0].toLowerCase() == 'miniapps') {
+      return uri.pathSegments[1].replaceFirst(RegExp(r'^@+'), '');
+    }
+    return null;
+  }
   bool _busy = false;
   Future<void> _handlePress() async {
     if (_busy) return;
     setState(() => _busy = true);
     if (ref.read(uiSettingsProvider).haptics) HapticService.tap();
     try {
+      if (widget.button.isMiniApp) {
+        context.push('/miniapps/${widget.button.miniApp!.trim()}');
+        return;
+      }
       if (widget.button.isUrl) {
+        final rawUrl = widget.button.url!.trim();
+        final miniAppBot = _extractMiniAppUsername(rawUrl);
+        if (miniAppBot != null) {
+          context.push('/miniapps/$miniAppBot');
+          return;
+        }
         final launched = await AppUrlLauncher.openUrl(
           context,
-          widget.button.url!.trim(),
+          rawUrl,
         );
         if (!launched && mounted) {
           AppToast.showError(context, context.l10n.commonError);

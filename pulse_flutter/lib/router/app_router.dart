@@ -59,6 +59,7 @@ import 'package:pulse_flutter/providers/auth_provider.dart';
 import 'package:pulse_flutter/screens/settings_chats_screen.dart';
 import 'package:pulse_flutter/screens/calls/active_call_screen.dart';
 import 'package:pulse_flutter/screens/calls/outgoing_call_screen.dart';
+import 'package:pulse_flutter/screens/miniapps/miniapp_screen.dart';
 import 'package:pulse_flutter/core/services/app_url_launcher.dart';
 import 'package:pulse_flutter/features/chats/presentation/people_picker_screen.dart';
 import 'package:pulse_flutter/features/chats/application/people_picker_controller.dart';
@@ -940,6 +941,14 @@ final Provider<GoRouter> appRouterProvider = Provider<GoRouter>((Ref ref) {
         path: '/call/:callId',
         pageBuilder: (context, state) =>
             _page(state, const ActiveCallScreen(), pageKey: state.pageKey),
+      ),
+      GoRoute(
+        path: '/miniapps/:username',
+        pageBuilder: (context, state) => _page(
+          state,
+          MiniAppScreen(botUsername: state.pathParameters['username']!),
+          pageKey: state.pageKey,
+        ),
       ),
       GoRoute(
         path: '/:pathMatch(.*)',

@@ -5,6 +5,7 @@ import 'package:pulse_flutter/core/utils/app_toast.dart';
 import 'package:pulse_flutter/core/utils/haptic_service.dart';
 import 'package:pulse_flutter/models/api/inline_query_model.dart';
 import 'package:pulse_flutter/models/api/sticker_model.dart';
+import 'package:pulse_flutter/providers/backend_chat_provider.dart';
 import 'package:pulse_flutter/providers/chat_muted_provider.dart';
 import 'package:pulse_flutter/providers/inline_query_provider.dart';
 import 'package:pulse_flutter/widgets/chat/chat_input_bar.dart';
@@ -241,6 +242,45 @@ class ChatDetailInputArea extends ConsumerWidget {
     final InlineQueryState inlineState = ref.watch(inlineQueryProvider);
     final bool showInlineOverlay = inlineState.isActive &&
         (inlineState.chatId == null || inlineState.chatId == chatId);
+    final cid = chatId;
+    final chat = cid != null ? ref.watch(chatByIdProvider(cid)) : null;
+    final bool isEmptyBotChat = cid != null &&
+        (chat?.isBotChat ?? false) &&
+        ref.watch(
+          chatMessagesProvider(cid).select(
+            (v) => v.hasValue && (v.value?.isEmpty ?? false),
+          ),
+        );
+
+    if (canPostInChannel && isEmptyBotChat) {
+      return SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
+          child: SizedBox(
+            width: double.infinity,
+            height: 50,
+            child: FilledButton.icon(
+              onPressed: () {
+                if (hapticsEnabled) HapticService.tap();
+                inputController.text = '/start';
+                onSend();
+              },
+              icon: const Icon(Icons.play_arrow_rounded),
+              label: const Text(
+                'Запустить',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+              ),
+              style: FilledButton.styleFrom(
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(25),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
 
     return SafeArea(
       top: false,

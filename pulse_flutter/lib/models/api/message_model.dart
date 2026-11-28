@@ -488,37 +488,41 @@ class InlineKeyboardButton {
     required this.text,
     this.callbackData,
     this.url,
+    this.miniApp,
     this.style = 'default',
-  }) : assert(
-          url == null || callbackData == null,
-          'InlineKeyboardButton cannot have both url and callbackData',
-        );
+  });
 
   final String text;
   final String? callbackData;
   final String? url;
+  final String? miniApp;
   final String style;
 
   InlineKeyboardButtonStyle get buttonStyle =>
       InlineKeyboardButtonStyle.fromString(style);
 
+  bool get isMiniApp => miniApp != null && miniApp!.trim().isNotEmpty;
   bool get isUrl => url != null && url!.trim().isNotEmpty;
   bool get isCallback => callbackData != null && callbackData!.trim().isNotEmpty;
 
   factory InlineKeyboardButton.fromJson(Map<String, dynamic> json) {
     final String text = json['text'] as String? ?? '';
+    final String? rawMiniApp = (json['mini_app'] as String?)?.trim();
     final String? rawUrl = (json['url'] as String?)?.trim();
     final String? rawCb = (json['callback_data'] as String?)?.trim();
     final String rawStyle = (json['style'] as String?)?.toLowerCase().trim() ?? 'default';
 
-    // Mutual exclusivity: url takes precedence if both are present
-    final String? url = (rawUrl != null && rawUrl.isNotEmpty) ? rawUrl : null;
-    final String? callbackData = (url == null && rawCb != null && rawCb.isNotEmpty) ? rawCb : null;
+    final String? miniApp = (rawMiniApp != null && rawMiniApp.isNotEmpty)
+        ? rawMiniApp.replaceFirst(RegExp(r'^@+'), '')
+        : null;
+    final String? url = (miniApp == null && rawUrl != null && rawUrl.isNotEmpty) ? rawUrl : null;
+    final String? callbackData = (miniApp == null && url == null && rawCb != null && rawCb.isNotEmpty) ? rawCb : null;
 
     return InlineKeyboardButton(
       text: text,
       callbackData: callbackData,
       url: url,
+      miniApp: miniApp,
       style: rawStyle.isNotEmpty ? rawStyle : 'default',
     );
   }
@@ -528,6 +532,7 @@ class InlineKeyboardButton {
       'text': text,
       if (callbackData != null) 'callback_data': callbackData,
       if (url != null) 'url': url,
+      if (miniApp != null) 'mini_app': miniApp,
       if (style != 'default') 'style': style,
     };
   }
@@ -536,12 +541,14 @@ class InlineKeyboardButton {
     String? text,
     String? callbackData,
     String? url,
+    String? miniApp,
     String? style,
   }) {
     return InlineKeyboardButton(
       text: text ?? this.text,
       callbackData: callbackData ?? this.callbackData,
       url: url ?? this.url,
+      miniApp: miniApp ?? this.miniApp,
       style: style ?? this.style,
     );
   }
@@ -554,13 +561,14 @@ class InlineKeyboardButton {
           text == other.text &&
           callbackData == other.callbackData &&
           url == other.url &&
+          miniApp == other.miniApp &&
           style == other.style;
 
   @override
-  int get hashCode => Object.hash(text, callbackData, url, style);
+  int get hashCode => Object.hash(text, callbackData, url, miniApp, style);
 
   @override
   String toString() =>
-      'InlineKeyboardButton(text: $text, style: $style, callbackData: $callbackData, url: $url)';
+      'InlineKeyboardButton(text: $text, style: $style, callbackData: $callbackData, url: $url, miniApp: $miniApp)';
 }
 

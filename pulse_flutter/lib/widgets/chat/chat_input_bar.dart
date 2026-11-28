@@ -13,6 +13,8 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:pulse_flutter/services/miniapps/miniapp_e2ee_client.dart';
 import 'package:pulse_flutter/core/sound/app_sound.dart';
 import 'package:pulse_flutter/core/services/desktop_pasteboard_service.dart';
 import 'package:pulse_flutter/core/localization/l10n.dart';
@@ -1046,6 +1048,60 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar>
                         ),
                       ),
                       const SizedBox(width: 8),
+                      // ── MiniApp button (next to send/record when input is empty) ──
+                      if (_isInputEmpty &&
+                          widget.editingMessageId == null &&
+                          widget.chatId != null)
+                        Builder(
+                          builder: (BuildContext context) {
+                            final chat = ref.watch(
+                              chatByIdProvider(widget.chatId!),
+                            );
+                            final botUname = chat?.username?.trim() ?? '';
+                            if (chat == null ||
+                                !chat.isBotChat ||
+                                botUname.isEmpty) {
+                              return const SizedBox.shrink();
+                            }
+                            final info = ref
+                                .watch(miniAppInfoProvider(botUname))
+                                .asData
+                                ?.value;
+                            if (info == null || info['online'] != true) {
+                              return const SizedBox.shrink();
+                            }
+                            final appTitle =
+                                (info['title'] as String?) ?? 'Мини-апп';
+                            return Padding(
+                              padding: const EdgeInsets.only(right: 6),
+                              child: Tooltip(
+                                message: appTitle,
+                                child: TouchContainer(
+                                  borderRadius: AppRadii.fullRadius,
+                                  onTap: () {
+                                    if (widget.hapticsEnabled) {
+                                      HapticService.tap();
+                                    }
+                                    context.push('/miniapps/$botUname');
+                                  },
+                                  child: Container(
+                                    width: 44,
+                                    height: 44,
+                                    decoration: BoxDecoration(
+                                      color: scheme.secondaryContainer,
+                                      shape: BoxShape.circle,
+                                    ),
+                                    child: Icon(
+                                      Icons.apps_rounded,
+                                      size: 22,
+                                      color: scheme.onSecondaryContainer,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            );
+                          },
+                        ),
                       // ── Mic/Video or Send button (Animated Morph) ──
                       AnimatedSwitcher(
                         duration: context.reduceMotion
