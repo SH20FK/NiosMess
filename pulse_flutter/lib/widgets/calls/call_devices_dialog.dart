@@ -6,6 +6,7 @@ import 'package:flutter_webrtc/flutter_webrtc.dart';
 import 'package:pulse_flutter/core/localization/l10n.dart';
 import 'package:pulse_flutter/core/modal/app_modal.dart';
 import 'package:pulse_flutter/providers/auth_provider.dart';
+import 'package:pulse_flutter/providers/web_socket_provider.dart';
 import 'package:pulse_flutter/services/calls/call_devices.dart';
 import 'package:pulse_flutter/services/calls/microphone_meter_stub.dart'
     if (dart.library.js_interop) 'package:pulse_flutter/services/calls/microphone_meter_web.dart';
@@ -55,6 +56,7 @@ class _CallDevicesDialogState extends ConsumerState<CallDevicesDialog> {
   MicrophoneMeter? _meter;
   Timer? _timer;
   bool _ready = false, _busy = false, _toneBusy = false, _reading = false;
+  bool? _serverIsPlus;
   String? _error;
   double? _level;
   int _generation = 0;
@@ -66,6 +68,18 @@ class _CallDevicesDialogState extends ConsumerState<CallDevicesDialog> {
     _customUserCtrl = TextEditingController(text: _selection.customIceUsername);
     _customPassCtrl = TextEditingController(text: _selection.customIceCredential);
     unawaited(_enumerate());
+    unawaited(_refreshPlusStatus());
+  }
+
+  Future<void> _refreshPlusStatus() async {
+    try {
+      final ws = ref.read(webSocketClientProvider);
+      if (!ws.isConnected) return;
+      final res = await ws.request('get_my_limits', payload: <String, dynamic>{});
+      if (mounted && res is Map && res['is_nios_plus'] is bool) {
+        setState(() => _serverIsPlus = res['is_nios_plus'] as bool);
+      }
+    } catch (_) {}
   }
 
   Future<void> _enumerate() async {
@@ -242,7 +256,8 @@ class _CallDevicesDialogState extends ConsumerState<CallDevicesDialog> {
   @override
   Widget build(BuildContext context) {
     final l = context.l10n, scheme = Theme.of(context).colorScheme;
-    final bool isPlus = ref.watch(authProvider).profile?.isNiosPlus ?? false;
+    final bool isPlus =
+        _serverIsPlus ?? (ref.watch(authProvider).profile?.isNiosPlus ?? false);
     final int selectedSendH = isPlus
         ? _selection.sendVideoHeight
         : _selection.sendVideoHeight.clamp(144, 720);
