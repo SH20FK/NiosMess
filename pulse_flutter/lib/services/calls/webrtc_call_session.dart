@@ -11,6 +11,8 @@ import 'package:pulse_flutter/services/calls/call_devices.dart';
 import 'package:pulse_flutter/services/calls/call_quality.dart';
 import 'package:pulse_flutter/services/calls/call_sender_quality.dart';
 import 'package:pulse_flutter/services/calls/call_session_types.dart';
+import 'package:pulse_flutter/services/calls/call_voice_filter_stub.dart'
+    if (dart.library.js_interop) 'package:pulse_flutter/services/calls/call_voice_filter_web.dart';
 import 'package:pulse_flutter/services/calls/webrtc_signaling_client.dart';
 
 /// Manages a 1:1 or multi-party E2EE WebRTC call session via Nios signaling,
@@ -104,6 +106,7 @@ class WebRtcCallSession {
   bool _isSelfSpeaking = false;
   String? _localReaction;
   VoiceFilterPreset _voiceEffect = VoiceFilterPreset.none;
+  LiveVoiceFilterHandle? _liveVoiceFilter;
   Timer? _localReactionTimer;
   final Map<int, Timer> _peerReactionTimers = {};
   bool _forceRelay = false;
@@ -494,6 +497,9 @@ class WebRtcCallSession {
             if (devices.output.isNotEmpty) {
               unawaited(devices.applyOutput(remoteRenderer).catchError((Object _) {}));
             }
+          }
+          if (event.track.kind == 'video') {
+            _ensureParticipantEntry(peerId, peerDisplayName, video: true);
           }
         }
         onRemoteStreamsChanged?.call();
@@ -1534,6 +1540,9 @@ class WebRtcCallSession {
         track.enabled = !muted;
       }
     }
+    if (_liveVoiceFilter != null) {
+      _liveVoiceFilter!.track.enabled = !muted;
+    }
     _sendMediaState();
     _triggerStateUpdate();
   }
@@ -1630,8 +1639,49 @@ class WebRtcCallSession {
   Future<void> setVoiceEffect(VoiceFilterPreset preset) async {
     if (_ended || _voiceEffect == preset) return;
     _voiceEffect = preset;
+    await _applyLiveVoiceFilter(preset);
     _sendMediaState();
     _triggerStateUpdate();
+  }
+
+  Future<void> _applyLiveVoiceFilter(VoiceFilterPreset preset) async {
+    final rawStream = _localStream;
+    if (rawStream == null) return;
+    final rawAudio = rawStream.getAudioTracks().firstOrNull;
+    if (rawAudio == null) return;
+
+    final prev = _liveVoiceFilter;
+    MediaStreamTrack targetTrack = rawAudio;
+    LiveVoiceFilterHandle? nextHandle;
+
+    if (preset != VoiceFilterPreset.none) {
+      try {
+        nextHandle = await createLiveVoiceFilterTrack(rawStream, preset);
+        if (nextHandle != null) {
+          nextHandle.track.enabled = !_isMuted;
+          targetTrack = nextHandle.track;
+        }
+      } catch (_) {
+        nextHandle = null;
+      }
+    }
+
+    for (final pc in _peerConnections.values.toList()) {
+      try {
+        for (final sender in await pc.getSenders()) {
+          if (sender.track?.kind == 'audio') {
+            await sender.replaceTrack(targetTrack);
+          }
+        }
+      } catch (_) {}
+    }
+
+    _liveVoiceFilter = nextHandle;
+    if (prev != null) {
+      try {
+        await prev.dispose();
+      } catch (_) {}
+    }
   }
 
   void _sendMediaState() {
@@ -1732,6 +1782,13 @@ class WebRtcCallSession {
     _peerConnections.clear();
     _pendingIce.clear();
     _remoteDescriptionReady.clear();
+
+    if (_liveVoiceFilter != null) {
+      try {
+        await _liveVoiceFilter!.dispose();
+      } catch (_) {}
+      _liveVoiceFilter = null;
+    }
 
     if (_localStream != null) {
       for (final track in _localStream!.getTracks()) {
