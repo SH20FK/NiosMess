@@ -1,4 +1,6 @@
+import 'package:go_router/go_router.dart';
 import 'package:pulse_flutter/core/theme/expressive_tokens.dart';
+import 'package:pulse_flutter/services/security/nios_id_security_service.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pulse_flutter/core/localization/l10n.dart';
@@ -27,6 +29,10 @@ class _AccountSecuritySectionState
   bool _changingLock = false;
 
   Future<void> _openNiosIdSecurity(BuildContext context) async {
+    if (NiosIdSecurityService.isMobileSupported) {
+      await context.push('/settings/niosid');
+      return;
+    }
     await AppUrlLauncher.openUrl(context, 'https://ni-os.ru/id/security');
   }
 

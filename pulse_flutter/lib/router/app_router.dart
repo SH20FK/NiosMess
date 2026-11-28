@@ -46,6 +46,7 @@ import 'package:pulse_flutter/core/localization/l10n.dart';
 import 'package:pulse_flutter/screens/settings_appearance_screen.dart';
 import 'package:pulse_flutter/screens/settings_appearance_accent_screen.dart';
 import 'package:pulse_flutter/screens/settings_appearance_shape_screen.dart';
+import 'package:pulse_flutter/screens/settings_niosid_screen.dart';
 import 'package:pulse_flutter/screens/settings_security_screen.dart';
 import 'package:pulse_flutter/screens/settings_plus_store_screen.dart';
 import 'package:pulse_flutter/screens/settings_language_region_screen.dart';
@@ -702,6 +703,14 @@ final Provider<GoRouter> appRouterProvider = Provider<GoRouter>((Ref ref) {
         pageBuilder: (context, state) => _page(
           state,
           const SettingsSecurityScreen(),
+          pageKey: state.pageKey,
+        ),
+      ),
+      GoRoute(
+        path: '/settings/niosid',
+        pageBuilder: (context, state) => _page(
+          state,
+          const SettingsNiosIdScreen(),
           pageKey: state.pageKey,
         ),
       ),
