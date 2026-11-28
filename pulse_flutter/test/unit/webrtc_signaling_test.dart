@@ -41,7 +41,7 @@ void main() {
       expect(info.maxDurationSeconds, equals(3600));
     });
 
-    test('ApiCallGatewayInfo default fallback sets Google STUN', () {
+    test('ApiCallGatewayInfo default fallback sets NiosMess and Google STUN', () {
       final info = ApiCallGatewayInfo.defaultFor(
         isCallsTester: false,
         token: 'token123',
@@ -50,9 +50,12 @@ void main() {
 
       expect(info.callAccessToken, equals('token123'));
       expect(info.signalUrl, equals('wss://c.ni-os.ru/signal'));
-      expect(info.iceServers.first['urls'], equals('stun:stun.l.google.com:19302'));
-      expect(info.maxVideoHeight, equals(480));
-      expect(info.maxDurationSeconds, equals(1800));
+      expect(
+        info.iceServers.map((s) => s['urls']),
+        containsAll(<String>['stun:c.ni-os.ru:3478', 'stun:stun.l.google.com:19302']),
+      );
+      expect(info.maxVideoHeight, equals(720));
+      expect(info.maxDurationSeconds, isNull);
     });
   });
 }

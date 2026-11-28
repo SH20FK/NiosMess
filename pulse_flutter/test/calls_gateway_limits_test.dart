@@ -33,14 +33,14 @@ void main() {
       expect(info.maxDurationSeconds, 3600);
     });
 
-    test('ApiCallGatewayInfo defaults: standard user gets 480p and 30 minutes', () {
+    test('ApiCallGatewayInfo defaults: standard user gets 720p and unlimited duration', () {
       final standard = ApiCallGatewayInfo.defaultFor(
         isCallsTester: false,
         token: 'std_token',
         signalUrl: 'wss://signal.ni-os.ru',
       );
-      expect(standard.maxVideoHeight, 480);
-      expect(standard.maxDurationSeconds, 1800); // 30 minutes
+      expect(standard.maxVideoHeight, 720);
+      expect(standard.maxDurationSeconds, isNull);
       expect(standard.callAccessToken, 'std_token');
     });
 

@@ -248,17 +248,22 @@ class _CallDevicesDialogState extends ConsumerState<CallDevicesDialog> {
         : _selection.sendVideoHeight.clamp(144, 720);
     return PopScope(
       canPop: !_busy,
-      child: SingleChildScrollView(
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                l.callDevicesTitle,
-                style: Theme.of(context).textTheme.titleLarge,
-              ),
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Flexible(
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      l.callDevicesTitle,
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
               const SizedBox(height: 8),
               Text(l.callDevicesLocalHint),
               _selector(
@@ -522,35 +527,38 @@ class _CallDevicesDialogState extends ConsumerState<CallDevicesDialog> {
                   ),
                 ],
               ),
-              const SizedBox(height: 12),
-              OverflowBar(
-                spacing: 8,
-                overflowSpacing: 8,
-                alignment: MainAxisAlignment.end,
-                children: [
-                  TextButton(
-                    onPressed: _busy
-                        ? null
-                        : () => Navigator.of(context).pop(false),
-                    child: Text(l.commonCancel),
-                  ),
-                  FilledButton.icon(
-                    onPressed: _busy || _toneBusy ? null : _apply,
-                    icon: _busy
-                        ? const AppLoadingIndicator(size: 20)
-                        : Icon(
-                            widget.preflight
-                                ? Icons.call_rounded
-                                : Icons.check_rounded,
-                          ),
-                    label: Text(
-                      widget.preflight ? l.callDeviceStart : l.commonSave,
-                    ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ],
-          ),
+            ),
+            const SizedBox(height: 12),
+            OverflowBar(
+              spacing: 8,
+              overflowSpacing: 8,
+              alignment: MainAxisAlignment.end,
+              children: [
+                TextButton(
+                  onPressed: _busy
+                      ? null
+                      : () => Navigator.of(context).pop(false),
+                  child: Text(l.commonCancel),
+                ),
+                FilledButton.icon(
+                  onPressed: _busy || _toneBusy ? null : _apply,
+                  icon: _busy
+                      ? const AppLoadingIndicator(size: 20)
+                      : Icon(
+                          widget.preflight
+                              ? Icons.call_rounded
+                              : Icons.check_rounded,
+                        ),
+                  label: Text(
+                    widget.preflight ? l.callDeviceStart : l.commonSave,
+                  ),
+                ),
+              ],
+            ),
+          ],
         ),
       ),
     );

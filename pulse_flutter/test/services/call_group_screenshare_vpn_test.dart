@@ -25,11 +25,11 @@ WebRtcCallSession _session(ApiCallGatewayInfo info, {bool group = false}) =>
     );
 
 void main() {
-  test('tiers: free 480p/30fps, NiosPlus 1440p/60fps', () {
+  test('tiers: free 720p/30fps unlimited, NiosPlus 1440p/60fps', () {
     final free = ApiCallGatewayInfo.defaultFor();
-    expect(free.maxVideoHeight, 480);
+    expect(free.maxVideoHeight, 720);
     expect(free.maxFps, 30);
-    expect(free.maxDurationSeconds, 1800);
+    expect(free.maxDurationSeconds, isNull);
     final plus = ApiCallGatewayInfo.defaultFor(isNiosPlus: true);
     expect(plus.maxVideoHeight, 1440);
     expect(plus.maxScreenHeight, 1440);

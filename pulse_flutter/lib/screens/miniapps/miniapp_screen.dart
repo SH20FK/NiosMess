@@ -12,6 +12,7 @@ import 'package:pulse_flutter/core/utils/haptic_service.dart';
 import 'package:pulse_flutter/providers/auth_provider.dart';
 import 'package:pulse_flutter/providers/web_socket_provider.dart';
 import 'package:pulse_flutter/services/miniapps/miniapp_e2ee_client.dart';
+import 'package:pulse_flutter/widgets/pulse_loading_indicator.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 /// Strict Content-Security-Policy blocking all network, frames, plugins, and external scripts.
@@ -438,7 +439,7 @@ class _MiniAppScreenState extends ConsumerState<MiniAppScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            CircularProgressIndicator(),
+            AppLoadingIndicator(),
             SizedBox(height: 12),
             Text('E2EE-подключение к мини-аппу...'),
           ],

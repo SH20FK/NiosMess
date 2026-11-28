@@ -84,7 +84,7 @@ class ApiCallGatewayInfo {
       maxFps: (json['max_fps'] as num?)?.toInt() ?? (resolvedPlus ? 60 : 30),
       isPlus: resolvedPlus,
       isGroup: resolvedGroup,
-      maxDurationSeconds: null,
+      maxDurationSeconds: (json['max_duration_seconds'] as num?)?.toInt(),
     );
   }
 
