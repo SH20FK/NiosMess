@@ -4003,9 +4003,9 @@
   "assets": [
     {
       "path": "assets/fonts/noto_color_emoji/NotoColorEmoji.ttf",
-      "url": "https://github.com/google/fonts/raw/main/ofl/notocoloremoji/NotoColorEmoji-Regular.ttf",
-      "sha256": "4d82a18d8d95f60ba883ce242bbadbf84a576e987745dd7ba38d71c67cff2d73",
-      "bytes": 25332736
+      "url": "https://raw.githubusercontent.com/googlefonts/noto-emoji/e20cbc2bbec1926686be9f9bee7d1d2cfa1fea0e/2D/fonts/NotoColorEmoji.ttf",
+      "sha256": "15671215ab769fdc7162a045d56fd7d7e477c51b04e6b3c761d914d8fdd6cc44",
+      "bytes": 10730124
     },
     {
       "path": "assets/licenses/noto-emoji-font.txt",
