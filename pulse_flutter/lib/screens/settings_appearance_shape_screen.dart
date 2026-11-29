@@ -1,15 +1,19 @@
+import 'package:pulse_flutter/core/theme/avatar_shape.dart';
 import 'package:pulse_flutter/core/theme/expressive_tokens.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pulse_flutter/core/localization/l10n.dart';
 import 'package:pulse_flutter/features/settings/presentation/settings_row.dart';
+import 'package:pulse_flutter/providers/auth_provider.dart';
 import 'package:pulse_flutter/providers/ui_settings_provider.dart';
+import 'package:pulse_flutter/widgets/pulse_avatar.dart';
 import 'package:pulse_flutter/widgets/settings_ui.dart';
 
 /// The geometry page of the appearance settings: the two radii the interface
-/// listens to. The UI radius rounds every card, dialog and system panel; the
-/// message radius shapes the chat bubbles — a setting that existed in the
-/// state all along but nothing offered to change, alive here.
+/// listens to and the outline of the avatars. The UI radius rounds every card,
+/// dialog and system panel; the message radius shapes the chat bubbles; the
+/// avatar shape reaches every avatar through `PulseAvatar`, so one choice
+/// covers the chat list, the messages and the profiles.
 class SettingsAppearanceShapeScreen extends ConsumerWidget {
   const SettingsAppearanceShapeScreen({this.isEmbedded = false, super.key});
 
@@ -23,12 +27,84 @@ class SettingsAppearanceShapeScreen extends ConsumerWidget {
     final double messageBubbleRadius = ref.watch(
       uiSettingsProvider.select((UiSettingsState s) => s.messageBubbleRadius),
     );
+    final AvatarShape avatarShape = ref.watch(
+      uiSettingsProvider.select((UiSettingsState s) => s.avatarShape),
+    );
+    // The hero shows the avatar of the account that is signed in, so the
+    // choice is answered by the photo and initials the user knows.
+    final String avatarName = ref.watch(
+      authProvider.select(
+        (AuthState s) =>
+            s.profile?.displayName ?? s.session?.displayName ?? '',
+      ),
+    );
+    final String? avatarUrl = ref.watch(
+      authProvider.select((AuthState s) => s.profile?.avatarUrl),
+    );
 
     return SettingsShell(
       title: context.l10n.settingsV2Advanced,
       isEmbedded: isEmbedded,
-      hero: _ShapeHeroPreview(messageBubbleRadius: messageBubbleRadius),
+      hero: _ShapeHeroPreview(
+        messageBubbleRadius: messageBubbleRadius,
+        avatarName: avatarName,
+        avatarUrl: avatarUrl,
+      ),
       children: [
+        SettingsSection(
+          children: [
+            SettingsAnchor(
+              id: 'avatar_shape',
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SettingsListItem.value(
+                    icon: Icons.person_rounded,
+                    title: context.l10n.appearanceAvatarShape,
+                    subtitle: context.l10n.appearanceAvatarShapeDesc,
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.lg,
+                      0,
+                      AppSpacing.lg,
+                      AppSpacing.md,
+                    ),
+                    child: SettingsChoiceButtons<AvatarShape>(
+                      showSelectedIcon: false,
+                      segments: <ButtonSegment<AvatarShape>>[
+                        ButtonSegment<AvatarShape>(
+                          value: AvatarShape.circle,
+                          label: Text(context.l10n.appearanceAvatarShapeCircle),
+                          icon: const Icon(
+                            Icons.circle_outlined,
+                            size: 18,
+                          ),
+                        ),
+                        ButtonSegment<AvatarShape>(
+                          value: AvatarShape.squircle,
+                          label: Text(
+                            context.l10n.appearanceAvatarShapeSquircle,
+                          ),
+                          icon: const Icon(
+                            Icons.rounded_corner_rounded,
+                            size: 18,
+                          ),
+                        ),
+                      ],
+                      selected: <AvatarShape>{avatarShape},
+                      onSelectionChanged: (Set<AvatarShape> selected) {
+                        ref
+                            .read(uiSettingsProvider.notifier)
+                            .setAvatarShape(selected.first);
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
         SettingsSection(
           children: [
             SettingsAnchor(
@@ -71,15 +147,24 @@ class SettingsAppearanceShapeScreen extends ConsumerWidget {
   }
 }
 
-/// One line of chat as the live answer of the message radius: an incoming
-/// and an outgoing bubble, drawn with the same proportions the real bubbles
-/// use — the full radius on the outer corners, half of it on the tail — so
-/// the slider has something to move the moment it is touched.
+/// One line of chat as the live answer of the message radius, opened by the
+/// avatar the shape setting draws: an incoming and an outgoing bubble, drawn
+/// with the same proportions the real bubbles use — the full radius on the
+/// outer corners, half of it on the tail — so the sliders have something to
+/// move the moment they are touched.
 class _ShapeHeroPreview extends StatelessWidget {
-  const _ShapeHeroPreview({required this.messageBubbleRadius});
+  const _ShapeHeroPreview({
+    required this.messageBubbleRadius,
+    required this.avatarName,
+    required this.avatarUrl,
+  });
 
   /// The radius the real bubbles round with, straight from the setting.
   final double messageBubbleRadius;
+
+  /// Display name of the signed-in account; empty before the profile loads.
+  final String avatarName;
+  final String? avatarUrl;
 
   @override
   Widget build(BuildContext context) {
@@ -135,12 +220,27 @@ class _ShapeHeroPreview extends StatelessWidget {
       leadingIcon: Icons.forum_rounded,
       child: Row(
         children: <Widget>[
-          bubble(
-            message: context.l10n.appearanceIncomingPreview,
-            outgoing: false,
+          PulseAvatar(
+            radius: 22,
+            name: avatarName.isEmpty ? 'NiosMess' : avatarName,
+            avatarUrl: avatarUrl,
           ),
-          const SizedBox(width: AppSpacing.sm),
-          bubble(message: context.l10n.appearancePreviewChat, outgoing: true),
+          const SizedBox(width: AppSpacing.md),
+          Expanded(
+            child: Row(
+              children: <Widget>[
+                bubble(
+                  message: context.l10n.appearanceIncomingPreview,
+                  outgoing: false,
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                bubble(
+                  message: context.l10n.appearancePreviewChat,
+                  outgoing: true,
+                ),
+              ],
+            ),
+          ),
         ],
       ),
     );

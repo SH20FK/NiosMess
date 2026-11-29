@@ -66,7 +66,9 @@ class _CallDevicesDialogState extends ConsumerState<CallDevicesDialog> {
     _selection = ref.read(callDevicesProvider);
     _customServerCtrl = TextEditingController(text: _selection.customServerUrl);
     _customUserCtrl = TextEditingController(text: _selection.customIceUsername);
-    _customPassCtrl = TextEditingController(text: _selection.customIceCredential);
+    _customPassCtrl = TextEditingController(
+      text: _selection.customIceCredential,
+    );
     unawaited(_enumerate());
     unawaited(_refreshPlusStatus());
   }
@@ -75,7 +77,10 @@ class _CallDevicesDialogState extends ConsumerState<CallDevicesDialog> {
     try {
       final ws = ref.read(webSocketClientProvider);
       if (!ws.isConnected) return;
-      final res = await ws.request('get_my_limits', payload: <String, dynamic>{});
+      final res = await ws.request(
+        'get_my_limits',
+        payload: <String, dynamic>{},
+      );
       if (mounted && res is Map && res['is_nios_plus'] is bool) {
         setState(() => _serverIsPlus = res['is_nios_plus'] as bool);
       }
@@ -279,269 +284,306 @@ class _CallDevicesDialogState extends ConsumerState<CallDevicesDialog> {
                       l.callDevicesTitle,
                       style: Theme.of(context).textTheme.titleLarge,
                     ),
-              const SizedBox(height: 8),
-              Text(l.callDevicesLocalHint),
-              _selector(
-                'audioinput',
-                l.callDeviceMicrophone,
-                _selection.microphone,
-                (v) => _selection = _selection.copyWith(microphone: v),
-              ),
-              if (widget.video)
-                _selector(
-                  'videoinput',
-                  l.callDeviceCamera,
-                  _selection.camera,
-                  (v) => _selection = _selection.copyWith(camera: v),
-                ),
-              _selector(
-                'audiooutput',
-                l.callDeviceOutput,
-                _selection.output,
-                (v) => _selection = _selection.copyWith(output: v),
-              ),
-              const SizedBox(height: 16),
-              Text(
-                'Качество видео',
-                style: Theme.of(context).textTheme.titleSmall,
-              ),
-              const SizedBox(height: 8),
-              DropdownMenu<int>(
-                expandedInsets: EdgeInsets.zero,
-                initialSelection: selectedSendH,
-                enabled: !_busy,
-                label: const Text('Качество отправки'),
-                dropdownMenuEntries: [
-                  const DropdownMenuEntry(value: 144, label: '144p (экономия)'),
-                  const DropdownMenuEntry(value: 240, label: '240p'),
-                  const DropdownMenuEntry(value: 360, label: '360p'),
-                  const DropdownMenuEntry(value: 480, label: '480p (по умолчанию)'),
-                  const DropdownMenuEntry(value: 720, label: '720p HD'),
-                  DropdownMenuEntry(
-                    value: 1080,
-                    label: isPlus ? '1080p Full HD' : '1080p Full HD · NiosPlus',
-                    enabled: isPlus,
-                  ),
-                  DropdownMenuEntry(
-                    value: 1440,
-                    label: isPlus ? '1440p 2K' : '1440p 2K · NiosPlus',
-                    enabled: isPlus,
-                  ),
-                ],
-                onSelected: (v) {
-                  if (v == null) return;
-                  if (v > 720 && !isPlus) return;
-                  setState(() => _selection = _selection.copyWith(sendVideoHeight: v));
-                },
-              ),
-              const SizedBox(height: 10),
-              DropdownMenu<int>(
-                expandedInsets: EdgeInsets.zero,
-                initialSelection: _selection.receiveVideoHeight,
-                enabled: !_busy,
-                label: const Text('Качество приёма (при слабом интернете)'),
-                dropdownMenuEntries: const [
-                  DropdownMenuEntry(value: 0, label: 'Авто'),
-                  DropdownMenuEntry(value: 144, label: '144p (мин. трафик)'),
-                  DropdownMenuEntry(value: 240, label: '240p'),
-                  DropdownMenuEntry(value: 360, label: '360p'),
-                  DropdownMenuEntry(value: 480, label: '480p'),
-                  DropdownMenuEntry(value: 720, label: '720p'),
-                  DropdownMenuEntry(value: 1080, label: '1080p'),
-                ],
-                onSelected: (v) {
-                  if (v == null) return;
-                  setState(
-                    () => _selection = _selection.copyWith(receiveVideoHeight: v),
-                  );
-                },
-              ),
-              const SizedBox(height: 12),
-              Text(
-                'Комфорт и связь',
-                style: Theme.of(context).textTheme.titleSmall,
-              ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                dense: true,
-                title: const Text('Шумоподавление'),
-                value: _selection.noiseSuppression,
-                onChanged: _busy
-                    ? null
-                    : (v) => setState(
-                        () => _selection = _selection.copyWith(noiseSuppression: v),
+                    const SizedBox(height: 8),
+                    Text(l.callDevicesLocalHint),
+                    _selector(
+                      'audioinput',
+                      l.callDeviceMicrophone,
+                      _selection.microphone,
+                      (v) => _selection = _selection.copyWith(microphone: v),
+                    ),
+                    if (widget.video)
+                      _selector(
+                        'videoinput',
+                        l.callDeviceCamera,
+                        _selection.camera,
+                        (v) => _selection = _selection.copyWith(camera: v),
                       ),
-              ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                dense: true,
-                title: const Text('Эхоподавление'),
-                value: _selection.echoCancellation,
-                onChanged: _busy
-                    ? null
-                    : (v) => setState(
-                        () => _selection = _selection.copyWith(echoCancellation: v),
+                    _selector(
+                      'audiooutput',
+                      l.callDeviceOutput,
+                      _selection.output,
+                      (v) => _selection = _selection.copyWith(output: v),
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      l.callVideoQualityTitle,
+                      style: Theme.of(context).textTheme.titleSmall,
+                    ),
+                    const SizedBox(height: 8),
+                    DropdownMenu<int>(
+                      expandedInsets: EdgeInsets.zero,
+                      initialSelection: selectedSendH,
+                      enabled: !_busy,
+                      label: Text(l.callSendQualityLabel),
+                      dropdownMenuEntries: [
+                        DropdownMenuEntry(
+                          value: 144,
+                          label: l.callQualitySaving,
+                        ),
+                        const DropdownMenuEntry(value: 240, label: '240p'),
+                        const DropdownMenuEntry(value: 360, label: '360p'),
+                        DropdownMenuEntry(
+                          value: 480,
+                          label: l.callQualityDefault,
+                        ),
+                        const DropdownMenuEntry(value: 720, label: '720p HD'),
+                        DropdownMenuEntry(
+                          value: 1080,
+                          label: isPlus
+                              ? '1080p Full HD'
+                              : '1080p Full HD · NiosPlus',
+                          enabled: isPlus,
+                        ),
+                        DropdownMenuEntry(
+                          value: 1440,
+                          label: isPlus ? '1440p 2K' : '1440p 2K · NiosPlus',
+                          enabled: isPlus,
+                        ),
+                      ],
+                      onSelected: (v) {
+                        if (v == null) return;
+                        if (v > 720 && !isPlus) return;
+                        setState(
+                          () => _selection = _selection.copyWith(
+                            sendVideoHeight: v,
+                          ),
+                        );
+                      },
+                    ),
+                    const SizedBox(height: 10),
+                    DropdownMenu<int>(
+                      expandedInsets: EdgeInsets.zero,
+                      initialSelection: _selection.receiveVideoHeight,
+                      enabled: !_busy,
+                      label: Text(l.callReceiveQualityLabel),
+                      dropdownMenuEntries: [
+                        DropdownMenuEntry(value: 0, label: l.callQualityAuto),
+                        DropdownMenuEntry(
+                          value: 144,
+                          label: l.callQualityMinTraffic,
+                        ),
+                        DropdownMenuEntry(value: 240, label: '240p'),
+                        DropdownMenuEntry(value: 360, label: '360p'),
+                        DropdownMenuEntry(value: 480, label: '480p'),
+                        DropdownMenuEntry(value: 720, label: '720p'),
+                        DropdownMenuEntry(value: 1080, label: '1080p'),
+                      ],
+                      onSelected: (v) {
+                        if (v == null) return;
+                        setState(
+                          () => _selection = _selection.copyWith(
+                            receiveVideoHeight: v,
+                          ),
+                        );
+                      },
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      l.callComfortAndConnection,
+                      style: Theme.of(context).textTheme.titleSmall,
+                    ),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      dense: true,
+                      title: Text(l.callNoiseSuppression),
+                      value: _selection.noiseSuppression,
+                      onChanged: _busy
+                          ? null
+                          : (v) => setState(
+                              () => _selection = _selection.copyWith(
+                                noiseSuppression: v,
+                              ),
+                            ),
+                    ),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      dense: true,
+                      title: Text(l.callEchoCancellation),
+                      value: _selection.echoCancellation,
+                      onChanged: _busy
+                          ? null
+                          : (v) => setState(
+                              () => _selection = _selection.copyWith(
+                                echoCancellation: v,
+                              ),
+                            ),
+                    ),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      dense: true,
+                      title: Text(l.callAudioOnlyReceive),
+                      value: _selection.audioOnlyReceive,
+                      onChanged: _busy
+                          ? null
+                          : (v) => setState(
+                              () => _selection = _selection.copyWith(
+                                audioOnlyReceive: v,
+                              ),
+                            ),
+                    ),
+                    const SizedBox(height: 8),
+                    DropdownMenu<String>(
+                      expandedInsets: EdgeInsets.zero,
+                      initialSelection: isPlus
+                          ? _selection.serverPreset
+                          : 'niosmess',
+                      enabled: !_busy && isPlus,
+                      label: Text(
+                        isPlus
+                            ? l.callServerPresetLabel
+                            : l.callServerPresetPlusLabel,
                       ),
-              ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                dense: true,
-                title: const Text('Экономия трафика (скрыть входящее видео)'),
-                value: _selection.audioOnlyReceive,
-                onChanged: _busy
-                    ? null
-                    : (v) => setState(
-                        () => _selection = _selection.copyWith(audioOnlyReceive: v),
-                      ),
-              ),
-              const SizedBox(height: 8),
-              DropdownMenu<String>(
-                expandedInsets: EdgeInsets.zero,
-                initialSelection: isPlus ? _selection.serverPreset : 'niosmess',
-                enabled: !_busy && isPlus,
-                label: Text(
-                  isPlus
-                      ? 'Сервер звонка'
-                      : 'Сервер звонка (только NiosPlus)',
-                ),
-                dropdownMenuEntries: const [
-                  DropdownMenuEntry(
-                    value: 'niosmess',
-                    label: 'NiosMess (по умолчанию)',
-                  ),
-                  DropdownMenuEntry(
-                    value: 'open_relay',
-                    label: 'OpenRelay / Cloudflare (резерв)',
-                  ),
-                  DropdownMenuEntry(
-                    value: 'custom',
-                    label: 'Кастомный сервер',
-                  ),
-                ],
-                onSelected: (v) {
-                  if (v == null || !isPlus) return;
-                  setState(() => _selection = _selection.copyWith(serverPreset: v));
-                },
-              ),
-              if (isPlus && _selection.serverPreset == 'custom') ...[
-                const SizedBox(height: 10),
-                TextField(
-                  controller: _customServerCtrl,
-                  enabled: !_busy,
-                  decoration: const InputDecoration(
-                    labelText: 'Адрес сервера (wss://... или turn:/stun:...)',
-                    border: OutlineInputBorder(),
-                    isDense: true,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: _customUserCtrl,
+                      dropdownMenuEntries: [
+                        DropdownMenuEntry(
+                          value: 'niosmess',
+                          label: l.callServerNiosMess,
+                        ),
+                        DropdownMenuEntry(
+                          value: 'open_relay',
+                          label: l.callServerOpenRelay,
+                        ),
+                        DropdownMenuEntry(
+                          value: 'custom',
+                          label: l.callServerCustom,
+                        ),
+                      ],
+                      onSelected: (v) {
+                        if (v == null || !isPlus) return;
+                        setState(
+                          () =>
+                              _selection = _selection.copyWith(serverPreset: v),
+                        );
+                      },
+                    ),
+                    if (isPlus && _selection.serverPreset == 'custom') ...[
+                      const SizedBox(height: 10),
+                      TextField(
+                        controller: _customServerCtrl,
                         enabled: !_busy,
-                        decoration: const InputDecoration(
-                          labelText: 'TURN логин',
+                        decoration: InputDecoration(
+                          labelText: l.callCustomServerAddress,
                           border: OutlineInputBorder(),
                           isDense: true,
                         ),
                       ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: TextField(
-                        controller: _customPassCtrl,
-                        enabled: !_busy,
-                        obscureText: true,
-                        decoration: const InputDecoration(
-                          labelText: 'TURN пароль',
-                          border: OutlineInputBorder(),
-                          isDense: true,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-              const SizedBox(height: 12),
-              if (_stream != null) ...[
-                if (widget.video)
-                  SizedBox(
-                    height: 180,
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(24),
-                      child: RTCVideoView(_renderer, mirror: true),
-                    ),
-                  ),
-                Text(
-                  _level == null
-                      ? l.callDeviceLevelUnavailable
-                      : l.callDeviceSpeak,
-                ),
-                if (_level != null)
-                  Semantics(
-                    label: l.callDeviceMicrophone,
-                    value: '${(_level! * 100).round()}%',
-                    child: Row(
-                      children: [
-                        for (var i = 0; i < 16; i++)
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
                           Expanded(
-                            child: Container(
-                              height: 12,
-                              margin: const EdgeInsets.all(2),
-                              decoration: BoxDecoration(
-                                color: i / 16 < _level!
-                                    ? scheme.primary
-                                    : scheme.surfaceContainerHighest,
-                                borderRadius: BorderRadius.circular(4),
+                            child: TextField(
+                              controller: _customUserCtrl,
+                              enabled: !_busy,
+                              decoration: InputDecoration(
+                                labelText: l.callTurnUsername,
+                                border: OutlineInputBorder(),
+                                isDense: true,
                               ),
                             ),
                           ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: TextField(
+                              controller: _customPassCtrl,
+                              enabled: !_busy,
+                              obscureText: true,
+                              decoration: InputDecoration(
+                                labelText: l.callTurnPassword,
+                                border: OutlineInputBorder(),
+                                isDense: true,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                    const SizedBox(height: 12),
+                    if (_stream != null) ...[
+                      if (widget.video)
+                        SizedBox(
+                          height: 180,
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(24),
+                            child: RTCVideoView(_renderer, mirror: true),
+                          ),
+                        ),
+                      Text(
+                        _level == null
+                            ? l.callDeviceLevelUnavailable
+                            : l.callDeviceSpeak,
+                      ),
+                      if (_level != null)
+                        Semantics(
+                          label: l.callDeviceMicrophone,
+                          value: '${(_level! * 100).round()}%',
+                          child: Row(
+                            children: [
+                              for (var i = 0; i < 16; i++)
+                                Expanded(
+                                  child: Container(
+                                    height: 12,
+                                    margin: const EdgeInsets.all(2),
+                                    decoration: BoxDecoration(
+                                      color: i / 16 < _level!
+                                          ? scheme.primary
+                                          : scheme.surfaceContainerHighest,
+                                      borderRadius: BorderRadius.circular(4),
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                    ],
+                    if (_error != null)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        child: Text(
+                          _error!,
+                          style: TextStyle(color: scheme.error),
+                        ),
+                      ),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        TextButton.icon(
+                          onPressed: _busy || widget.onApply != null
+                              ? null
+                              : _test,
+                          icon: const Icon(Icons.mic_rounded),
+                          label: Text(l.callDeviceTest),
+                        ),
+                        TextButton.icon(
+                          onPressed:
+                              _busy || _toneBusy || widget.onApply != null
+                              ? null
+                              : () async {
+                                  setState(() => _toneBusy = true);
+                                  try {
+                                    await playOutputTest(_selection.output);
+                                  } catch (_) {
+                                    if (mounted) {
+                                      setState(
+                                        () => _error =
+                                            l.callDeviceOutputUnavailable,
+                                      );
+                                    }
+                                  } finally {
+                                    if (mounted) {
+                                      setState(() => _toneBusy = false);
+                                    }
+                                  }
+                                },
+                          icon: const Icon(Icons.volume_up_rounded),
+                          label: Text(
+                            kIsWeb
+                                ? l.callDeviceTestSound
+                                : l.callDeviceTestSystemSound,
+                          ),
+                        ),
                       ],
                     ),
-                  ),
-              ],
-              if (_error != null)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  child: Text(_error!, style: TextStyle(color: scheme.error)),
-                ),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  TextButton.icon(
-                    onPressed: _busy || widget.onApply != null ? null : _test,
-                    icon: const Icon(Icons.mic_rounded),
-                    label: Text(l.callDeviceTest),
-                  ),
-                  TextButton.icon(
-                    onPressed: _busy || _toneBusy || widget.onApply != null
-                        ? null
-                        : () async {
-                            setState(() => _toneBusy = true);
-                            try {
-                              await playOutputTest(_selection.output);
-                            } catch (_) {
-                              if (mounted) {
-                                setState(
-                                  () => _error = l.callDeviceOutputUnavailable,
-                                );
-                              }
-                            } finally {
-                              if (mounted) setState(() => _toneBusy = false);
-                            }
-                          },
-                    icon: const Icon(Icons.volume_up_rounded),
-                    label: Text(
-                      kIsWeb
-                          ? l.callDeviceTestSound
-                          : l.callDeviceTestSystemSound,
-                    ),
-                  ),
-                ],
-              ),
                   ],
                 ),
               ),

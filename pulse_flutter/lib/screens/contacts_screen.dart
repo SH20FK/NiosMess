@@ -762,12 +762,23 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
     if (direct.isEmpty) {
       if (chatsAsync.isLoading) {
         return const <Widget>[
-          SliverPadding(
-            padding: EdgeInsets.symmetric(
-              horizontal: AppConstants.screenHorizontalPadding,
-              vertical: 16,
+          SliverFillRemaining(
+            child: ChatListSkeleton(count: 4),
+          ),
+        ];
+      }
+      // An inbox that failed to load has no contacts to show, but it is not an
+      // empty address book: keep the distinction and offer a real retry.
+      if (chatsAsync.hasError) {
+        return <Widget>[
+          SliverFillRemaining(
+            child: EmptyStateWidget(
+              icon: Icons.error_outline_rounded,
+              iconColor: scheme.error,
+              title: context.l10n.inboxRefreshFailed,
+              actionLabel: context.l10n.commonRetry,
+              onAction: () => ref.read(chatsProvider.notifier).refresh(),
             ),
-            sliver: SliverToBoxAdapter(child: ChatListSkeleton(count: 4)),
           ),
         ];
       }
@@ -1188,7 +1199,12 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
         SliverFillRemaining(
           child: EmptyStateWidget(
             icon: Icons.error_outline_rounded,
+            iconColor: scheme.error,
             title: AppErrorFormatter.format(error).toString(),
+            actionLabel: context.l10n.commonRetry,
+            onAction: () => ref
+                .read(debouncedSearchProvider.notifier)
+                .search(_searchQuery.trim()),
           ),
         ),
       ],

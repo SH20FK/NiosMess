@@ -362,7 +362,7 @@ class _IncomingCallOverlayState extends ConsumerState<IncomingCallOverlay>
     final isAlreadyInCall = ref.read(callSessionProvider)?.isActive ?? false;
     if (isAlreadyInCall) {
       if (context.mounted) {
-        AppToast.showError(context, 'Уже идет другой звонок');
+        AppToast.showError(context, context.l10n.callAlreadyInCall);
       }
       return;
     }

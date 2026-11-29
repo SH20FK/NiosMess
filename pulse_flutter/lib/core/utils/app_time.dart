@@ -31,15 +31,26 @@ class AppTimeSettings {
 
   static String get localeCode => _localeCode;
 
+  /// The compact timezone database that ships with the app (`latest.dart`)
+  /// knows `Etc/UTC` but not the `UTC` alias, so the settings option id would
+  /// throw and the app would silently fall back to the device zone. Mapping it
+  /// to the library constant keeps the chosen zone honest.
+  static tz.Location? _location(String? id) {
+    final String name = (id ?? '').trim();
+    if (name.isEmpty) return null;
+    if (name == 'UTC' || name == 'Etc/UTC') return tz.UTC;
+    try {
+      return tz.getLocation(name);
+    } catch (_) {
+      return null;
+    }
+  }
+
   static DateTime now() {
     initialize();
-    if (_timeZoneMode == AppTimeZoneMode.manual &&
-        (_timeZoneId ?? '').trim().isNotEmpty) {
-      try {
-        return tz.TZDateTime.now(tz.getLocation(_timeZoneId!.trim()));
-      } catch (_) {
-        return DateTime.now();
-      }
+    if (_timeZoneMode == AppTimeZoneMode.manual) {
+      final tz.Location? location = _location(_timeZoneId);
+      if (location != null) return tz.TZDateTime.now(location);
     }
     return DateTime.now();
   }
@@ -47,16 +58,9 @@ class AppTimeSettings {
   static DateTime resolve(DateTime dateTime) {
     initialize();
     final DateTime base = dateTime.isUtc ? dateTime.toLocal() : dateTime;
-    if (_timeZoneMode == AppTimeZoneMode.manual &&
-        (_timeZoneId ?? '').trim().isNotEmpty) {
-      try {
-        return tz.TZDateTime.from(
-          base.toUtc(),
-          tz.getLocation(_timeZoneId!.trim()),
-        );
-      } catch (_) {
-        return base;
-      }
+    if (_timeZoneMode == AppTimeZoneMode.manual) {
+      final tz.Location? location = _location(_timeZoneId);
+      if (location != null) return tz.TZDateTime.from(base.toUtc(), location);
     }
     return base;
   }

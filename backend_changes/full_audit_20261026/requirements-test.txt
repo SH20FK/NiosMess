@@ -1,2 +1,0 @@
-SQLAlchemy[asyncio]==2.0.55
-aiosqlite==0.22.1

@@ -26,8 +26,18 @@ class MessageLayoutStore {
   Object? _sourceIdentity;
   late final Map<int, int> idToIndex = _ReverseMessageIndex(this);
 
+  /// Adjacent messages from one author share a visual lane only inside this
+  /// window. A longer pause restores the sender header/timestamp without
+  /// affecting the date separator, which stays day based.
+  static const Duration groupingWindow = Duration(minutes: 5);
+
   static bool _isSameDay(DateTime a, DateTime b) =>
       a.year == b.year && a.month == b.month && a.day == b.day;
+
+  /// Grouping is pairwise and adjacency-local, so incremental relayout still
+  /// touches only the changed row and its immediate neighbours.
+  static bool _withinGroupingWindow(DateTime a, DateTime b) =>
+      _isSameDay(a, b) && a.difference(b).abs() <= groupingWindow;
 
   MessageLayoutData _computeSingle(int i) {
     final msg = messages[i];
@@ -40,12 +50,19 @@ class MessageLayoutStore {
           i > 0 &&
           !showDateSep &&
           messages[i - 1].senderId == msg.senderId &&
-          !messages[i - 1].isDeleted,
+          !messages[i - 1].isDeleted &&
+          _withinGroupingWindow(
+            messages[i - 1].resolvedSentAt,
+            msg.resolvedSentAt,
+          ),
       isNextSame:
           i < messages.length - 1 &&
-          _isSameDay(messages[i + 1].resolvedSentAt, msg.resolvedSentAt) &&
           messages[i + 1].senderId == msg.senderId &&
-          !messages[i + 1].isDeleted,
+          !messages[i + 1].isDeleted &&
+          _withinGroupingWindow(
+            messages[i + 1].resolvedSentAt,
+            msg.resolvedSentAt,
+          ),
     );
   }
 

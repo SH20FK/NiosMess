@@ -130,8 +130,11 @@ class ChatLifecyclePorts {
 /// `ref`, no `BuildContext`. Behaviour carried over verbatim from
 /// `_ChatDetailScreenState` — the parts a device can see but a unit test
 /// cannot afford to lose:
-/// * `setSecureFlag(true)` on entry, `false` **only** in [dispose] — strict
-///   pairing, both calls kept even when they look redundant.
+/// * The secure flag is a ref-counted claim ([ScreenSecurityOwner]): acquired
+///   when the chat turns secret, released **only** in [dispose] (or when the
+///   metadata says the chat stopped being secret). A second secret chat in the
+///   same stack keeps the bit up, and a duplicate acquire/release from this
+///   screen never reaches the platform twice.
 /// * `PushNotificationService.setCurrentChat(chatId)` on entry, `null` in
 ///   [dispose].
 /// * `markRead` / `markChatAsRead` only while
@@ -158,6 +161,11 @@ class ChatScreenLifecycle with WidgetsBindingObserver {
   OverlayEntry? _screenshotOverlay;
   DateTime? _lastScreenshotAlertTime;
   bool _isDisposed = false;
+
+  /// This screen's claim on the platform secure flag. One token per lifecycle,
+  /// so two mounted secret chats count as two holders.
+  final ScreenSecurityOwner _secureOwner = ScreenSecurityOwner();
+  bool _secureHeld = false;
 
   /// Drives the "loading older messages" indicator in the message list.
   ValueNotifier<bool> get loadingOlderNotifier => _loadingOlderNotifier;
@@ -190,14 +198,27 @@ class ChatScreenLifecycle with WidgetsBindingObserver {
   }
 
   /// Turns on the secure flag when the chat's metadata says secret. An
-  /// ordinary chat leaves the flag alone: only `dispose()` clears it.
+  /// ordinary chat leaves the claim alone: only [dispose] gives it up.
   void applySecureFlag() {
     if (_ports.chatId == null) return;
     final bool? isSecret = _ports.chatIsSecret();
     _ports.setCanPersistOrdinaryDraft(isSecret == false);
     if (isSecret != true) return;
     _ports.onSecretDetected();
-    ScreenSecurityService.setSecureFlag(enabled: true);
+    unawaited(setSecureFlag(enabled: true));
+  }
+
+  /// Acquires or releases this screen's claim on the platform secure flag.
+  ///
+  /// Idempotent: asking for the state the screen is already in never touches
+  /// the platform channel. Returning the queued update lets tests await it;
+  /// production callers fire and forget, as before.
+  Future<void> setSecureFlag({required bool enabled}) {
+    if (enabled == _secureHeld) return Future<void>.value();
+    _secureHeld = enabled;
+    return enabled
+        ? ScreenSecurityService.acquire(_secureOwner)
+        : ScreenSecurityService.release(_secureOwner);
   }
 
   /// Reloads the open window and the inbox metadata.
@@ -323,7 +344,7 @@ class ChatScreenLifecycle with WidgetsBindingObserver {
 
   /// Tears the lifecycle down. Order is load-bearing:
   /// read receipt → push pointer → observer → overlay → controllers →
-  /// inline query → secure flag off (the last act).
+  /// inline query → secure claim released (the last act).
   void dispose() {
     if (_isDisposed) return;
     _isDisposed = true;
@@ -343,9 +364,10 @@ class ChatScreenLifecycle with WidgetsBindingObserver {
     } catch (_) {
       // The provider may already be gone when the screen outlives its scope.
     }
-    if (_ports.isSecret()) {
-      ScreenSecurityService.setSecureFlag(enabled: false);
-    }
+    // The token, not `isSecret()`, is the truth: a chat that stopped being
+    // secret already released, and a held claim must be given back even if the
+    // metadata flipped off meanwhile.
+    if (_secureHeld) unawaited(setSecureFlag(enabled: false));
   }
 
   void _markReadIfForeground() {

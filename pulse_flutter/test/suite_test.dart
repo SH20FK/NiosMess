@@ -1,4 +1,5 @@
-import 'notifications/push_body_localization_test.dart' as push_body_localization;
+import 'notifications/push_body_localization_test.dart'
+    as push_body_localization;
 import 'unit/direct_chat_selection_test.dart' as unit_direct_chat_selection;
 import 'widgets/settings_redesign_system_profile_dialogs_test.dart'
     as settings_redesign_system_profile_dialogs_test;
@@ -65,6 +66,8 @@ import 'widgets/comment_item_test.dart' as comment_items;
 import 'providers/post_comments_provider_test.dart' as comment_provider;
 import 'notifications/notification_reliability_test.dart'
     as notification_reliability;
+import 'notifications/open_chat_notification_cancel_test.dart'
+    as open_chat_notification_cancel;
 import 'widgets/call_media_hub_test.dart' as call_media_hub;
 import 'widgets/web_settings_paste_test.dart' as web_settings_paste;
 import 'services/call_sender_quality_test.dart' as call_sender_quality;
@@ -112,6 +115,10 @@ import 'unit/history_retention_test.dart' as history_retention;
 import 'unit/encrypted_history_archive_test.dart' as encrypted_history_archive;
 import 'unit/hive_bootstrap_account_cache_test.dart' as hive_account_cache;
 import 'widgets/message_layout_store_test.dart' as message_layout_store;
+import 'widgets/message_layout_delta_test.dart' as message_layout_delta;
+import 'widgets/group_sender_name_header_test.dart' as group_sender_name_header;
+import 'widgets/group_sender_name_wiring_test.dart' as group_sender_name_wiring;
+import 'widgets/group_message_avatar_test.dart' as group_message_avatar;
 import 'core/animated_media_budget_test.dart' as animated_media_budget;
 import 'core/e2ee_file_pipeline_test.dart' as e2ee_file_pipeline;
 import 'core/media_file_cache_pipeline_test.dart' as media_file_cache_pipeline;
@@ -172,6 +179,8 @@ import 'widgets/app_startup_gate_test.dart' as app_startup_gate;
 import 'widgets/app_toast_test.dart' as app_toast;
 import 'unit/noto_emoji_test.dart' as noto_emoji;
 import 'widgets/noto_message_emoji_test.dart' as noto_message_emoji;
+import 'widgets/message_bubble_double_tap_reaction_test.dart'
+    as message_bubble_double_tap_reaction;
 import 'widgets/noto_picker_test.dart' as noto_picker;
 import 'widgets/noto_visual_test.dart' as noto_visual;
 import 'formatter_and_detector_test.dart' as formatter_and_detector;
@@ -243,6 +252,8 @@ import 'widgets/create_post_screen_test.dart' as widgets_create_post_screen;
 import 'widgets/niosgram_feed_m3_test.dart' as widgets_niosgram_feed_m3;
 import 'widgets/public_profile_and_grouped_gallery_test.dart'
     as widgets_public_profile_gallery;
+import 'unit/changelog_format_test.dart' as changelog_format;
+import 'unit/foreground_state_reporter_test.dart' as foreground_state_reporter;
 import 'widgets/settings_about_screen_test.dart'
     as widgets_settings_about_screen;
 import 'widgets/settings_desktop_restructure_test.dart'
@@ -294,7 +305,21 @@ import 'widgets/inbox_selection_test.dart' as widgets_inbox_selection;
 import 'widgets/inbox_state_ui_test.dart' as widgets_inbox_state_ui;
 import 'providers/inbox_state_test.dart' as providers_inbox_state;
 import 'core/app_text_scaler_test.dart' as core_app_text_scaler;
+import 'unit/public_profile_registration_date_test.dart'
+    as unit_public_profile_registration_date;
+import 'unit/fullscreen_image_cache_eviction_test.dart'
+    as fullscreen_image_cache_eviction;
+import 'unit/calls_localization_guard_test.dart' as calls_localization_guard;
+import 'core/call_history_service_test.dart' as call_history_service;
+import 'core/screen_security_service_test.dart' as core_screen_security;
+import 'unit/avatar_shape_test.dart' as unit_avatar_shape;
+import 'widgets/avatar_shape_test.dart' as widgets_avatar_shape;
+import 'providers/chat_leave_cache_purge_test.dart' as chat_leave_cache_purge;
+
 import 'features/chats/create_group_test.dart' as features_create_group;
+import 'features/chats/people_picker_states_test.dart'
+    as features_people_picker_states;
+import 'features/chats/inbox_rows_test.dart' as features_inbox_rows;
 import 'widgets/main_shell_inbox_pane_test.dart'
     as widgets_main_shell_inbox_pane;
 
@@ -328,10 +353,15 @@ void main() {
 
   group('Aggregated Test Suite', () {
     group('notification_reliability', notification_reliability.main);
+    group('open_chat_notification_cancel', open_chat_notification_cancel.main);
     group('app_startup_gate', app_startup_gate.main);
     group('app_toast', app_toast.main);
     group('noto_emoji', noto_emoji.main);
     group('noto_message_emoji', noto_message_emoji.main);
+    group(
+      'message_bubble_double_tap_reaction',
+      message_bubble_double_tap_reaction.main,
+    );
     group('noto_picker', noto_picker.main);
     group('noto_visual', noto_visual.main);
     group('protocol_accounts', protocol_accounts.main);
@@ -343,6 +373,8 @@ void main() {
     core_m3_spring_constants.main();
 
     // Unit Tests
+    changelog_format.main();
+    foreground_state_reporter.main();
     unit_adaptive_performance_engine.main();
     unit_app_update_service.main();
     unit_call_transport.main();
@@ -362,6 +394,7 @@ void main() {
     unit_sound_service.main();
     unit_sticker_formatter.main();
     unit_public_media_contract.main();
+    unit_public_profile_registration_date.main();
     widgets_video_avatar.main();
     unit_morphing_brand_mark.main();
     unit_moments.main();
@@ -386,6 +419,14 @@ void main() {
     group('encrypted_history_archive', encrypted_history_archive.main);
     group('hive_account_cache', hive_account_cache.main);
     group('message_layout_store', message_layout_store.main);
+    group(
+      'fullscreen_image_cache_eviction',
+      fullscreen_image_cache_eviction.main,
+    );
+    group('message_layout_delta', message_layout_delta.main);
+    group('group_sender_name_header', group_sender_name_header.main);
+    group('group_sender_name_wiring', group_sender_name_wiring.main);
+    group('group_message_avatar', group_message_avatar.main);
     group('animated_media_budget', animated_media_budget.main);
     group('e2ee_file_pipeline', e2ee_file_pipeline.main);
     group('media_file_cache_pipeline', media_file_cache_pipeline.main);
@@ -405,6 +446,8 @@ void main() {
     // Protocol & Logic Suites
     group('Call connection regression', call_signaling_connection.main);
     group('Call negotiation regression', call_negotiation.main);
+    group('call_history_service', call_history_service.main);
+    group('calls_localization_guard', calls_localization_guard.main);
     binary_packet.main();
     bots_inline_query.main();
     calls_gateway_limits.main();
@@ -562,6 +605,10 @@ void main() {
     group('chat_send_controller', chat_send_controller.main);
     group('chat_attachment_controller', chat_attachment_controller.main);
     group('chat_screen_lifecycle', chat_screen_lifecycle.main);
+    group('screen_security_service', core_screen_security.main);
+    group('avatar_shape', unit_avatar_shape.main);
+    group('avatar_shape_widget', widgets_avatar_shape.main);
+    group('chat_leave_cache_purge', chat_leave_cache_purge.main);
     niosgram_video.main();
     widgets_vector_illustrations.main();
     widgets_m3_motion_kit.main();
@@ -591,6 +638,8 @@ void main() {
     group('app_text_scaler', core_app_text_scaler.main);
     group('main_shell_inbox_pane', widgets_main_shell_inbox_pane.main);
     group('create_group', features_create_group.main);
+    group('people_picker_states', features_people_picker_states.main);
+    group('inbox_rows', features_inbox_rows.main);
 
     group('push_body_localization', push_body_localization.main);
     group('direct_chat_selection', unit_direct_chat_selection.main);

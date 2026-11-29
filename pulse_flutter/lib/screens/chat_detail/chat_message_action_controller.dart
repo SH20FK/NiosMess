@@ -327,7 +327,7 @@ class ChatMessageActionController {
         text = '$text\n${_highlightLink(message)}';
       }
       await _saveToSaved(message, text);
-      _ports.onSuccess('Сохранено в Избранное');
+      _ports.onSuccess(_ports.l10n().chatMessageSaved);
     } catch (error) {
       _ports.onError(error);
     }
@@ -353,7 +353,7 @@ class ChatMessageActionController {
   Future<void> requestFile(ApiMessage message) async {
     try {
       await _requestFile(message);
-      _ports.onSuccess('Запрос отправлен');
+      _ports.onSuccess(_ports.l10n().chatFileRequestSent);
     } catch (error) {
       _ports.onError(error);
     }

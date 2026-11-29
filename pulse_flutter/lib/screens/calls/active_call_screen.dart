@@ -283,7 +283,7 @@ class _ActiveCallScreenState extends ConsumerState<ActiveCallScreen> {
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        'Установка защищённого соединения...',
+                        context.l10n.callEstablishingSecureConnection,
                         style: textTheme.bodySmall?.copyWith(
                           color: callScheme.onSurfaceVariant,
                         ),

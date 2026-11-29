@@ -12,6 +12,7 @@ import 'package:pulse_flutter/core/storage/cache_service.dart';
 import 'package:pulse_flutter/core/theme/expressive_tokens.dart';
 import 'package:pulse_flutter/core/modal/app_modal.dart';
 import 'package:pulse_flutter/core/utils/app_toast.dart';
+import 'package:pulse_flutter/core/utils/datetime_helpers.dart';
 import 'package:pulse_flutter/core/utils/haptic_service.dart';
 import 'package:pulse_flutter/models/api/badge_model.dart';
 import 'package:pulse_flutter/models/api/chat_summary_model.dart';
@@ -657,15 +658,17 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
                   context, context.l10n.profileUsernameCopied);
             },
           ),
-          const SizedBox(height: 14),
 
           // Registration Date
           if (profile.createdAt != null) ...[
+            const SizedBox(height: 14),
             _buildInfoRow(
               icon: Icons.calendar_today_rounded,
               label: context.l10n.profileRegistrationDate,
-              value: DateFormat.yMMMMd(currentLocale)
-                  .format(profile.createdAt!),
+              value: formatProfileCalendarDate(
+                profile.createdAt!,
+                localeCode: currentLocale,
+              ),
               scheme: scheme,
               textTheme: textTheme,
               radii: radii,

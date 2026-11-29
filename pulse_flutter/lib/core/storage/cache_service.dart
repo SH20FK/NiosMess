@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:pulse_flutter/core/storage/hive_bootstrap.dart';
 import 'package:pulse_flutter/models/api/chat_summary_model.dart';
-import 'package:pulse_flutter/models/api/message_model.dart';
 import 'package:pulse_flutter/models/api/post_model.dart';
 import 'package:pulse_flutter/models/api/profile_model.dart';
 import 'package:pulse_flutter/models/api/sticker_model.dart';
@@ -12,7 +11,6 @@ class CacheService {
   const CacheService();
 
   static const String _chatsBoxName = 'chats_cache_box';
-  static const String _messagesBoxName = 'messages_cache_box';
   static const String _contactsBoxName = 'contacts_cache_box';
   static const String _profilesBoxName = 'profiles_cache_box';
   static const String _feedBoxName = 'feed_cache_box';
@@ -59,7 +57,6 @@ class CacheService {
     await HiveBootstrap.ensureInitialized();
     await Future.wait([
       Hive.openBox<List<dynamic>>(_chatsBoxName),
-      Hive.openBox<List<dynamic>>(_messagesBoxName),
       Hive.openBox<List<dynamic>>(_contactsBoxName),
       Hive.openBox<Map<dynamic, dynamic>>(_profilesBoxName),
       Hive.openBox<List<dynamic>>(_feedBoxName),
@@ -117,36 +114,6 @@ class CacheService {
     } catch (e) {
       debugPrint('[CacheService] Error loading cached profile by id: $e');
       return null;
-    }
-  }
-
-  Future<void> saveMessages(int chatId, List<ApiMessage> messages) async {
-    try {
-      final Box<List<dynamic>>? box = await _ensureBox(_messagesBoxName);
-      if (box == null) return;
-      final List<Map<String, dynamic>> jsonList = messages
-          .take(100)
-          .map((e) => e.toJson())
-          .toList(growable: false);
-      await box.put('chat_$chatId', jsonList);
-    } catch (e) {
-      debugPrint('[CacheService] Error saving messages: $e');
-    }
-  }
-
-  List<ApiMessage> getCachedMessages(int chatId) {
-    try {
-      if (!Hive.isBoxOpen(_messagesBoxName)) return <ApiMessage>[];
-      final Box<List<dynamic>> box = Hive.box<List<dynamic>>(_messagesBoxName);
-      final List<dynamic>? list = box.get('chat_$chatId');
-      if (list == null) return <ApiMessage>[];
-      return list
-          .whereType<Map>()
-          .map((e) => ApiMessage.fromJson(Map<String, dynamic>.from(e)))
-          .toList(growable: false);
-    } catch (e) {
-      debugPrint('[CacheService] Error loading cached messages: $e');
-      return <ApiMessage>[];
     }
   }
 
@@ -302,9 +269,6 @@ class CacheService {
       }
       if (Hive.isBoxOpen(_chatsBoxName)) {
         await Hive.box<List<dynamic>>(_chatsBoxName).clear();
-      }
-      if (Hive.isBoxOpen(_messagesBoxName)) {
-        await Hive.box<List<dynamic>>(_messagesBoxName).clear();
       }
       if (Hive.isBoxOpen(_contactsBoxName)) {
         await Hive.box<List<dynamic>>(_contactsBoxName).clear();

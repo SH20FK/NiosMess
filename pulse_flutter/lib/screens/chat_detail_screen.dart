@@ -55,7 +55,6 @@ import 'package:pulse_flutter/repositories/chat_repository.dart';
 import 'package:pulse_flutter/repositories/report_repository.dart';
 import 'package:pulse_flutter/widgets/m3_file_picker_bottom_sheet.dart';
 import 'package:pulse_flutter/widgets/pulse_scaffold_body.dart';
-import 'package:pulse_flutter/core/utils/screen_security_service.dart';
 import 'package:pulse_flutter/core/network/ws_media_fetcher.dart';
 import 'package:pulse_flutter/repositories/ai_repository.dart';
 import 'package:pulse_flutter/widgets/app_dialogs.dart';
@@ -738,7 +737,7 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen>
       if (previous == null) unawaited(_draft.restore());
       if (isSecret != _isSecret) {
         _isSecret = isSecret;
-        ScreenSecurityService.setSecureFlag(enabled: isSecret);
+        unawaited(_lifecycle.setSecureFlag(enabled: isSecret));
       }
     });
 
@@ -758,7 +757,7 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen>
     });
     if (isSecret && !_isSecret) {
       _isSecret = true;
-      ScreenSecurityService.setSecureFlag(enabled: true);
+      unawaited(_lifecycle.setSecureFlag(enabled: true));
     }
 
     final ColorScheme baseScheme = Theme.of(context).colorScheme;

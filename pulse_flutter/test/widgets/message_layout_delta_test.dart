@@ -18,6 +18,28 @@ ApiMessage _row(int id) => ApiMessage.fromJson({
   ).add(Duration(seconds: id.abs())).toIso8601String(),
 });
 
+/// `parseApiDateTime` reads an offset-less ISO string as UTC wall clock, so pin
+/// the local offset explicitly to keep resolved wall times timezone independent.
+String _isoWithLocalOffset(DateTime dateTime) {
+  final local = dateTime.isUtc ? dateTime.toLocal() : dateTime;
+  final offset = local.timeZoneOffset;
+  final sign = offset.isNegative ? '-' : '+';
+  final absolute = offset.abs();
+  return '${local.toIso8601String()}$sign'
+      '${absolute.inHours.toString().padLeft(2, '0')}:'
+      '${(absolute.inMinutes % 60).toString().padLeft(2, '0')}';
+}
+
+ApiMessage _at(int id, DateTime sentAt, {int senderId = 1}) =>
+    ApiMessage.fromJson({
+      'id': id,
+      'chat_id': 42,
+      'sender_id': senderId,
+      'content': 'Message $id',
+      'msg_type': 'text',
+      'sent_at': _isoWithLocalOffset(sentAt),
+    });
+
 class _CountedRows extends ListBase<ApiMessage> {
   _CountedRows(this.rows);
   final List<ApiMessage> rows;
@@ -190,5 +212,128 @@ void main() {
         expect(() => next.appended.add(added), throwsUnsupportedError);
       },
     );
+  });
+
+  group('Author grouping window', () {
+    final noon = DateTime(2026, 10, 15, 12);
+
+    test('same author under five minutes shares one lane', () {
+      final rows = [
+        _at(1, noon),
+        _at(2, noon.add(const Duration(minutes: 4, seconds: 59))),
+        _at(3, noon.add(const Duration(minutes: 9, seconds: 58))),
+      ];
+      final store = MessageLayoutStore()..reset(rows);
+      // Only the first bubble of the lane keeps the sender header.
+      expect(store.layout[0].isNextSame, isTrue);
+      expect(store.layout[1].isPrevSame, isTrue);
+      expect(store.layout[1].isNextSame, isTrue);
+      expect(store.layout[2].isPrevSame, isTrue);
+      expect(rows.map((row) => row.senderId).toSet(), hasLength(1));
+      // Row zero always opens the conversation with a date separator.
+      for (var i = 1; i < store.layout.length; i++) {
+        expect(store.layout[i].showDateSep, isFalse);
+      }
+      expect(store.layout[2].isNextSame, isFalse);
+    });
+
+    test('exact five minute boundary groups but a minute more does not', () {
+      final edge = _at(2, noon.add(MessageLayoutStore.groupingWindow));
+      final store = MessageLayoutStore()..reset([_at(1, noon), edge]);
+      expect(store.layout[1].isPrevSame, isTrue);
+      expect(store.layout[0].isNextSame, isTrue);
+
+      final late = _at(
+        2,
+        noon.add(
+          MessageLayoutStore.groupingWindow + const Duration(seconds: 1),
+        ),
+      );
+      store.reset([_at(1, noon), late]);
+      expect(store.layout[1].isPrevSame, isFalse);
+      expect(store.layout[0].isNextSame, isFalse);
+      // A pause never splits the day, so the separator must not repeat.
+      expect(store.layout[1].showDateSep, isFalse);
+    });
+
+    test('a pause longer than five minutes reopens the lane incrementally', () {
+      final previous = [
+        for (var i = 0; i < 100; i++)
+          _at(i + 1, noon.add(Duration(seconds: i))),
+      ];
+      final store = MessageLayoutStore()..reset(previous);
+      final retained = store.layout.first;
+      final added = _at(101, noon.add(const Duration(minutes: 10)));
+      final rows = _CountedRows([...previous, added]);
+      store.sync(
+        MessageHistorySnapshot(
+          previous: previous,
+          rows: rows,
+          appended: [added],
+        ),
+      );
+      expect(rows.reads, lessThanOrEqualTo(3));
+      expect(identical(store.layout.first, retained), isTrue);
+      expect(store.layout[100].isPrevSame, isFalse);
+      expect(store.layout[99].isNextSame, isFalse);
+      expect(store.layout[100].showDateSep, isFalse);
+      _expectLayout(store, rows.rows);
+    });
+
+    test('known timestamp edit reopens the lane with bounded row reads', () {
+      final previous = [
+        for (var i = 0; i < 50; i++) _at(i + 1, noon.add(Duration(minutes: i))),
+      ];
+      final store = MessageLayoutStore()..reset(previous);
+      final retained = store.layout.first;
+      const index = 25;
+      final edited = previous[index].copyWith(
+        sentAt: noon.add(const Duration(hours: 2)),
+      );
+      final rows = _CountedRows([...previous]..[index] = edited);
+      store.sync(
+        MessageHistorySnapshot(
+          previous: previous,
+          rows: rows,
+          replacements: {index: edited},
+        ),
+      );
+      expect(rows.reads, lessThanOrEqualTo(3));
+      expect(identical(store.layout.first, retained), isTrue);
+      expect(store.layout[index].isPrevSame, isFalse);
+      expect(store.layout[index].isNextSame, isFalse);
+      expect(store.layout[index - 1].isNextSame, isFalse);
+      expect(store.layout[index + 1].isPrevSame, isFalse);
+      expect(store.layout[index].showDateSep, isFalse);
+      _expectLayout(store, rows.rows);
+    });
+
+    test('reverse adjacency never groups across a date boundary', () {
+      final rows = [
+        _at(1, DateTime(2026, 10, 15, 23, 58)),
+        _at(2, DateTime(2026, 10, 15, 23, 59)),
+        _at(3, DateTime(2026, 10, 16, 0, 1)),
+        _at(4, DateTime(2026, 10, 16, 0, 2)),
+      ];
+      final store = MessageLayoutStore()..reset(rows);
+      expect(store.layout[1].isPrevSame, isTrue);
+      expect(store.layout[0].isNextSame, isTrue);
+      // Two minutes apart, but midnight still starts a new day.
+      expect(store.layout[2].showDateSep, isTrue);
+      expect(store.layout[2].isPrevSame, isFalse);
+      expect(store.layout[1].isNextSame, isFalse);
+      expect(store.layout[3].isPrevSame, isTrue);
+      expect(store.layout[2].isNextSame, isTrue);
+      for (var i = 0; i + 1 < rows.length; i++) {
+        // Reverse painting order: newer neighbour is exactly one index lower.
+        expect(
+          store.idToIndex[rows[i].id]! - 1,
+          store.idToIndex[rows[i + 1].id]!,
+        );
+        // With no deletions the lane flags mirror the reverse adjacency.
+        expect(store.layout[i].isNextSame, store.layout[i + 1].isPrevSame);
+      }
+      _expectLayout(store, rows);
+    });
   });
 }

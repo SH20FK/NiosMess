@@ -8,6 +8,7 @@ import 'package:flutter_webrtc/flutter_webrtc.dart';
 import 'package:motor/motor.dart' show SingleMotionController;
 import 'package:pulse_flutter/core/call_design_tokens.dart';
 import 'package:pulse_flutter/core/localization/l10n.dart';
+import 'package:pulse_flutter/core/theme/avatar_shape.dart';
 import 'package:pulse_flutter/core/sound/app_sound.dart';
 import 'package:pulse_flutter/core/utils/app_toast.dart';
 import 'package:pulse_flutter/core/utils/haptic_service.dart';
@@ -258,7 +259,7 @@ class _ActiveVideoCallScreenState extends ConsumerState<ActiveVideoCallScreen>
           if (data.isHandRaised)
             _StageBadge(
               icon: Icons.front_hand_rounded,
-              label: 'Рука поднята',
+              label: context.l10n.callHandRaisedBadge,
               scheme: scheme,
             ),
           if (data.voiceEffect != VoiceFilterPreset.none)
@@ -604,7 +605,7 @@ class _ActiveVideoCallScreenState extends ConsumerState<ActiveVideoCallScreen>
                                 ),
                                 const SizedBox(width: 4),
                                 Text(
-                                  'E2EE ЗАЩИЩЕНО',
+                                  context.l10n.callE2eeProtected,
                                   style: textTheme.labelSmall?.copyWith(
                                     color: scheme.onSurfaceVariant,
                                     fontSize: 10,
@@ -888,6 +889,9 @@ class _NoVideoPlaceholder extends StatelessWidget {
                 child: PulseAvatar(
                   name: name,
                   radius: 56,
+                  // The frame around it is a circle; keeping the avatar a
+                  // circle means the clip never cuts a rounded square.
+                  shape: AvatarShape.circle,
                   fallbackColor: scheme.primaryContainer,
                   textColor: scheme.onPrimaryContainer,
                 ),
@@ -922,7 +926,7 @@ class _NoVideoPlaceholder extends StatelessWidget {
                   ),
                   const SizedBox(width: 6),
                   Text(
-                    'Камера выключена',
+                    context.l10n.activeCallCameraOff,
                     style: textTheme.labelSmall?.copyWith(
                       color: scheme.onSurfaceVariant,
                       fontWeight: FontWeight.w500,

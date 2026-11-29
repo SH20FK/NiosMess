@@ -169,9 +169,9 @@ class ApiProfile {
               ),
             )
           : null,
-      createdAt: json['created_at'] != null
-          ? DateTime.tryParse(json['created_at'] as String)
-          : null,
+      // `_user_summary` prints SQLite timestamps without an offset, so a bare
+      // `DateTime.tryParse` would read UTC as local time and shift the day.
+      createdAt: parseServerUtc(json['created_at']),
       phoneNumber: json['phone_number'] as String?,
       birthday: json['birthday'] as String?,
       workingHours: workingHours,

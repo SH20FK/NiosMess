@@ -2150,7 +2150,7 @@ abstract class SecretChatLocalizations {
   /// No description provided for @settingsV2About.
   ///
   /// In en, this message translates to:
-  /// **'Help'**
+  /// **'About'**
   String get settingsV2About;
 
   /// No description provided for @settingsV2AboutHint.
@@ -3274,6 +3274,48 @@ abstract class SecretChatLocalizations {
   /// In en, this message translates to:
   /// **'Stop recording'**
   String get mediaRecordStop;
+
+  /// No description provided for @mediaCircleCameraPermissionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Camera access is off'**
+  String get mediaCircleCameraPermissionTitle;
+
+  /// No description provided for @mediaCircleCameraPermissionBody.
+  ///
+  /// In en, this message translates to:
+  /// **'NiosMess needs camera and microphone access to record a video message. Allow both in system settings, then try again.'**
+  String get mediaCircleCameraPermissionBody;
+
+  /// No description provided for @mediaCircleCameraUnavailableTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Camera is unavailable'**
+  String get mediaCircleCameraUnavailableTitle;
+
+  /// No description provided for @mediaCircleCameraUnavailableBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Another app may be using the camera, or the system blocked it. Close it and try again.'**
+  String get mediaCircleCameraUnavailableBody;
+
+  /// No description provided for @mediaCircleCameraRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get mediaCircleCameraRetry;
+
+  /// No description provided for @mediaCircleRecordFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not start recording. Check that the camera and microphone are free and try again.'**
+  String get mediaCircleRecordFailed;
+
+  /// No description provided for @mediaCircleVideoSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save the video message. Try recording it again.'**
+  String get mediaCircleVideoSaveFailed;
 
   /// No description provided for @mediaFrontCamera.
   ///

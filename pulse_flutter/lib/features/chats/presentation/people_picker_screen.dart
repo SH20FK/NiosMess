@@ -10,6 +10,7 @@ import 'package:pulse_flutter/features/chats/domain/member_candidate.dart';
 import 'package:pulse_flutter/widgets/empty_state_widget.dart';
 import 'package:pulse_flutter/widgets/pulse_avatar.dart';
 import 'package:pulse_flutter/widgets/pulse_loading_indicator.dart';
+import 'package:pulse_flutter/widgets/pulse_skeleton.dart';
 
 class PeoplePickerScreen extends ConsumerStatefulWidget {
   const PeoplePickerScreen({
@@ -184,7 +185,7 @@ class _PeoplePickerScreenState extends ConsumerState<PeoplePickerScreen> {
               Expanded(
                 child: state.hasQuery
                     ? _buildSearchResults(state, controller, scheme, textTheme)
-                    : _buildInitialView(state, scheme, textTheme),
+                    : _buildInitialView(state, controller, scheme, textTheme),
               ),
             ],
           ),
@@ -195,6 +196,7 @@ class _PeoplePickerScreenState extends ConsumerState<PeoplePickerScreen> {
 
   Widget _buildInitialView(
     PeoplePickerState state,
+    PeoplePickerController controller,
     ColorScheme scheme,
     TextTheme textTheme,
   ) {
@@ -248,6 +250,24 @@ class _PeoplePickerScreenState extends ConsumerState<PeoplePickerScreen> {
             ),
           ),
           ...state.recentCandidates.map((c) => _buildCandidateTile(c, scheme, textTheme)),
+        ] else if (state.recentCandidatesLoading) ...<Widget>[
+          // The inbox snapshot is still in flight: an empty "recent people"
+          // block here would read as "you have no contacts".
+          const SizedBox(
+            height: 300,
+            child: ChatListSkeleton(count: 4),
+          ),
+        ] else if (state.recentCandidatesFailed) ...<Widget>[
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
+            child: EmptyStateWidget(
+              icon: Icons.error_outline_rounded,
+              iconColor: scheme.error,
+              title: context.l10n.inboxRefreshFailed,
+              actionLabel: context.l10n.commonRetry,
+              onAction: controller.retryRecentCandidates,
+            ),
+          ),
         ] else if (widget.mode == PeoplePickerMode.secret) ...<Widget>[
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 48, horizontal: 24),
@@ -281,6 +301,21 @@ class _PeoplePickerScreenState extends ConsumerState<PeoplePickerScreen> {
     }
 
     if (!state.isSearching) {
+      if (state.searchFailed) {
+        return ListView(
+          padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
+          children: <Widget>[
+            EmptyStateWidget(
+              icon: Icons.error_outline_rounded,
+              iconColor: scheme.error,
+              title: context.l10n.inboxSearchFailed,
+              actionLabel: context.l10n.commonRetry,
+              onAction: controller.retrySearch,
+            ),
+          ],
+        );
+      }
+
       final String rawQuery = state.query.replaceFirst(RegExp(r'^@'), '');
       return ListView(
         padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),

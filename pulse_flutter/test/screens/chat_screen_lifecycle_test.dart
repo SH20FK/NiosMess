@@ -3,8 +3,10 @@
 // The lifecycle took `initState` / `dispose` / `didChangeAppLifecycleState` and
 // the secret-chat screenshot guard out of `_ChatDetailScreenState`. These tests
 // freeze the invariants that only a device would otherwise catch:
-//   1. `setSecureFlag(true)` on entry and `false` exactly once in `dispose` —
-//      strict pairing, the platform channel is mocked and inspected.
+//   1. The secure flag is raised on entry and lowered exactly once in
+//      `dispose` — strict pairing through a ref-counted owner token, the
+//      platform channel is mocked and inspected. Two overlapping secret chats
+//      must not drop the flag when the first one leaves (N-24).
 //   2. `PushNotificationService.setCurrentChat(chatId)` on entry, `null` on
 //      exit, and the observer is unregistered (a later lifecycle event is not
 //      delivered).
@@ -26,6 +28,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pulse_flutter/core/services/push_notification_service.dart';
+import 'package:pulse_flutter/core/utils/screen_security_service.dart';
 import 'package:pulse_flutter/models/api/chat_summary_model.dart';
 import 'package:pulse_flutter/screens/chat_detail/chat_screen_lifecycle.dart';
 
@@ -128,7 +131,9 @@ ChatScreenLifecycle _lifecycle(
 
 /// Lets the mocked platform channel answer `setSecureFlag`.
 Future<void> _flushChannel() async {
-  await Future<void>.delayed(Duration.zero);
+  // The service serialises its channel calls; awaiting its queue is the real
+  // "everything already sent" point, the delay only drains the reply.
+  await ScreenSecurityService.settled;
   await Future<void>.delayed(Duration.zero);
 }
 
@@ -156,6 +161,9 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUp(() {
+    // The owner set is process-wide: every test starts with no holders and a
+    // lowered flag, whatever the previous one left behind.
+    ScreenSecurityService.reset();
     // The host may be Windows, but a test is not a desktop app: the app's own
     // detection must report "mobile" unless a test says otherwise.
     debugDefaultTargetPlatformOverride = TargetPlatform.android;
@@ -166,6 +174,7 @@ void main() {
   });
 
   tearDown(() {
+    ScreenSecurityService.reset();
     debugDefaultTargetPlatformOverride = null;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(_securityChannel, null);
@@ -220,6 +229,100 @@ void main() {
       expect(flags, isEmpty);
       expect(recorder.secretDetections, 0);
       expect(recorder.canPersist, <bool>[true]);
+    });
+
+    test('a second secret chat keeps the flag after the first disposes',
+        () async {
+      final List<bool> flags = <bool>[];
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(_securityChannel, (MethodCall call) async {
+            if (call.method == 'setSecureFlag') {
+              flags.add(call.arguments as bool);
+            }
+            return null;
+          });
+
+      final ChatScreenLifecycle first = _lifecycle(
+        _Recorder()..chatIsSecret = true,
+      )..attach();
+      first.applySecureFlag();
+      await _flushChannel();
+      expect(flags, <bool>[true]);
+
+      // The user pushed another secret chat on top; the first screen is still
+      // mounted underneath, the second is now the visible one.
+      final ChatScreenLifecycle second = _lifecycle(
+        _Recorder()..chatIsSecret = true,
+      )..attach();
+      second.applySecureFlag();
+      await _flushChannel();
+      expect(flags, <bool>[true], reason: 'already raised for both screens');
+
+      // The first screen leaves. Its dispose must not unprotect the second.
+      first.dispose();
+      await _flushChannel();
+      expect(
+        flags,
+        <bool>[true],
+        reason: 'the second secret chat is still on screen (N-24)',
+      );
+      expect(ScreenSecurityService.isSecure, isTrue);
+
+      second.dispose();
+      await _flushChannel();
+      expect(flags, <bool>[true, false]);
+      expect(ScreenSecurityService.isSecure, isFalse);
+    });
+
+    test('duplicate enter calls from screen and lifecycle reach the platform '
+        'once, and so does the exit', () async {
+      final List<bool> flags = <bool>[];
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(_securityChannel, (MethodCall call) async {
+            if (call.method == 'setSecureFlag') {
+              flags.add(call.arguments as bool);
+            }
+            return null;
+          });
+      final _Recorder recorder = _Recorder()..chatIsSecret = true;
+      final ChatScreenLifecycle lifecycle = _lifecycle(recorder)..attach();
+
+      // Both paths the screen has: the build listener and the post-frame
+      // metadata check.
+      await lifecycle.setSecureFlag(enabled: true);
+      lifecycle.applySecureFlag();
+      await _flushChannel();
+      expect(flags, <bool>[true]);
+
+      lifecycle.dispose();
+      lifecycle.dispose();
+      await _flushChannel();
+      expect(flags, <bool>[true, false]);
+    });
+
+    test('a claim released by metadata is not released twice by dispose',
+        () async {
+      final List<bool> flags = <bool>[];
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(_securityChannel, (MethodCall call) async {
+            if (call.method == 'setSecureFlag') {
+              flags.add(call.arguments as bool);
+            }
+            return null;
+          });
+      final _Recorder recorder = _Recorder()..chatIsSecret = true;
+      final ChatScreenLifecycle lifecycle = _lifecycle(recorder)..attach();
+
+      lifecycle.applySecureFlag();
+      await _flushChannel();
+      // The chat stopped being secret while the screen stayed mounted.
+      await lifecycle.setSecureFlag(enabled: false);
+      await _flushChannel();
+      lifecycle.dispose();
+      await _flushChannel();
+
+      expect(flags, <bool>[true, false]);
+      expect(ScreenSecurityService.isSecure, isFalse);
     });
   });
 

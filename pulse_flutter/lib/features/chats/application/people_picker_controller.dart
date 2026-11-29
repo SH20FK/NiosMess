@@ -42,6 +42,9 @@ class PeoplePickerState {
     this.recentCandidates = const <MemberCandidate>[],
     this.searchResults = const <MemberCandidate>[],
     this.isSearching = false,
+    this.searchFailed = false,
+    this.recentCandidatesLoading = false,
+    this.recentCandidatesFailed = false,
     this.resolvingHandle,
   });
 
@@ -49,6 +52,18 @@ class PeoplePickerState {
   final List<MemberCandidate> recentCandidates;
   final List<MemberCandidate> searchResults;
   final bool isSearching;
+
+  /// The last search request threw. The screens owe the user a retry here —
+  /// rendering this as "nothing found" claims the server answered with no
+  /// matches, which it never did.
+  final bool searchFailed;
+
+  /// Recent people mirror the inbox snapshot. While that request is in flight
+  /// (or failed) the list is empty for a reason that is not "no contacts", so
+  /// screens must show a skeleton or a retry instead of an empty state.
+  final bool recentCandidatesLoading;
+  final bool recentCandidatesFailed;
+
   final String? resolvingHandle;
 
   bool get hasQuery => query.trim().isNotEmpty;
@@ -58,6 +73,9 @@ class PeoplePickerState {
     List<MemberCandidate>? recentCandidates,
     List<MemberCandidate>? searchResults,
     bool? isSearching,
+    bool? searchFailed,
+    bool? recentCandidatesLoading,
+    bool? recentCandidatesFailed,
     String? resolvingHandle,
   }) {
     return PeoplePickerState(
@@ -65,6 +83,11 @@ class PeoplePickerState {
       recentCandidates: recentCandidates ?? this.recentCandidates,
       searchResults: searchResults ?? this.searchResults,
       isSearching: isSearching ?? this.isSearching,
+      searchFailed: searchFailed ?? this.searchFailed,
+      recentCandidatesLoading:
+          recentCandidatesLoading ?? this.recentCandidatesLoading,
+      recentCandidatesFailed:
+          recentCandidatesFailed ?? this.recentCandidatesFailed,
       resolvingHandle: resolvingHandle,
     );
   }
@@ -83,7 +106,8 @@ class PeoplePickerController extends Notifier<PeoplePickerState> {
       _debounce?.cancel();
     });
 
-    final chats = ref.watch(chatsProvider).value ?? <ApiChatSummary>[];
+    final chatsAsync = ref.watch(chatsProvider);
+    final chats = chatsAsync.value ?? <ApiChatSummary>[];
     final recent = chats
         .map(candidateFromDirectChat)
         .whereType<MemberCandidate>()
@@ -94,7 +118,13 @@ class PeoplePickerController extends Notifier<PeoplePickerState> {
         .values
         .toList(growable: false);
 
-    return PeoplePickerState(recentCandidates: recent);
+    return PeoplePickerState(
+      recentCandidates: recent,
+      recentCandidatesLoading:
+          chatsAsync.isLoading && !chatsAsync.hasValue,
+      recentCandidatesFailed:
+          chatsAsync.hasError && !chatsAsync.hasValue,
+    );
   }
 
   void setQuery(String raw) {
@@ -107,6 +137,7 @@ class PeoplePickerController extends Notifier<PeoplePickerState> {
         query: '',
         searchResults: const <MemberCandidate>[],
         isSearching: false,
+        searchFailed: false,
       );
       return;
     }
@@ -114,6 +145,7 @@ class PeoplePickerController extends Notifier<PeoplePickerState> {
     state = state.copyWith(
       query: q,
       isSearching: true,
+      searchFailed: false,
     );
 
     _debounce = Timer(const Duration(milliseconds: 220), () {
@@ -135,13 +167,35 @@ class PeoplePickerController extends Notifier<PeoplePickerState> {
       state = state.copyWith(
         searchResults: candidates,
         isSearching: false,
+        searchFailed: false,
       );
     } catch (_) {
       if (generation != _generation) return;
-      // The screens show a failed search as "nothing found" and offer to
-      // check the exact handle.
-      state = state.copyWith(isSearching: false);
+      // A failed request has no answer at all. Flag it so the screens offer a
+      // retry instead of the "nothing found" state, which would claim the
+      // server searched and returned no matches.
+      state = state.copyWith(
+        searchResults: const <MemberCandidate>[],
+        isSearching: false,
+        searchFailed: true,
+      );
     }
+  }
+
+  /// Re-runs the current query after a failed search. The debounce is skipped
+  /// on purpose: the user already waited for the failed attempt.
+  void retrySearch() {
+    final String q = state.query.trim();
+    if (q.isEmpty) return;
+    _debounce?.cancel();
+    final int generation = ++_generation;
+    state = state.copyWith(isSearching: true, searchFailed: false);
+    unawaited(_executeSearch(q, generation));
+  }
+
+  /// Retries the inbox snapshot the recent-people list is built from.
+  void retryRecentCandidates() {
+    unawaited(ref.read(chatsProvider.notifier).refresh());
   }
 
   Future<MemberCandidate?> resolveHandle(String raw) async {

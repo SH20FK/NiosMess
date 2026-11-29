@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:pulse_flutter/core/localization/l10n.dart';
 import 'package:pulse_flutter/providers/call_incoming_provider.dart';
 import 'package:pulse_flutter/providers/call_session_provider.dart';
 import 'package:pulse_flutter/repositories/call_repository.dart';
@@ -85,12 +86,12 @@ class _ActiveGroupCallBannerState extends ConsumerState<ActiveGroupCallBanner> {
           color: scheme.onPrimaryContainer,
         ),
         title: Text(
-          'Идёт групповой звонок · ${call.participantsCount}',
+          context.l10n.callGroupActiveCount(call.participantsCount),
           style: TextStyle(color: scheme.onPrimaryContainer),
         ),
         trailing: FilledButton(
           onPressed: _joining ? null : () => _join(call),
-          child: const Text('Присоединиться'),
+          child: Text(context.l10n.callJoin),
         ),
       ),
     );

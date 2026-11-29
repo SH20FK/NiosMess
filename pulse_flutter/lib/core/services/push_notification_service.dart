@@ -37,6 +37,7 @@ class PushNotificationService {
   static bool _routingReady = false;
   static final deviceRegistered = ValueNotifier<bool>(false);
   static final _handledClicks = <String>{};
+
   /// Foreground conversation threads (one per chat) so a chat's system
   /// notification renders as an expanding MessagingStyle conversation and new
   /// messages replace the previous notification instead of stacking.
@@ -131,6 +132,7 @@ class PushNotificationService {
   }
 
   static int? _currentChatId;
+  static void Function(int?)? onCurrentChatChanged;
   static Completer<void>? _firebaseBootstrap;
   static final _incomingCalls =
       StreamController<Map<String, dynamic>>.broadcast();
@@ -142,8 +144,19 @@ class PushNotificationService {
   static FlutterLocalNotificationsPlugin get localNotifications => _local;
   static int? get currentChatId => _currentChatId;
 
+  /// Claims [chatId] as the chat on screen, or releases the claim with `null`.
+  ///
+  /// The chat screen calls this once from `attach()`, so a non-null claim is
+  /// the "the conversation just opened" edge. That edge also clears the chat's
+  /// posted system notification right away: the only other cancel came back
+  /// from the server (`mark_read` → `chat_read`), so a slow, retried or failed
+  /// receipt left a notification for a conversation the user had already
+  /// opened sitting on the lock screen (N-32). The receipt is still the
+  /// screen's job — this is purely the local copy.
   static void setCurrentChat(int? chatId) {
     _currentChatId = chatId;
+    onCurrentChatChanged?.call(chatId);
+    if (chatId != null) unawaited(cancelChatNotificationOnOpen(chatId));
   }
 
   /// Called before runApp; auth and permission UX can then safely overlap the
@@ -204,6 +217,23 @@ class PushNotificationService {
       return true;
     }
     return false;
+  }
+
+  /// Keeps activity copy intact when the message-content preview preference is
+  /// disabled; that preference is not a blanket "hide all notifications" mode.
+  /// The body follows the app locale, not a payload key the server does not
+  /// send for activity events.
+  static String? _localizedActivityBody(
+    NotificationEvent event,
+    AppLocalizations strings,
+  ) {
+    final String? actor = event.data['actor_name']?.toString();
+    if (actor == null || actor.isEmpty) return null;
+    return switch (event.type) {
+      'post_like' => '$actor · ${strings.noticePostLike}',
+      'post_comment' => '$actor · ${strings.noticePostComment}',
+      _ => null,
+    };
   }
 
   /// Server pushes carry English generic bodies for both secret and ordinary
@@ -269,7 +299,8 @@ class PushNotificationService {
             : MessagingStyleInformation(
                 const Person(name: 'NiosMess'),
                 conversationTitle: title,
-                messages: conversation ??
+                messages:
+                    conversation ??
                     [Message(body, DateTime.now(), Person(name: title))],
               ),
         timeoutAfter: isCall ? 60000 : null,
@@ -354,8 +385,9 @@ class PushNotificationService {
         jsonDecode(prefs.getString('notification_preferences_$account') ?? '{}')
             as Map<String, dynamic>;
     // One parser for the screen, the in-app gate and this background path.
-    final NotificationPreferences options =
-        NotificationPreferences.fromJson(raw);
+    final NotificationPreferences options = NotificationPreferences.fromJson(
+      raw,
+    );
     final bool allowed = event.isCall
         ? options.calls
         : event.chatId != null
@@ -373,14 +405,16 @@ class PushNotificationService {
     final strings = await _strings();
     final title = event.title;
     final bool isSecret = data['is_secret']?.toString() == 'true';
-    final body = event.isCall
+    final String? activityBody = _localizedActivityBody(event, strings);
+    final String body = event.isCall
         ? strings.noticeIncomingCall
-        : _localizedPushBody(
-            event.body,
-            isSecret: isSecret,
-            preview: options.preview,
-            strings: strings,
-          );
+        : activityBody ??
+              _localizedPushBody(
+                event.body,
+                isSecret: isSecret,
+                preview: options.preview,
+                strings: strings,
+              );
     if (_shouldIgnorePush(title, body, isCall: event.isCall)) return;
     if (kIsWeb) return; // The FCM worker owns background web notifications.
     if (event.isCall && data['room_id'] != null) {
@@ -402,7 +436,9 @@ class PushNotificationService {
         onDidReceiveNotificationResponse: _onNotificationTap,
       );
       final int? chatId = event.chatId;
-      final String? callRoom = event.isCall ? data['room_id']?.toString() : null;
+      final String? callRoom = event.isCall
+          ? data['room_id']?.toString()
+          : null;
       final List<Message>? conversation;
       if (!event.isCall && chatId != null) {
         final thread = [
@@ -426,8 +462,8 @@ class PushNotificationService {
                   ? callNotificationId(callRoom)
                   : kCallNotificationId)
             : chatId != null
-                  ? chatNotificationId(chatId)
-                  : notificationSystemId(event.id),
+            ? chatNotificationId(chatId)
+            : notificationSystemId(event.id),
         title: title,
         body: body,
         notificationDetails: _buildNotificationDetails(
@@ -725,6 +761,21 @@ class PushNotificationService {
         await _local.cancel(id: chatNotificationId(chatId));
       } catch (_) {}
     }
+  }
+
+  /// Clears the chat's notification because its screen just attached, instead
+  /// of waiting for the read receipt to come back.
+  ///
+  /// A backgrounded app is excluded for the same reason read receipts are (see
+  /// `ChatMessagesNotifier.markRead`): a route can be built while the user is
+  /// not looking at it, and its notification has to survive until they do.
+  /// Unlike [cancelChatNotification], no account check is needed — the plugin
+  /// only holds notifications posted for `notifications.active_account`
+  /// ([showLocalNotification] refuses everything else), and a chat id maps to
+  /// the same notification id for any account.
+  static Future<void> cancelChatNotificationOnOpen(int chatId) async {
+    if (!isForeground) return;
+    await cancelChatNotification(chatId);
   }
 
   static void _onNotificationTap(NotificationResponse response) {

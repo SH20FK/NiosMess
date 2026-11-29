@@ -48,28 +48,34 @@ class MockNiosgramNotifier extends NiosgramNotifier {
   }
 
   @override
-  Future<void> reactPost(int postId, bool isLike, {bool ensureSelected = false}) async {
+  Future<void> reactPost(
+    int postId,
+    bool isLike, {
+    bool ensureSelected = false,
+  }) async {
     lastReactedPostId = postId;
     lastReactedIsLike = isLike;
     final AsyncData<NiosgramState>? current = state.asData;
     if (current == null) return;
 
-    final List<NgPost> updated = current.value.posts.map((NgPost p) {
-      if (p.id != postId) return p;
-      final bool? prev = p.myReaction;
-      final bool? next = prev == isLike ? null : isLike;
-      int likes = p.likesCount;
-      int dislikes = p.dislikesCount;
-      if (prev == true) likes--;
-      if (prev == false) dislikes--;
-      if (next == true) likes++;
-      if (next == false) dislikes++;
-      return p.copyWith(
-        likesCount: likes,
-        dislikesCount: dislikes,
-        myReaction: () => next,
-      );
-    }).toList(growable: false);
+    final List<NgPost> updated = current.value.posts
+        .map((NgPost p) {
+          if (p.id != postId) return p;
+          final bool? prev = p.myReaction;
+          final bool? next = prev == isLike ? null : isLike;
+          int likes = p.likesCount;
+          int dislikes = p.dislikesCount;
+          if (prev == true) likes--;
+          if (prev == false) dislikes--;
+          if (next == true) likes++;
+          if (next == false) dislikes++;
+          return p.copyWith(
+            likesCount: likes,
+            dislikesCount: dislikes,
+            myReaction: () => next,
+          );
+        })
+        .toList(growable: false);
 
     state = AsyncData<NiosgramState>(current.value.copyWith(posts: updated));
   }
@@ -80,10 +86,12 @@ class MockNiosgramNotifier extends NiosgramNotifier {
     final AsyncData<NiosgramState>? current = state.asData;
     if (current == null) return;
 
-    final List<NgPost> updated = current.value.posts.map((NgPost p) {
-      if (p.author.username != username) return p;
-      return p.copyWith(isFollowing: !p.isFollowing);
-    }).toList(growable: false);
+    final List<NgPost> updated = current.value.posts
+        .map((NgPost p) {
+          if (p.author.username != username) return p;
+          return p.copyWith(isFollowing: !p.isFollowing);
+        })
+        .toList(growable: false);
 
     state = AsyncData<NiosgramState>(current.value.copyWith(posts: updated));
   }
@@ -166,7 +174,8 @@ NgPost _createSamplePost({
       avatarUrl: null,
       badges: badges,
     ),
-    createdAt: createdAt ?? DateTime.now().subtract(const Duration(minutes: 15)),
+    createdAt:
+        createdAt ?? DateTime.now().subtract(const Duration(minutes: 15)),
     likesCount: likesCount,
     dislikesCount: dislikesCount,
     commentsCount: commentsCount,
@@ -221,7 +230,9 @@ Widget _buildTestApp({
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       builder: (context, content) => MediaQuery(
-        data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(textScale)),
+        data: MediaQuery.of(
+          context,
+        ).copyWith(textScaler: TextScaler.linear(textScale)),
         child: content!,
       ),
       home: Scaffold(body: child),
@@ -234,27 +245,41 @@ void main() {
 
   for (final locale in ['ru', 'en']) {
     for (final brightness in Brightness.values) {
-      testWidgets('post actions fit $locale $brightness at 320dp/200%', (tester) async {
+      testWidgets('post actions fit $locale $brightness at 320dp/200%', (
+        tester,
+      ) async {
         tester.view.physicalSize = const Size(320, 900);
         tester.view.devicePixelRatio = 1;
         addTearDown(tester.view.resetPhysicalSize);
         addTearDown(tester.view.resetDevicePixelRatio);
         var bookmarked = false;
-        await tester.pumpWidget(_buildTestApp(
-          locale: locale, brightness: brightness, textScale: 2,
-          overrides: [authProvider.overrideWith(() => MockAuthNotifier())],
-          child: SingleChildScrollView(child: PostCard(
-            post: _createSamplePost(),
-            onBookmark: (value) => bookmarked = value,
-          )),
-        ));
+        await tester.pumpWidget(
+          _buildTestApp(
+            locale: locale,
+            brightness: brightness,
+            textScale: 2,
+            overrides: [authProvider.overrideWith(() => MockAuthNotifier())],
+            child: SingleChildScrollView(
+              child: PostCard(
+                post: _createSamplePost(),
+                onBookmark: (value) => bookmarked = value,
+              ),
+            ),
+          ),
+        );
         await tester.pumpAndSettle();
-        expect(find.byIcon(Icons.sentiment_dissatisfied_outlined), findsNothing);
+        expect(
+          find.byIcon(Icons.sentiment_dissatisfied_outlined),
+          findsNothing,
+        );
         expect(find.byIcon(Icons.bookmark_outline_rounded), findsNothing);
         expect(tester.takeException(), isNull);
         await tester.tap(find.byIcon(Icons.more_horiz_rounded));
         await tester.pumpAndSettle();
-        expect(find.text(locale == 'ru' ? 'Не интересно' : 'Not interested'), findsOneWidget);
+        expect(
+          find.text(locale == 'ru' ? 'Не интересно' : 'Not interested'),
+          findsOneWidget,
+        );
         await tester.tap(find.byIcon(Icons.bookmark_outline_rounded));
         await tester.pumpAndSettle();
         expect(bookmarked, isTrue);
@@ -267,17 +292,36 @@ void main() {
   // TIER 1: FEATURE COVERAGE (PostCard Rendering & Reactive Action Controls)
   // ══════════════════════════════════════════════════════════════════════════
   group('Tier 1: NiosGram PostCard & Feed Feature Coverage', () {
-    testWidgets('like spark is brief and respects reduced motion', (tester) async {
+    test('compact counts omit unnecessary decimal zeros', () {
+      expect(PostCardFormatCount.format(999), '999');
+      expect(PostCardFormatCount.format(1000), '1K');
+      expect(PostCardFormatCount.format(1500), '1.5K');
+      expect(PostCardFormatCount.format(1000000), '1M');
+      expect(PostCardFormatCount.format(1200000), '1.2M');
+    });
+
+    testWidgets('like spark is brief and respects reduced motion', (
+      tester,
+    ) async {
       var taps = 0;
       Widget screen(bool reduced) => _buildTestApp(
         overrides: [authProvider.overrideWith(() => MockAuthNotifier())],
-        child: Builder(builder: (context) => MediaQuery(
-          data: MediaQuery.of(context).copyWith(disableAnimations: reduced),
-          child: PostCard(post: _createSamplePost(myReaction: null), onLike: () => taps++),
-        )),
+        child: Builder(
+          builder: (context) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(disableAnimations: reduced),
+            child: PostCard(
+              post: _createSamplePost(myReaction: null),
+              onLike: () => taps++,
+            ),
+          ),
+        ),
       );
-      final spark = find.byWidgetPredicate((widget) => widget is CustomPaint &&
-          widget.foregroundPainter?.runtimeType.toString() == '_LikeSparkPainter');
+      final spark = find.byWidgetPredicate(
+        (widget) =>
+            widget is CustomPaint &&
+            widget.foregroundPainter?.runtimeType.toString() ==
+                '_LikeSparkPainter',
+      );
       await tester.pumpWidget(screen(false));
       await tester.pumpAndSettle();
       await tester.tap(find.byIcon(Icons.favorite_border_rounded));
@@ -293,60 +337,57 @@ void main() {
       expect(spark, findsNothing);
       expect(taps, 2);
     });
-    testWidgets('1.1 PostCard renders author display name, username, and relative time', (
-      WidgetTester tester,
-    ) async {
-      final post = _createSamplePost(
-        authorDisplayName: 'Alice Cooper',
-        authorUsername: 'alice',
-      );
+    testWidgets(
+      '1.1 PostCard renders author display name, username, and relative time',
+      (WidgetTester tester) async {
+        final post = _createSamplePost(
+          authorDisplayName: 'Alice Cooper',
+          authorUsername: 'alice',
+        );
 
-      await tester.pumpWidget(
-        _buildTestApp(
-          overrides: [
-            authProvider.overrideWith(() => MockAuthNotifier()),
-          ],
-          child: PostCard(post: post),
-        ),
-      );
-      await tester.pumpAndSettle();
+        await tester.pumpWidget(
+          _buildTestApp(
+            overrides: [authProvider.overrideWith(() => MockAuthNotifier())],
+            child: PostCard(post: post),
+          ),
+        );
+        await tester.pumpAndSettle();
 
-      expect(find.text('Alice Cooper'), findsOneWidget);
-      expect(find.textContaining('@alice'), findsOneWidget);
-    });
+        expect(find.text('Alice Cooper'), findsOneWidget);
+        expect(find.textContaining('@alice'), findsOneWidget);
+      },
+    );
 
-    testWidgets('1.2 PostCard renders M3 tonal background surfaceContainerLow', (
-      WidgetTester tester,
-    ) async {
-      final post = _createSamplePost();
+    testWidgets(
+      '1.2 PostCard renders M3 tonal background surfaceContainerLow',
+      (WidgetTester tester) async {
+        final post = _createSamplePost();
 
-      await tester.pumpWidget(
-        _buildTestApp(
-          overrides: [
-            authProvider.overrideWith(() => MockAuthNotifier()),
-          ],
-          child: PostCard(post: post),
-        ),
-      );
-      await tester.pumpAndSettle();
+        await tester.pumpWidget(
+          _buildTestApp(
+            overrides: [authProvider.overrideWith(() => MockAuthNotifier())],
+            child: PostCard(post: post),
+          ),
+        );
+        await tester.pumpAndSettle();
 
-      final Card card = tester.widget<Card>(find.byType(Card));
-      expect(card.elevation, 0);
-      expect(card.clipBehavior, Clip.none);
-    });
+        final Card card = tester.widget<Card>(find.byType(Card));
+        expect(card.elevation, 0);
+        expect(card.clipBehavior, Clip.none);
+      },
+    );
 
     testWidgets('1.3 PostCard renders markdown body formatted content', (
       WidgetTester tester,
     ) async {
       final post = _createSamplePost(
-        content: '**Bold Header** and `inline_code` with [Link](https://ni-os.ru)',
+        content:
+            '**Bold Header** and `inline_code` with [Link](https://ni-os.ru)',
       );
 
       await tester.pumpWidget(
         _buildTestApp(
-          overrides: [
-            authProvider.overrideWith(() => MockAuthNotifier()),
-          ],
+          overrides: [authProvider.overrideWith(() => MockAuthNotifier())],
           child: PostCard(post: post),
         ),
       );
@@ -355,12 +396,19 @@ void main() {
       expect(find.textContaining('Bold Header'), findsOneWidget);
     });
 
-    testWidgets('long content expands without replacing the source text', (tester) async {
-      final post = _createSamplePost(id: 90, content: List.filled(100, 'fixture text').join(' '));
-      await tester.pumpWidget(_buildTestApp(
-        overrides: [authProvider.overrideWith(() => MockAuthNotifier())],
-        child: SingleChildScrollView(child: PostCard(post: post)),
-      ));
+    testWidgets('long content expands without replacing the source text', (
+      tester,
+    ) async {
+      final post = _createSamplePost(
+        id: 90,
+        content: List.filled(100, 'fixture text').join(' '),
+      );
+      await tester.pumpWidget(
+        _buildTestApp(
+          overrides: [authProvider.overrideWith(() => MockAuthNotifier())],
+          child: SingleChildScrollView(child: PostCard(post: post)),
+        ),
+      );
       await tester.pumpAndSettle();
       final body = find.byKey(const ValueKey('niosgram_post_content_frame_90'));
       final before = tester.getSize(body).height;
@@ -371,87 +419,95 @@ void main() {
       expect(post.content, contains('fixture text'));
     });
 
-    testWidgets('1.4 PostCard offers follow in the menu and triggers toggleFollow', (
-      WidgetTester tester,
-    ) async {
-      final post = _createSamplePost(
-        authorId: 99,
-        authorUsername: 'charlie',
-        isFollowing: false,
-      );
-      final mockNiosgram = MockNiosgramNotifier(NiosgramState(posts: [post]));
+    testWidgets(
+      '1.4 PostCard offers follow in the menu and triggers toggleFollow',
+      (WidgetTester tester) async {
+        final post = _createSamplePost(
+          authorId: 99,
+          authorUsername: 'charlie',
+          isFollowing: false,
+        );
+        final mockNiosgram = MockNiosgramNotifier(NiosgramState(posts: [post]));
 
-      await tester.pumpWidget(
-        _buildTestApp(
-          overrides: [
-            authProvider.overrideWith(() => MockAuthNotifier(currentUserId: 1)),
-            niosgramProvider.overrideWith(() => mockNiosgram),
-          ],
-          child: PostCard(post: post),
-        ),
-      );
-      await tester.pumpAndSettle();
+        await tester.pumpWidget(
+          _buildTestApp(
+            overrides: [
+              authProvider.overrideWith(
+                () => MockAuthNotifier(currentUserId: 1),
+              ),
+              niosgramProvider.overrideWith(() => mockNiosgram),
+            ],
+            child: PostCard(post: post),
+          ),
+        );
+        await tester.pumpAndSettle();
 
-      await tester.tap(find.byIcon(Icons.more_horiz_rounded));
-      await tester.pumpAndSettle();
-      final followBtn = find.text('Подписаться');
-      expect(followBtn, findsOneWidget);
+        await tester.tap(find.byIcon(Icons.more_horiz_rounded));
+        await tester.pumpAndSettle();
+        final followBtn = find.text('Подписаться');
+        expect(followBtn, findsOneWidget);
 
-      await tester.tap(followBtn);
-      await tester.pump(const Duration(milliseconds: 350));
-      await tester.pumpAndSettle();
+        await tester.tap(followBtn);
+        await tester.pump(const Duration(milliseconds: 350));
+        await tester.pumpAndSettle();
 
-      expect(mockNiosgram.lastToggledFollowUsername, 'charlie');
-    });
+        expect(mockNiosgram.lastToggledFollowUsername, 'charlie');
+      },
+    );
 
-    testWidgets('1.5 PostCard hides follow button for own posts and provides menu', (
-      WidgetTester tester,
-    ) async {
-      final ownPost = _createSamplePost(
-        authorId: 1,
-        authorUsername: 'john_doe',
-      );
+    testWidgets(
+      '1.5 PostCard hides follow button for own posts and provides menu',
+      (WidgetTester tester) async {
+        final ownPost = _createSamplePost(
+          authorId: 1,
+          authorUsername: 'john_doe',
+        );
 
-      await tester.pumpWidget(
-        _buildTestApp(
-          overrides: [
-            authProvider.overrideWith(() => MockAuthNotifier(currentUserId: 1)),
-          ],
-          child: PostCard(post: ownPost),
-        ),
-      );
-      await tester.pumpAndSettle();
+        await tester.pumpWidget(
+          _buildTestApp(
+            overrides: [
+              authProvider.overrideWith(
+                () => MockAuthNotifier(currentUserId: 1),
+              ),
+            ],
+            child: PostCard(post: ownPost),
+          ),
+        );
+        await tester.pumpAndSettle();
 
-      expect(find.byType(TextButton), findsNothing);
-      expect(find.byIcon(Icons.more_horiz_rounded), findsOneWidget);
-    });
+        expect(find.byType(TextButton), findsNothing);
+        expect(find.byIcon(Icons.more_horiz_rounded), findsOneWidget);
+      },
+    );
 
-    testWidgets('1.6 Primary actions show like, comments and share without secondary clutter', (
-      WidgetTester tester,
-    ) async {
-      final post = _createSamplePost(
-        likesCount: 42,
-        dislikesCount: 3,
-        commentsCount: 7,
-      );
+    testWidgets(
+      '1.6 Primary actions show like, comments and share without secondary clutter',
+      (WidgetTester tester) async {
+        final post = _createSamplePost(
+          likesCount: 42,
+          dislikesCount: 3,
+          commentsCount: 7,
+        );
 
-      await tester.pumpWidget(
-        _buildTestApp(
-          overrides: [
-            authProvider.overrideWith(() => MockAuthNotifier()),
-          ],
-          child: PostCard(post: post),
-        ),
-      );
-      await tester.pumpAndSettle();
+        await tester.pumpWidget(
+          _buildTestApp(
+            overrides: [authProvider.overrideWith(() => MockAuthNotifier())],
+            child: PostCard(post: post),
+          ),
+        );
+        await tester.pumpAndSettle();
 
-      expect(find.text('42'), findsOneWidget);
-      expect(find.text('3'), findsNothing);
-      expect(find.byIcon(Icons.sentiment_dissatisfied_outlined), findsNothing);
-      expect(find.byIcon(Icons.bookmark_outline_rounded), findsNothing);
-      expect(find.text('7'), findsOneWidget);
-      expect(find.byIcon(Icons.share_outlined), findsOneWidget);
-    });
+        expect(find.text('42'), findsOneWidget);
+        expect(find.text('3'), findsNothing);
+        expect(
+          find.byIcon(Icons.sentiment_dissatisfied_outlined),
+          findsNothing,
+        );
+        expect(find.byIcon(Icons.bookmark_outline_rounded), findsNothing);
+        expect(find.text('7'), findsOneWidget);
+        expect(find.byIcon(Icons.share_outlined), findsOneWidget);
+      },
+    );
 
     testWidgets('1.7 Tapping like chip invokes reactPost optimistic update', (
       WidgetTester tester,
@@ -500,7 +556,9 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      final container = ProviderScope.containerOf(tester.element(find.byType(PostCard)));
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(PostCard)),
+      );
       await container.read(niosgramProvider.future);
       await tester.tap(find.byIcon(Icons.more_horiz_rounded));
       await tester.pumpAndSettle();
@@ -529,9 +587,7 @@ void main() {
 
       await tester.pumpWidget(
         _buildTestApp(
-          overrides: [
-            authProvider.overrideWith(() => MockAuthNotifier()),
-          ],
+          overrides: [authProvider.overrideWith(() => MockAuthNotifier())],
           child: PostCard(post: likedPost),
         ),
       );
@@ -540,69 +596,61 @@ void main() {
       expect(find.byIcon(Icons.favorite_rounded), findsOneWidget);
     });
 
-    testWidgets('1.10 Tapping comments chip navigates to post comments screen', (
-      WidgetTester tester,
-    ) async {
-      final post = _createSamplePost(id: 301, commentsCount: 5);
-      bool navigatedToComments = false;
+    testWidgets(
+      '1.10 Tapping comments chip navigates to post comments screen',
+      (WidgetTester tester) async {
+        final post = _createSamplePost(id: 301, commentsCount: 5);
+        bool navigatedToComments = false;
 
-      final GoRouter router = GoRouter(
-        initialLocation: '/feed',
-        routes: [
-          GoRoute(
-            path: '/feed',
-            builder: (context, state) => Scaffold(body: PostCard(post: post)),
-          ),
-          GoRoute(
-            path: '/niosgram/post/:postId/comments',
-            builder: (context, state) {
-              navigatedToComments = true;
-              return const Scaffold(body: Text('Comments View'));
-            },
-          ),
-        ],
-      );
-
-      await tester.pumpWidget(
-        _buildTestApp(
-          router: router,
-          overrides: [
-            authProvider.overrideWith(() => MockAuthNotifier()),
+        final GoRouter router = GoRouter(
+          initialLocation: '/feed',
+          routes: [
+            GoRoute(
+              path: '/feed',
+              builder: (context, state) => Scaffold(body: PostCard(post: post)),
+            ),
+            GoRoute(
+              path: '/niosgram/post/:postId/comments',
+              builder: (context, state) {
+                navigatedToComments = true;
+                return const Scaffold(body: Text('Comments View'));
+              },
+            ),
           ],
-          child: const SizedBox.shrink(),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
 
-      final commentsFinder = find.byIcon(Icons.chat_bubble_outline_rounded);
-      expect(commentsFinder, findsOneWidget);
+        await tester.pumpWidget(
+          _buildTestApp(
+            router: router,
+            overrides: [authProvider.overrideWith(() => MockAuthNotifier())],
+            child: const SizedBox.shrink(),
+          ),
+        );
+        await tester.pumpAndSettle();
 
-      await tester.tap(commentsFinder);
-      await tester.pump(const Duration(milliseconds: 350));
-      await tester.pumpAndSettle();
+        final commentsFinder = find.byIcon(Icons.chat_bubble_outline_rounded);
+        expect(commentsFinder, findsOneWidget);
 
-      expect(navigatedToComments, isTrue);
-    });
+        await tester.tap(commentsFinder);
+        await tester.pump(const Duration(milliseconds: 350));
+        await tester.pumpAndSettle();
+
+        expect(navigatedToComments, isTrue);
+      },
+    );
 
     testWidgets('1.11 Author badges render with BadgeChip', (
       WidgetTester tester,
     ) async {
       final post = _createSamplePost(
         badges: const [
-          ApiBadge(
-            id: 1,
-            name: 'Verified',
-            icon: 'verified',
-            color: '#2196F3',
-          ),
+          ApiBadge(id: 1, name: 'Verified', icon: 'verified', color: '#2196F3'),
         ],
       );
 
       await tester.pumpWidget(
         _buildTestApp(
-          overrides: [
-            authProvider.overrideWith(() => MockAuthNotifier()),
-          ],
+          overrides: [authProvider.overrideWith(() => MockAuthNotifier())],
           child: PostCard(post: post),
         ),
       );
@@ -623,9 +671,7 @@ void main() {
 
       await tester.pumpWidget(
         _buildTestApp(
-          overrides: [
-            authProvider.overrideWith(() => MockAuthNotifier()),
-          ],
+          overrides: [authProvider.overrideWith(() => MockAuthNotifier())],
           child: PostCard(post: post),
         ),
       );
@@ -635,65 +681,70 @@ void main() {
       expect(find.byIcon(Icons.broken_image_rounded), findsNothing);
     });
 
-    testWidgets('2.2 Ultra-long post content (3000+ chars) renders without RenderFlex overflow', (
-      WidgetTester tester,
-    ) async {
-      final String longContent = List.generate(50, (i) => 'Paragraph $i: Material 3 social stream typography testing line length and boundary wrapping.').join('\n\n');
-      final post = _createSamplePost(content: longContent);
+    testWidgets(
+      '2.2 Ultra-long post content (3000+ chars) renders without RenderFlex overflow',
+      (WidgetTester tester) async {
+        final String longContent = List.generate(
+          50,
+          (i) =>
+              'Paragraph $i: Material 3 social stream typography testing line length and boundary wrapping.',
+        ).join('\n\n');
+        final post = _createSamplePost(content: longContent);
 
-      await tester.pumpWidget(
-        _buildTestApp(
-          overrides: [
-            authProvider.overrideWith(() => MockAuthNotifier()),
-          ],
-          child: SingleChildScrollView(child: PostCard(post: post)),
-        ),
-      );
-      await tester.pumpAndSettle();
+        await tester.pumpWidget(
+          _buildTestApp(
+            overrides: [authProvider.overrideWith(() => MockAuthNotifier())],
+            child: SingleChildScrollView(child: PostCard(post: post)),
+          ),
+        );
+        await tester.pumpAndSettle();
 
-      expect(tester.takeException(), isNull);
-    });
+        expect(tester.takeException(), isNull);
+      },
+    );
 
-    testWidgets('2.3 Post with 0 reactions renders clean action chips without text labels', (
-      WidgetTester tester,
-    ) async {
-      final post = _createSamplePost(likesCount: 0, dislikesCount: 0, commentsCount: 0);
+    testWidgets(
+      '2.3 Post with 0 reactions renders clean action chips without text labels',
+      (WidgetTester tester) async {
+        final post = _createSamplePost(
+          likesCount: 0,
+          dislikesCount: 0,
+          commentsCount: 0,
+        );
 
-      await tester.pumpWidget(
-        _buildTestApp(
-          overrides: [
-            authProvider.overrideWith(() => MockAuthNotifier()),
-          ],
-          child: PostCard(post: post),
-        ),
-      );
-      await tester.pumpAndSettle();
+        await tester.pumpWidget(
+          _buildTestApp(
+            overrides: [authProvider.overrideWith(() => MockAuthNotifier())],
+            child: PostCard(post: post),
+          ),
+        );
+        await tester.pumpAndSettle();
 
-      expect(find.text('0'), findsNothing);
-      expect(find.byIcon(Icons.favorite_border_rounded), findsOneWidget);
-    });
+        expect(find.text('0'), findsNothing);
+        expect(find.byIcon(Icons.favorite_border_rounded), findsOneWidget);
+      },
+    );
 
-    testWidgets('2.4 Large reaction metrics format abbreviations (1.5K, 2.5M)', (
-      WidgetTester tester,
-    ) async {
-      final post = _createSamplePost(
-        likesCount: 1500,
-        commentsCount: 2500000,
-      );
+    testWidgets(
+      '2.4 Large reaction metrics format abbreviations (1.5K, 2.5M)',
+      (WidgetTester tester) async {
+        final post = _createSamplePost(
+          likesCount: 1500,
+          commentsCount: 2500000,
+        );
 
-      await tester.pumpWidget(
-        _buildTestApp(
-          overrides: [
-            authProvider.overrideWith(() => MockAuthNotifier()),
-          ],
-          child: PostCard(post: post),
-        ),
-      );
-      await tester.pumpAndSettle();
+        await tester.pumpWidget(
+          _buildTestApp(
+            overrides: [authProvider.overrideWith(() => MockAuthNotifier())],
+            child: PostCard(post: post),
+          ),
+        );
+        await tester.pumpAndSettle();
 
-      expect(find.text('1.5K'), findsOneWidget);
-      expect(find.text('2.5M'), findsOneWidget);
-    });
+        expect(find.text('1.5K'), findsOneWidget);
+        expect(find.text('2.5M'), findsOneWidget);
+      },
+    );
 
     final List<Map<String, dynamic>> viewports = [
       {'name': 'Compact Mobile (360x800)', 'size': const Size(360, 800)},
@@ -702,55 +753,58 @@ void main() {
     ];
 
     for (final vp in viewports) {
-      testWidgets('2.5 Responsive canvas on ${vp['name']} renders with zero overflow', (
-        WidgetTester tester,
-      ) async {
-        final Size size = vp['size'] as Size;
-        tester.view.physicalSize = size;
-        tester.view.devicePixelRatio = 1.0;
-        addTearDown(tester.view.resetPhysicalSize);
-        addTearDown(tester.view.resetDevicePixelRatio);
+      testWidgets(
+        '2.5 Responsive canvas on ${vp['name']} renders with zero overflow',
+        (WidgetTester tester) async {
+          final Size size = vp['size'] as Size;
+          tester.view.physicalSize = size;
+          tester.view.devicePixelRatio = 1.0;
+          addTearDown(tester.view.resetPhysicalSize);
+          addTearDown(tester.view.resetDevicePixelRatio);
 
-        final posts = List.generate(
-          5,
-          (int i) => _createSamplePost(
-            id: 500 + i,
-            content: 'Post $i on ${vp['name']} viewport checking layout margins.',
-          ),
-        );
-        final mockNiosgram = MockNiosgramNotifier(NiosgramState(posts: posts, hasMore: false));
+          final posts = List.generate(
+            5,
+            (int i) => _createSamplePost(
+              id: 500 + i,
+              content:
+                  'Post $i on ${vp['name']} viewport checking layout margins.',
+            ),
+          );
+          final mockNiosgram = MockNiosgramNotifier(
+            NiosgramState(posts: posts, hasMore: false),
+          );
 
+          await tester.pumpWidget(
+            _buildTestApp(
+              overrides: [
+                authProvider.overrideWith(() => MockAuthNotifier()),
+                niosgramProvider.overrideWith(() => mockNiosgram),
+              ],
+              child: const NiosgramScreen(),
+            ),
+          );
+          await tester.pump();
+          await tester.pump(const Duration(seconds: 1));
+
+          expect(tester.takeException(), isNull);
+          expect(find.byType(PostCard), findsWidgets);
+        },
+      );
+    }
+
+    testWidgets(
+      '2.6 PostCardSkeleton renders smooth shimmer viewport placeholder',
+      (WidgetTester tester) async {
         await tester.pumpWidget(
-          _buildTestApp(
-            overrides: [
-              authProvider.overrideWith(() => MockAuthNotifier()),
-              niosgramProvider.overrideWith(() => mockNiosgram),
-            ],
-            child: const NiosgramScreen(),
-          ),
+          _buildTestApp(child: const PostCardSkeleton(hasMedia: true)),
         );
         await tester.pump();
         await tester.pump(const Duration(seconds: 1));
 
-        expect(tester.takeException(), isNull);
-        expect(find.byType(PostCard), findsWidgets);
-      });
-    }
-
-    testWidgets('2.6 PostCardSkeleton renders smooth shimmer viewport placeholder', (
-      WidgetTester tester,
-    ) async {
-      await tester.pumpWidget(
-        _buildTestApp(
-          child: const PostCardSkeleton(hasMedia: true),
-        ),
-      );
-      await tester.pump();
-      await tester.pump(const Duration(seconds: 1));
-
-      expect(find.byType(PostCardSkeleton), findsOneWidget);
-      expect(find.byType(AspectRatio), findsOneWidget);
-    });
+        expect(find.byType(PostCardSkeleton), findsOneWidget);
+        expect(find.byType(AspectRatio), findsOneWidget);
+      },
+    );
   });
 
   // ══════════════════════════════════════════════════════════════════════════
@@ -767,7 +821,9 @@ void main() {
           content: 'Feed post index $i: Material 3 social stream.',
         ),
       );
-      final mockNiosgram = MockNiosgramNotifier(NiosgramState(posts: posts, hasMore: false));
+      final mockNiosgram = MockNiosgramNotifier(
+        NiosgramState(posts: posts, hasMore: false),
+      );
 
       await tester.pumpWidget(
         _buildTestApp(
@@ -791,67 +847,78 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('3.2 Fast double tap on PostCard triggers heart animation and reaction', (
-      WidgetTester tester,
-    ) async {
-      final post = _createSamplePost(id: 701, likesCount: 5, myReaction: null);
-      final mockNiosgram = MockNiosgramNotifier(NiosgramState(posts: [post]));
+    testWidgets(
+      '3.2 Fast double tap on PostCard triggers heart animation and reaction',
+      (WidgetTester tester) async {
+        final post = _createSamplePost(
+          id: 701,
+          likesCount: 5,
+          myReaction: null,
+        );
+        final mockNiosgram = MockNiosgramNotifier(NiosgramState(posts: [post]));
 
-      await tester.pumpWidget(
-        _buildTestApp(
-          overrides: [
-            authProvider.overrideWith(() => MockAuthNotifier()),
-            niosgramProvider.overrideWith(() => mockNiosgram),
-          ],
-          child: PostCard(post: post),
-        ),
-      );
-      await tester.pumpAndSettle();
+        await tester.pumpWidget(
+          _buildTestApp(
+            overrides: [
+              authProvider.overrideWith(() => MockAuthNotifier()),
+              niosgramProvider.overrideWith(() => mockNiosgram),
+            ],
+            child: PostCard(post: post),
+          ),
+        );
+        await tester.pumpAndSettle();
 
-      // Double tap the post content without delaying the separate controls.
-      final content = find.byKey(const ValueKey('niosgram_post_content_701'));
-      await tester.tap(content);
-      await tester.pump(const Duration(milliseconds: 50));
-      await tester.tap(content);
-      await tester.pump();
+        // Double tap the post content without delaying the separate controls.
+        final content = find.byKey(const ValueKey('niosgram_post_content_701'));
+        await tester.tap(content);
+        await tester.pump(const Duration(milliseconds: 50));
+        await tester.tap(content);
+        await tester.pump();
 
-      // Check that reaction was triggered
-      expect(mockNiosgram.lastReactedPostId, 701);
-      expect(mockNiosgram.lastReactedIsLike, true);
+        // Check that reaction was triggered
+        expect(mockNiosgram.lastReactedPostId, 701);
+        expect(mockNiosgram.lastReactedIsLike, true);
 
-      // Advance animation through heart fade out
-      await tester.pump(const Duration(milliseconds: 900));
-      await tester.pumpAndSettle();
+        // Advance animation through heart fade out
+        await tester.pump(const Duration(milliseconds: 900));
+        await tester.pumpAndSettle();
 
-      expect(tester.takeException(), isNull);
-    });
+        expect(tester.takeException(), isNull);
+      },
+    );
 
-    testWidgets('3.3 Empty feed state displays EmptyFeedWidget with localized message', (
-      WidgetTester tester,
-    ) async {
-      final mockNiosgram = MockNiosgramNotifier(const NiosgramState(posts: [], hasMore: false));
+    testWidgets(
+      '3.3 Empty feed state displays EmptyFeedWidget with localized message',
+      (WidgetTester tester) async {
+        final mockNiosgram = MockNiosgramNotifier(
+          const NiosgramState(posts: [], hasMore: false),
+        );
 
-      await tester.pumpWidget(
-        _buildTestApp(
-          overrides: [
-            authProvider.overrideWith(() => MockAuthNotifier()),
-            niosgramProvider.overrideWith(() => mockNiosgram),
-          ],
-          child: const NiosgramScreen(),
-        ),
-      );
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
+        await tester.pumpWidget(
+          _buildTestApp(
+            overrides: [
+              authProvider.overrideWith(() => MockAuthNotifier()),
+              niosgramProvider.overrideWith(() => mockNiosgram),
+            ],
+            child: const NiosgramScreen(),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
 
-      expect(find.byType(EmptyFeedWidget), findsOneWidget);
-      expect(find.text('Постов пока нет'), findsOneWidget);
-    });
+        expect(find.byType(EmptyFeedWidget), findsOneWidget);
+        expect(find.text('Постов пока нет'), findsOneWidget);
+      },
+    );
 
     testWidgets('3.4 Compact creation bar opens the shared editor', (
       WidgetTester tester,
     ) async {
       final mockNiosgram = MockNiosgramNotifier(
-        NiosgramState(posts: [_createSamplePost(id: 1), _createSamplePost(id: 2)], hasMore: false),
+        NiosgramState(
+          posts: [_createSamplePost(id: 1), _createSamplePost(id: 2)],
+          hasMore: false,
+        ),
       );
 
       final router = GoRouter(
@@ -863,7 +930,8 @@ void main() {
           ),
           GoRoute(
             path: '/niosgram/create',
-            builder: (context, state) => const Scaffold(body: Text('Create Post View')),
+            builder: (context, state) =>
+                const Scaffold(body: Text('Create Post View')),
           ),
         ],
       );
@@ -881,7 +949,9 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
 
-      final createBar = find.byKey(const ValueKey<String>('collapsed_quick_bar'));
+      final createBar = find.byKey(
+        const ValueKey<String>('collapsed_quick_bar'),
+      );
       expect(createBar, findsOneWidget);
       expect(find.text('О чём думаешь?'), findsOneWidget);
 
@@ -892,89 +962,90 @@ void main() {
       expect(find.text('Create Post View'), findsOneWidget);
     });
 
-    testWidgets('3.5 Error feed state displays AppErrorBanner with retry action', (
-      WidgetTester tester,
-    ) async {
-      await tester.pumpWidget(
-        _buildTestApp(
-          child: Scaffold(
-            body: AppErrorBanner(
-              message: 'Не удалось загрузить ленту',
-              variant: AppErrorBannerVariant.centered,
-              onRetry: () {},
+    testWidgets(
+      '3.5 Error feed state displays AppErrorBanner with retry action',
+      (WidgetTester tester) async {
+        await tester.pumpWidget(
+          _buildTestApp(
+            child: Scaffold(
+              body: AppErrorBanner(
+                message: 'Не удалось загрузить ленту',
+                variant: AppErrorBannerVariant.centered,
+                onRetry: () {},
+              ),
             ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      expect(find.byType(AppErrorBanner), findsOneWidget);
-      expect(find.text('Не удалось загрузить ленту'), findsOneWidget);
-      expect(find.byIcon(Icons.refresh_rounded), findsOneWidget);
-    });
+        expect(find.byType(AppErrorBanner), findsOneWidget);
+        expect(find.text('Не удалось загрузить ленту'), findsOneWidget);
+        expect(find.byIcon(Icons.refresh_rounded), findsOneWidget);
+      },
+    );
 
-    testWidgets('3.6 Quick-creation cookie FAB renders parametric M3 cookie shape', (
-      WidgetTester tester,
-    ) async {
-      await tester.pumpWidget(
-        _buildTestApp(
-          child: M3Container(
-            Shapes.c9_sided_cookie,
-            width: 56,
-            height: 56,
-            color: const Color(0xFF6750A4),
-            child: const Icon(Icons.edit_note_rounded, color: Colors.white),
+    testWidgets(
+      '3.6 Quick-creation cookie FAB renders parametric M3 cookie shape',
+      (WidgetTester tester) async {
+        await tester.pumpWidget(
+          _buildTestApp(
+            child: M3Container(
+              Shapes.c9_sided_cookie,
+              width: 56,
+              height: 56,
+              color: const Color(0xFF6750A4),
+              child: const Icon(Icons.edit_note_rounded, color: Colors.white),
+            ),
           ),
-        ),
-      );
-      await tester.pump();
-      await tester.pump(const Duration(seconds: 1));
+        );
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
 
-      expect(find.byType(M3Container), findsOneWidget);
-      expect(find.byIcon(Icons.edit_note_rounded), findsOneWidget);
-    });
+        expect(find.byType(M3Container), findsOneWidget);
+        expect(find.byIcon(Icons.edit_note_rounded), findsOneWidget);
+      },
+    );
   });
 
   // ══════════════════════════════════════════════════════════════════════════
   // TIER 4: M1 CALLBACKS, BOOKMARKING & SKELETONS
   // ══════════════════════════════════════════════════════════════════════════
   group('Tier 4: Milestone 1 Callbacks, Bookmark & Skeletons', () {
-    testWidgets('4.1 Post menu bookmark toggles state and preserves its callback', (
-      WidgetTester tester,
-    ) async {
-      final post = _createSamplePost(id: 801);
-      bool? bookmarkState;
+    testWidgets(
+      '4.1 Post menu bookmark toggles state and preserves its callback',
+      (WidgetTester tester) async {
+        final post = _createSamplePost(id: 801);
+        bool? bookmarkState;
 
-      await tester.pumpWidget(
-        _buildTestApp(
-          overrides: [
-            authProvider.overrideWith(() => MockAuthNotifier()),
-          ],
-          child: PostCard(
-            post: post,
-            isBookmarked: false,
-            onBookmark: (bool value) {
-              bookmarkState = value;
-            },
+        await tester.pumpWidget(
+          _buildTestApp(
+            overrides: [authProvider.overrideWith(() => MockAuthNotifier())],
+            child: PostCard(
+              post: post,
+              isBookmarked: false,
+              onBookmark: (bool value) {
+                bookmarkState = value;
+              },
+            ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      expect(find.byIcon(Icons.bookmark_outline_rounded), findsNothing);
-      await tester.tap(find.byIcon(Icons.more_horiz_rounded));
-      await tester.pumpAndSettle();
-      final bookmarkFinder = find.byIcon(Icons.bookmark_outline_rounded);
-      expect(bookmarkFinder, findsOneWidget);
-      await tester.tap(bookmarkFinder);
-      await tester.pump(const Duration(milliseconds: 350));
-      await tester.pumpAndSettle();
+        expect(find.byIcon(Icons.bookmark_outline_rounded), findsNothing);
+        await tester.tap(find.byIcon(Icons.more_horiz_rounded));
+        await tester.pumpAndSettle();
+        final bookmarkFinder = find.byIcon(Icons.bookmark_outline_rounded);
+        expect(bookmarkFinder, findsOneWidget);
+        await tester.tap(bookmarkFinder);
+        await tester.pump(const Duration(milliseconds: 350));
+        await tester.pumpAndSettle();
 
-      expect(bookmarkState, isTrue);
-      await tester.tap(find.byIcon(Icons.more_horiz_rounded));
-      await tester.pumpAndSettle();
-      expect(find.byIcon(Icons.bookmark_rounded), findsOneWidget);
-    });
+        expect(bookmarkState, isTrue);
+        await tester.tap(find.byIcon(Icons.more_horiz_rounded));
+        await tester.pumpAndSettle();
+        expect(find.byIcon(Icons.bookmark_rounded), findsOneWidget);
+      },
+    );
 
     testWidgets('4.2 PostCard custom callbacks trigger on interaction', (
       WidgetTester tester,
@@ -988,9 +1059,7 @@ void main() {
 
       await tester.pumpWidget(
         _buildTestApp(
-          overrides: [
-            authProvider.overrideWith(() => MockAuthNotifier()),
-          ],
+          overrides: [authProvider.overrideWith(() => MockAuthNotifier())],
           child: PostCard(
             post: post,
             onLike: () => likeCalled = true,
@@ -1045,9 +1114,7 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
 
       await tester.pumpWidget(
-        _buildTestApp(
-          child: const PostFeedSkeleton(count: 4),
-        ),
+        _buildTestApp(child: const PostFeedSkeleton(count: 4)),
       );
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
@@ -1056,56 +1123,54 @@ void main() {
       expect(find.byType(PostCardSkeleton), findsNWidgets(4));
     });
 
-    testWidgets('4.4 Creation action in NiosgramScreen navigates to /niosgram/create', (
-      WidgetTester tester,
-    ) async {
-      bool navigatedToCreate = false;
-      final mockNiosgram = MockNiosgramNotifier(
-        NiosgramState(
-          posts: [_createSamplePost()],
-          hasMore: false,
-        ),
-      );
+    testWidgets(
+      '4.4 Creation action in NiosgramScreen navigates to /niosgram/create',
+      (WidgetTester tester) async {
+        bool navigatedToCreate = false;
+        final mockNiosgram = MockNiosgramNotifier(
+          NiosgramState(posts: [_createSamplePost()], hasMore: false),
+        );
 
-      final GoRouter router = GoRouter(
-        initialLocation: '/main/niosgram',
-        routes: [
-          GoRoute(
-            path: '/main/niosgram',
-            builder: (context, state) => const NiosgramScreen(),
-          ),
-          GoRoute(
-            path: '/niosgram/create',
-            builder: (context, state) {
-              navigatedToCreate = true;
-              return const Scaffold(body: Text('Create Post Screen'));
-            },
-          ),
-        ],
-      );
-
-      await tester.pumpWidget(
-        _buildTestApp(
-          router: router,
-          overrides: [
-            authProvider.overrideWith(() => MockAuthNotifier()),
-            niosgramProvider.overrideWith(() => mockNiosgram),
+        final GoRouter router = GoRouter(
+          initialLocation: '/main/niosgram',
+          routes: [
+            GoRoute(
+              path: '/main/niosgram',
+              builder: (context, state) => const NiosgramScreen(),
+            ),
+            GoRoute(
+              path: '/niosgram/create',
+              builder: (context, state) {
+                navigatedToCreate = true;
+                return const Scaffold(body: Text('Create Post Screen'));
+              },
+            ),
           ],
-          child: const SizedBox.shrink(),
-        ),
-      );
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
+        );
 
-      // The compact creation action opens the same editor route.
-      final fabFinder = find.byIcon(Icons.edit_note_rounded);
-      expect(fabFinder, findsOneWidget);
+        await tester.pumpWidget(
+          _buildTestApp(
+            router: router,
+            overrides: [
+              authProvider.overrideWith(() => MockAuthNotifier()),
+              niosgramProvider.overrideWith(() => mockNiosgram),
+            ],
+            child: const SizedBox.shrink(),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
 
-      await tester.tap(fabFinder);
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 350));
+        // The compact creation action opens the same editor route.
+        final fabFinder = find.byIcon(Icons.edit_note_rounded);
+        expect(fabFinder, findsOneWidget);
 
-      expect(navigatedToCreate, isTrue);
-    });
+        await tester.tap(fabFinder);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+
+        expect(navigatedToCreate, isTrue);
+      },
+    );
   });
 }

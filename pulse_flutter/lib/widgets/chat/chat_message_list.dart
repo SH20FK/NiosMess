@@ -9,22 +9,20 @@ export 'package:pulse_flutter/widgets/chat/message_layout_store.dart';
 import 'package:pulse_flutter/core/media/animated_media_controller_pool.dart';
 import 'package:pulse_flutter/core/motion/m3_spring_constants.dart';
 import 'package:pulse_flutter/core/localization/l10n.dart';
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:pulse_flutter/core/network/api_constants.dart';
 import 'package:pulse_flutter/core/performance/adaptive_performance_provider.dart';
 import 'package:pulse_flutter/core/utils/app_time.dart';
 import 'package:pulse_flutter/core/utils/datetime_helpers.dart';
 import 'package:pulse_flutter/models/api/message_model.dart';
-import 'package:pulse_flutter/providers/token_provider.dart';
 import 'package:pulse_flutter/providers/upload_queue_provider.dart';
 import 'package:pulse_flutter/widgets/chat/sticker_set_details_sheet.dart';
 import 'package:go_router/go_router.dart';
 import 'package:pulse_flutter/core/utils/app_toast.dart';
 import 'package:pulse_flutter/widgets/message_bubble.dart';
+import 'package:pulse_flutter/widgets/pulse_avatar.dart';
 import 'package:pulse_flutter/widgets/pulse_loading_indicator.dart';
 
 class ChatMessageList extends ConsumerStatefulWidget {
@@ -744,7 +742,11 @@ class _ChatMessageListState extends ConsumerState<ChatMessageList>
           text: InteractiveMessage.parse(rawText)?.preview ?? rawText,
           messageData: message,
           isMine: isMine,
-          meshDeliveryStatus: isMine ? ref.read(bluetoothMeshProvider)?.deliveryStatus(message.clientMessageId) : null,
+          meshDeliveryStatus: isMine
+              ? ref
+                    .read(bluetoothMeshProvider)
+                    ?.deliveryStatus(message.clientMessageId)
+              : null,
           isE2ee: message.isE2ee,
           showEncryptionSettings: needsOrdinaryEncryptionSettings(message),
           e2eeFileKey: message.e2eeFileKey,
@@ -946,47 +948,14 @@ class _ChatMessageListState extends ConsumerState<ChatMessageList>
                           context.push('/profile/${message.senderId}');
                         }
                       },
-                      child: message.senderAvatarUrl != null
-                          ? ClipOval(
-                              child: CachedNetworkImage(
-                                imageUrl: ApiConstants.resolve(
-                                  message.senderAvatarUrl,
-                                ),
-                                httpHeaders: cachedAuthHeaders(
-                                  message.senderAvatarUrl,
-                                ),
-                                memCacheWidth: 56,
-                                width: 28,
-                                height: 28,
-                                fit: BoxFit.cover,
-                                placeholder: (context, url) => CircleAvatar(
-                                  radius: 14,
-                                  backgroundColor: Theme.of(
-                                    context,
-                                  ).colorScheme.surfaceContainerHighest,
-                                  child: const Icon(Icons.person, size: 16),
-                                ),
-                                errorWidget: (context, url, error) =>
-                                    CircleAvatar(
-                                      radius: 14,
-                                      backgroundColor: Theme.of(
-                                        context,
-                                      ).colorScheme.surfaceContainerHighest,
-                                      child: const Icon(Icons.person, size: 16),
-                                    ),
-                              ),
-                            )
-                          : CircleAvatar(
-                              radius: 14,
-                              backgroundColor: Theme.of(
-                                context,
-                              ).colorScheme.surfaceContainerHighest,
-                              child: Text(
-                                message.senderDisplayName.isNotEmpty
-                                    ? message.senderDisplayName[0]
-                                    : '?',
-                              ),
-                            ),
+                      // Group sender avatar goes through PulseAvatar so protected
+                      // URLs use the account-scoped image cache key.
+                      child: PulseAvatar(
+                        name: message.senderDisplayName,
+                        id: message.senderId.toString(),
+                        avatarUrl: message.senderAvatarUrl,
+                        radius: 14,
+                      ),
                     ),
                     const SizedBox(width: 8),
                   ] else
@@ -1023,55 +992,52 @@ class _ChatMessageListState extends ConsumerState<ChatMessageList>
             // The slivers are reused when only the bottom inset changes, so
             // the rows are not rebuilt with it.
             final List<Widget> slivers = <Widget>[
-                  SliverToBoxAdapter(
-                    child: ValueListenableBuilder<double>(
-                      valueListenable: widget.bottomPadding,
-                      builder: (context, bottomPadding, _) =>
-                          SizedBox(height: bottomPadding),
+              SliverToBoxAdapter(
+                child: ValueListenableBuilder<double>(
+                  valueListenable: widget.bottomPadding,
+                  builder: (context, bottomPadding, _) =>
+                      SizedBox(height: bottomPadding),
+                ),
+              ),
+              SliverPadding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                sliver: SliverList(
+                  delegate: SliverChildBuilderDelegate(
+                    (context, index) => anchored(context, center + 1 + index),
+                    childCount: (messages.length - center - 1).clamp(
+                      0,
+                      messages.length,
                     ),
+                    addAutomaticKeepAlives: false,
+                    addRepaintBoundaries: false,
+                    findChildIndexCallback: (key) {
+                      final index = ascendingIndex(key);
+                      return index != null && index > center
+                          ? index - center - 1
+                          : null;
+                    },
                   ),
-                  SliverPadding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    sliver: SliverList(
-                      delegate: SliverChildBuilderDelegate(
-                        (context, index) =>
-                            anchored(context, center + 1 + index),
-                        childCount: (messages.length - center - 1).clamp(
-                          0,
-                          messages.length,
-                        ),
-                        addAutomaticKeepAlives: false,
-                        addRepaintBoundaries: false,
-                        findChildIndexCallback: (key) {
-                          final index = ascendingIndex(key);
-                          return index != null && index > center
-                              ? index - center - 1
-                              : null;
-                        },
-                      ),
-                    ),
+                ),
+              ),
+              SliverPadding(
+                key: _centerSliverKey,
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                sliver: SliverList(
+                  delegate: SliverChildBuilderDelegate(
+                    (context, index) => anchored(context, center - index),
+                    childCount: center + 1,
+                    addAutomaticKeepAlives: false,
+                    addRepaintBoundaries: false,
+                    findChildIndexCallback: (key) {
+                      final index = ascendingIndex(key);
+                      return index != null && index <= center
+                          ? center - index
+                          : null;
+                    },
                   ),
-                  SliverPadding(
-                    key: _centerSliverKey,
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    sliver: SliverList(
-                      delegate: SliverChildBuilderDelegate(
-                        (context, index) => anchored(context, center - index),
-                        childCount: center + 1,
-                        addAutomaticKeepAlives: false,
-                        addRepaintBoundaries: false,
-                        findChildIndexCallback: (key) {
-                          final index = ascendingIndex(key);
-                          return index != null && index <= center
-                              ? center - index
-                              : null;
-                        },
-                      ),
-                    ),
-                  ),
-                  SliverToBoxAdapter(
-                    child: SizedBox(height: widget.topPadding),
-                  ),
+                ),
+              ),
+              SliverToBoxAdapter(child: SizedBox(height: widget.topPadding)),
             ];
             return ValueListenableBuilder<double>(
               valueListenable: widget.bottomPadding,

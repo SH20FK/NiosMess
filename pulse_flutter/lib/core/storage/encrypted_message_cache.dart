@@ -384,6 +384,29 @@ class EncryptedMessageCache {
     }
   }
 
+  /// Erases every local copy of a chat this account has left: the encrypted
+  /// window, the unscoped legacy row, and the plaintext kept for messages the
+  /// account sent itself (the double ratchet cannot decrypt its own chain).
+  ///
+  /// Only for a chat that is gone on the server. [clearChat] stays narrower
+  /// because the secret-chat migration keeps unverified legacy plaintexts.
+  static Future<void> purgeChat(int chatId, {int? userId}) async {
+    await clearChat(chatId, userId: userId, legacyOwnerUserId: userId);
+    if (userId == null) return;
+    bool owned(String key) =>
+        key.startsWith('${userId}_${chatId}_') ||
+        // Written before the account scope existed; this account leaves the
+        // chat, so the unscoped rows belong to it.
+        key.startsWith('0_${chatId}_');
+    _memorySenderPlaintexts.removeWhere((key, _) => owned(key));
+    for (final name in [_senderPlaintextBoxName, _legacySenderBoxName]) {
+      if (!Hive.isBoxOpen(name)) continue;
+      final box = Hive.box<String>(name);
+      await box.deleteAll(box.keys.where((key) => owned('$key')).toList());
+      await box.flush();
+    }
+  }
+
   static Future<void> clearAll() async {
     _clearEpoch++;
     _senderMigrationEpoch++;

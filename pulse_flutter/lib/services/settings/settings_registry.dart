@@ -347,6 +347,27 @@ class SettingsRegistry {
         'geometry',
       ],
     ),
+    SettingsNavNode(
+      id: 'avatar_shape',
+      parentNavId: 'appearance',
+      title: (AppLocalizations l) => l.appearanceAvatarShape,
+      subtitle: (AppLocalizations l) => l.appearanceAvatarShapeDesc,
+      icon: Icons.account_circle_rounded,
+      group: SettingsGroup.appearance,
+      // The control lives on the same geometry page as the radii, so search
+      // opens it there and highlights the row.
+      route: '/settings/appearance/shape',
+      keywords: const <String>[
+        'аватары',
+        'форма аватаров',
+        'круг',
+        'скруглённый квадрат',
+        'avatar shape',
+        'avatars',
+        'circle',
+        'rounded square',
+      ],
+    ),
     SettingsItemNode(
       id: 'appearance.font.scale',
       parentNavId: 'appearance',

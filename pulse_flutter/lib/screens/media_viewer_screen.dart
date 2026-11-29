@@ -18,6 +18,7 @@ import 'package:pulse_flutter/core/utils/app_toast.dart';
 import 'package:pulse_flutter/widgets/pulse_loading_indicator.dart';
 import 'package:pulse_flutter/repositories/chat_repository.dart';
 import 'package:pulse_flutter/core/network/ws_media_fetcher.dart';
+import 'package:pulse_flutter/core/media/fullscreen_image_cache.dart';
 import 'package:pulse_flutter/core/media/media_playback_source.dart';
 import 'package:pulse_flutter/providers/web_socket_provider.dart';
 import 'package:path_provider/path_provider.dart';
@@ -745,7 +746,16 @@ class _FullScreenImageState extends ConsumerState<_FullScreenImage> {
   @override
   void dispose() {
     _loadGeneration++;
+    final Uint8List? bytes = _bytes;
     _bytes = null;
+    // Release the decoded full-resolution bitmap this viewer put into the
+    // global ImageCache. The key is rebuilt from the same byte buffer, so only
+    // this exact entry can be evicted; shared/other cached images are left
+    // alone. Bytes stay in WsMediaFetcher's own cache, so reopening the photo
+    // is still instant.
+    if (bytes != null) {
+      evictFullscreenImageBytes(bytes);
+    }
     super.dispose();
   }
 

@@ -23,6 +23,17 @@ extension SecretChatL10n on AppLocalizations {
   String get mediaSendRecording => _secret.mediaSendRecording;
   String get mediaRecordStart => _secret.mediaRecordStart;
   String get mediaRecordStop => _secret.mediaRecordStop;
+  String get mediaCircleCameraPermissionTitle =>
+      _secret.mediaCircleCameraPermissionTitle;
+  String get mediaCircleCameraPermissionBody =>
+      _secret.mediaCircleCameraPermissionBody;
+  String get mediaCircleCameraUnavailableTitle =>
+      _secret.mediaCircleCameraUnavailableTitle;
+  String get mediaCircleCameraUnavailableBody =>
+      _secret.mediaCircleCameraUnavailableBody;
+  String get mediaCircleCameraRetry => _secret.mediaCircleCameraRetry;
+  String get mediaCircleRecordFailed => _secret.mediaCircleRecordFailed;
+  String get mediaCircleVideoSaveFailed => _secret.mediaCircleVideoSaveFailed;
   String get mediaFrontCamera => _secret.mediaFrontCamera;
   String get mediaRearCamera => _secret.mediaRearCamera;
   String get mediaPlaybackPosition => _secret.mediaPlaybackPosition;

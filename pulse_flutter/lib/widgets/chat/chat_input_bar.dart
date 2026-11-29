@@ -379,11 +379,13 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar>
             onPressed: () => _pickDesktopFiles(type: FileType.audio),
             child: Text(context.l10n.attachmentAudio),
           ),
-          MenuItemButton(
-            leadingIcon: const Icon(Icons.videocam_outlined, size: 20),
-            onPressed: () => _openCircleVideo(autoStart: true),
-            child: Text(context.l10n.attachmentRecordCircle),
-          ),
+          // Only offered when the screen can hand a recorded circle back.
+          if (widget.onCircleSend != null)
+            MenuItemButton(
+              leadingIcon: const Icon(Icons.videocam_outlined, size: 20),
+              onPressed: () => _openCircleVideo(autoStart: true),
+              child: Text(context.l10n.attachmentRecordCircle),
+            ),
         ],
       );
     }
@@ -406,6 +408,11 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar>
   }
 
   Future<void> _openCircleVideo({bool autoStart = false}) async {
+    final void Function(String filePath)? onCircleSend = widget.onCircleSend;
+    // Without a circle handler the recorded file has no destination. Sending
+    // it through the voice path would post a video as a voice message.
+    if (onCircleSend == null) return;
+
     final String? result = await Navigator.of(context).push<String>(
       PageRouteBuilder<String>(
         opaque: false,
@@ -423,13 +430,8 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar>
             ),
       ),
     );
-    if (result != null && mounted) {
-      if (widget.onCircleSend != null) {
-        widget.onCircleSend!(result);
-      } else {
-        widget.onVoiceSend(result);
-      }
-    }
+    if (result == null || !mounted) return;
+    onCircleSend(result);
   }
 
   /// Starts microphone recording.
@@ -1211,12 +1213,16 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar>
         (defaultTargetPlatform == TargetPlatform.windows ||
             defaultTargetPlatform == TargetPlatform.linux ||
             defaultTargetPlatform == TargetPlatform.macOS);
+    // Video mode is only meaningful with a circle handler; otherwise the
+    // toggle would offer a recorder whose result goes nowhere.
+    final bool circleEnabled = widget.onCircleSend != null;
+    final bool videoMode = _isVideoMode && circleEnabled;
 
     final String tooltipMessage = isDesktop
-        ? (_isVideoMode
+        ? (videoMode
               ? context.l10n.recordCircleDesktopHint
               : context.l10n.recordVoiceDesktopHint)
-        : (_isVideoMode
+        : (videoMode
               ? context.l10n.chatCircleVideo
               : context.l10n.chatVoiceMessage);
 
@@ -1225,7 +1231,7 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar>
       child: GestureDetector(
         onTap: () async {
           if (isDesktop) {
-            if (_isVideoMode) {
+            if (videoMode) {
               if (widget.hapticsEnabled) HapticService.tap();
               _openCircleVideo(autoStart: true);
             } else {
@@ -1242,20 +1248,24 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar>
             }
           } else {
             // Tap toggles mic ↔ video mode on mobile
-            setState(() => _isVideoMode = !_isVideoMode);
+            if (circleEnabled) {
+              setState(() => _isVideoMode = !_isVideoMode);
+            }
             if (widget.hapticsEnabled) HapticService.confirm();
           }
         },
         onSecondaryTap: isDesktop
             ? () {
                 // Secondary click toggles mode on desktop
-                setState(() => _isVideoMode = !_isVideoMode);
+                if (circleEnabled) {
+                  setState(() => _isVideoMode = !_isVideoMode);
+                }
                 if (widget.hapticsEnabled) HapticService.confirm();
               }
             : null,
         onLongPressStart: (LongPressStartDetails details) async {
           if (isDesktop) return; // Desktop uses single tap
-          if (_isVideoMode) {
+          if (videoMode) {
             // Video mode: open circle recorder with auto-start
             if (widget.hapticsEnabled) HapticService.tap();
             _openCircleVideo(autoStart: true);
@@ -1316,7 +1326,7 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar>
           width: 48,
           height: 48,
           decoration: BoxDecoration(
-            color: _isVideoMode ? scheme.tertiary : scheme.primary,
+            color: videoMode ? scheme.tertiary : scheme.primary,
             shape: BoxShape.circle,
           ),
           child: M3SpringSwitcher(
@@ -1325,9 +1335,9 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar>
                 ? Duration.zero
                 : M3Durations.short4,
             child: Icon(
-              _isVideoMode ? Icons.videocam_rounded : Icons.mic_rounded,
-              key: ValueKey<bool>(_isVideoMode),
-              color: _isVideoMode ? scheme.onTertiary : scheme.onPrimary,
+              videoMode ? Icons.videocam_rounded : Icons.mic_rounded,
+              key: ValueKey<bool>(videoMode),
+              color: videoMode ? scheme.onTertiary : scheme.onPrimary,
               size: 22,
             ),
           ),
@@ -1339,36 +1349,37 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar>
       return Row(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          MouseRegion(
-            cursor: SystemMouseCursors.click,
-            child: GestureDetector(
-              onTap: () {
-                setState(() => _isVideoMode = !_isVideoMode);
-                if (widget.hapticsEnabled) HapticService.selection();
-              },
-              child: Tooltip(
-                message: _isVideoMode
-                    ? context.l10n.recordSwitchVoice
-                    : context.l10n.recordSwitchCircle,
-                child: Container(
-                  width: 32,
-                  height: 32,
-                  margin: const EdgeInsets.only(right: 6),
-                  decoration: BoxDecoration(
-                    color: scheme.surfaceContainerHighest.withValues(
-                      alpha: 0.8,
+          if (circleEnabled)
+            MouseRegion(
+              cursor: SystemMouseCursors.click,
+              child: GestureDetector(
+                onTap: () {
+                  setState(() => _isVideoMode = !_isVideoMode);
+                  if (widget.hapticsEnabled) HapticService.selection();
+                },
+                child: Tooltip(
+                  message: videoMode
+                      ? context.l10n.recordSwitchVoice
+                      : context.l10n.recordSwitchCircle,
+                  child: Container(
+                    width: 32,
+                    height: 32,
+                    margin: const EdgeInsets.only(right: 6),
+                    decoration: BoxDecoration(
+                      color: scheme.surfaceContainerHighest.withValues(
+                        alpha: 0.8,
+                      ),
+                      shape: BoxShape.circle,
                     ),
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(
-                    _isVideoMode ? Icons.mic_rounded : Icons.videocam_rounded,
-                    size: 16,
-                    color: scheme.onSurfaceVariant,
+                    child: Icon(
+                      videoMode ? Icons.mic_rounded : Icons.videocam_rounded,
+                      size: 16,
+                      color: scheme.onSurfaceVariant,
+                    ),
                   ),
                 ),
               ),
             ),
-          ),
           mainRecordBtn,
         ],
       );

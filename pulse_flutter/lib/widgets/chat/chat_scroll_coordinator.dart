@@ -30,12 +30,14 @@ class ChatScrollCoordinator {
   bool _hasNewerHistory = false;
   bool? _lastFollowLatest;
   bool _jumping = false;
+  bool _followingLatest = true;
   bool get isJumping => _jumping;
   bool _disposed = false;
 
   void setHasNewerHistory(bool value) {
     _hasNewerHistory = value;
-    _handleScroll();
+    if (value) _followingLatest = false;
+    _handleScroll(allowReachedBottom: false);
   }
 
   final ValueNotifier<bool> showScrollToBottomNotifier = ValueNotifier<bool>(
@@ -43,26 +45,26 @@ class ChatScrollCoordinator {
   );
   final ValueNotifier<int> unreadWhileScrolledNotifier = ValueNotifier<int>(0);
 
-  void _handleScroll() {
+  void _handleScroll({bool allowReachedBottom = true}) {
     if (!scrollController.hasClients) return;
     final double offset =
         scrollController.offset - scrollController.position.minScrollExtent;
     final double maxExtent = scrollController.position.maxScrollExtent;
 
-    final bool shouldShow = _hasNewerHistory || offset > 300;
-    if (shouldShow != showScrollToBottomNotifier.value) {
-      showScrollToBottomNotifier.value = shouldShow;
-    }
-
-    // Edge-triggered: the listener mirrors this into provider state, so it
-    // only needs the transitions, not every scroll event.
     final bool followLatest = offset <= 60 && !_hasNewerHistory;
+    _followingLatest = followLatest;
     if (followLatest != _lastFollowLatest) {
       _lastFollowLatest = followLatest;
       onFollowLatestChanged?.call(followLatest);
     }
+
+    final bool shouldShow = _hasNewerHistory || !followLatest;
+    if (shouldShow != showScrollToBottomNotifier.value) {
+      showScrollToBottomNotifier.value = shouldShow;
+    }
     if (!_jumping && _hasNewerHistory && offset < 400) onNearBottom?.call();
-    if (!_jumping &&
+    if (allowReachedBottom &&
+        !_jumping &&
         offset <= 60 &&
         !_hasNewerHistory &&
         unreadWhileScrolledNotifier.value != 0) {
@@ -78,9 +80,8 @@ class ChatScrollCoordinator {
 
   /// Increments unread counter when new incoming messages arrive while user is scrolled up.
   void onIncomingMessages(int count) {
-    if (showScrollToBottomNotifier.value && count > 0) {
-      unreadWhileScrolledNotifier.value += count;
-    }
+    if (_disposed || _followingLatest || count <= 0) return;
+    unreadWhileScrolledNotifier.value += count;
   }
 
   /// Smoothly scrolls down to the newest message.
@@ -137,9 +138,7 @@ class ChatScrollCoordinator {
               show: showScroll,
               chatId: chatId,
               unreadCount: unreadCount,
-              onPressed: () => scrollToBottom(
-                animate: !context.reduceMotion,
-              ),
+              onPressed: () => scrollToBottom(animate: !context.reduceMotion),
             );
           },
         );

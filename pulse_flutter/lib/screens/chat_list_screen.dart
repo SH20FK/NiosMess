@@ -3,6 +3,7 @@ import 'package:pulse_flutter/providers/encrypted_draft_sync_provider.dart';
 import 'package:pulse_flutter/providers/chat_productivity_provider.dart';
 import 'package:pulse_flutter/widgets/chat_productivity.dart';
 import 'package:pulse_flutter/core/platform/client_capabilities.dart';
+import 'package:pulse_flutter/core/storage/chat_cache_purge.dart';
 import 'package:pulse_flutter/models/interactive_message.dart';
 import 'package:pulse_flutter/models/live_location.dart';
 import 'package:pulse_flutter/widgets/chat/ordinary_e2ee_notice.dart';
@@ -41,6 +42,7 @@ import 'package:pulse_flutter/widgets/chat/swipe_action_row.dart';
 import 'package:pulse_flutter/providers/chat_list_fab_provider.dart';
 import 'package:pulse_flutter/providers/chat_list_scroll_provider.dart';
 import 'package:pulse_flutter/features/chats/presentation/compose_action_sheet.dart';
+import 'package:pulse_flutter/features/chats/application/inbox_rows.dart';
 import 'package:pulse_flutter/features/chats/application/inbox_search_controller.dart';
 import 'package:pulse_flutter/features/chats/presentation/inbox_search_results.dart';
 import 'package:pulse_flutter/core/motion/m3_motion.dart';
@@ -140,10 +142,7 @@ class _FilterRowTransition extends StatelessWidget {
                   direction;
         return Opacity(
           opacity: opacity,
-          child: Transform.translate(
-            offset: Offset(0.0, shift),
-            child: child,
-          ),
+          child: Transform.translate(offset: Offset(0.0, shift), child: child),
         );
       },
     );
@@ -495,19 +494,19 @@ class _ChatListScreenState extends ConsumerState<ChatListScreen>
     );
     // Another filter or folder replaces the list in place: the rows fade and
     // slide in together instead of snapping.
-    ref.listenManual(
-      chatFilterProvider,
-      (ChatFilter? before, ChatFilter after) {
-        _announceFilterChange(before == null ? 1 : after.index - before.index);
-      },
-    );
-    ref.listenManual<String?>(
-      selectedChatFolderProvider,
-      (String? before, String? after) {
-        if (before == after) return;
-        _announceFilterChange(after == null ? -1 : 1);
-      },
-    );
+    ref.listenManual(chatFilterProvider, (
+      ChatFilter? before,
+      ChatFilter after,
+    ) {
+      _announceFilterChange(before == null ? 1 : after.index - before.index);
+    });
+    ref.listenManual<String?>(selectedChatFolderProvider, (
+      String? before,
+      String? after,
+    ) {
+      if (before == after) return;
+      _announceFilterChange(after == null ? -1 : 1);
+    });
     // The provider already fetches on first build and WebSocket push keeps data fresh.
   }
 
@@ -590,6 +589,13 @@ class _ChatListScreenState extends ConsumerState<ChatListScreen>
   /// The list shows the archive instead of the inbox.
   bool _archiveOpen = false;
 
+  /// Rows of the last scope the list rendered, with their id→slot map.
+  ///
+  /// A rebuild that leaves the chat snapshot, the filter, the folder and the
+  /// archive alone reuses them instead of walking every chat again; the
+  /// delegate's child lookup then costs nothing.
+  final InboxRowsCache _inboxRows = InboxRowsCache();
+
   Future<void> _retryChats() async {
     if (_retrying) return;
     setState(() => _retrying = true);
@@ -632,36 +638,6 @@ class _ChatListScreenState extends ConsumerState<ChatListScreen>
     if (ref.read(uiSettingsProvider).haptics) HapticService.tap();
     ref.read(chatFilterProvider.notifier).updateFilter(ChatFilter.all);
     ref.read(selectedChatFolderProvider.notifier).select(null);
-  }
-
-  List<ApiChatSummary> _applyFilter(
-    List<ApiChatSummary> chats,
-    ChatFilter filter,
-  ) {
-    switch (filter) {
-      case ChatFilter.all:
-        return chats;
-      case ChatFilter.unread:
-        return chats
-            .where((ApiChatSummary c) => c.hasUnread)
-            .toList(growable: false);
-      case ChatFilter.groups:
-        return chats
-            .where((ApiChatSummary c) => c.chatType == 'group')
-            .toList(growable: false);
-      case ChatFilter.channels:
-        return chats
-            .where((ApiChatSummary c) => c.chatType == 'channel')
-            .toList(growable: false);
-      case ChatFilter.direct:
-        return chats
-            .where((ApiChatSummary c) => c.chatType == 'direct' && !c.isBotChat)
-            .toList(growable: false);
-      case ChatFilter.bots:
-        return chats
-            .where((ApiChatSummary c) => c.chatType == 'bot' || c.isBotChat)
-            .toList(growable: false);
-    }
   }
 
   @override
@@ -828,8 +804,7 @@ class _ChatListScreenState extends ConsumerState<ChatListScreen>
   /// Opens the menu of [chat] at [globalPosition]. Returns `false` when the
   /// anchor is not laid out yet, so the caller can fall back to the sheet.
   bool _openCursorMenu(ApiChatSummary chat, Offset globalPosition) {
-    final RenderObject? box = _cursorMenuKey.currentContext
-        ?.findRenderObject();
+    final RenderObject? box = _cursorMenuKey.currentContext?.findRenderObject();
     if (box is! RenderBox || !box.hasSize) return false;
     _cursorMenuChat.value = chat;
     _cursorMenu.open(position: box.globalToLocal(globalPosition));
@@ -846,8 +821,7 @@ class _ChatListScreenState extends ConsumerState<ChatListScreen>
     }
     // Only the inbox list itself drives the header scrim; nested or
     // horizontal scrollables (the filter rail) must not raise it.
-    if (notification.depth == 0 &&
-        notification.metrics.axis == Axis.vertical) {
+    if (notification.depth == 0 && notification.metrics.axis == Axis.vertical) {
       ref
           .read(chatListScrolledProvider.notifier)
           .setScrolled(
@@ -974,24 +948,20 @@ class _ChatListScreenState extends ConsumerState<ChatListScreen>
     required ChatFilter filter,
     required int? desktopChatId,
   }) {
-    final folders = ref.watch(chatFoldersProvider).value ?? [];
-    final selected = ref.watch(selectedChatFolderProvider);
-    final folder = folders.where((f) => f.id == selected).firstOrNull;
-    final List<ApiChatSummary> archived = chats
-        .where((ApiChatSummary c) => c.isArchived)
-        .toList(growable: false);
-    final bool archiveOpen = _archiveOpen && archived.isNotEmpty;
-    // Archived chats live in the archive only: no filter or folder lists them.
-    final List<ApiChatSummary> filtered = archiveOpen
-        ? List<ApiChatSummary>.of(archived)
-        : List<ApiChatSummary>.of(
-            _applyFilter(
-              (folder == null ? chats : chats.where(folder.includes))
-                  .where((ApiChatSummary c) => !c.isArchived)
-                  .toList(),
-              filter,
-            ),
-          );
+    final List<ChatFolder> folders =
+        ref.watch(chatFoldersProvider).value ?? const <ChatFolder>[];
+    final String? selected = ref.watch(selectedChatFolderProvider);
+    final ChatFolder? folder = folders
+        .where((ChatFolder f) => f.id == selected)
+        .firstOrNull;
+    // The rows and their id→slot map are memoized on the scope below, so a
+    // rebuild for any other reason reuses them instead of walking every chat.
+    final InboxRows rows = _inboxRows.resolve(
+      chats: chats,
+      filter: filter,
+      folder: folder,
+      archiveOpen: _archiveOpen,
+    );
     final bool hasActiveFolder = folder != null;
     final bool canResetFilters = filter != ChatFilter.all || hasActiveFolder;
     // Each row watches its own pick; the list only follows the mode itself.
@@ -1000,20 +970,16 @@ class _ChatListScreenState extends ConsumerState<ChatListScreen>
     );
 
     final bool mainInbox =
-        !archiveOpen && !hasActiveFolder && filter == ChatFilter.all;
-    // The self-chat is always the first pinned item in the main inbox.
-    if (mainInbox) {
-      final index = filtered.indexWhere((chat) => chat.isSaved);
-      if (index > 0) filtered.insert(0, filtered.removeAt(index));
-    }
-    final showSavedShortcut =
-        mainInbox && !filtered.any((chat) => chat.isSaved);
+        !rows.isArchive && !hasActiveFolder && filter == ChatFilter.all;
+    // The self-chat leads the main inbox when it is there at all.
+    final bool showSavedShortcut = mainInbox && !rows.hasSaved;
     // The archive is entered from the main inbox and left from its own top.
-    final Widget? archiveRow = archived.isNotEmpty && (mainInbox || archiveOpen)
-        ? _archiveRow(archived, archiveOpen, compact)
+    final Widget? archiveRow =
+        rows.archived.isNotEmpty && (mainInbox || rows.isArchive)
+        ? _archiveRow(rows, rows.isArchive, compact)
         : null;
 
-    if (filtered.isEmpty) {
+    if (rows.isEmpty) {
       // An account without chats gets a way forward; an empty filter only
       // offers the way back to every chat.
       final bool noChatsAtAll = !canResetFilters;
@@ -1053,10 +1019,6 @@ class _ChatListScreenState extends ConsumerState<ChatListScreen>
       ];
     }
 
-    final Map<int, int> idToIndex = <int, int>{
-      for (int i = 0; i < filtered.length; i++) filtered[i].id: i,
-    };
-
     return <Widget>[
       ?archiveRow,
       if (showSavedShortcut) _savedShortcut(scheme, compact),
@@ -1065,7 +1027,7 @@ class _ChatListScreenState extends ConsumerState<ChatListScreen>
         sliver: SliverList(
           delegate: SliverChildBuilderDelegate(
             (BuildContext context, int index) {
-              final ApiChatSummary chat = filtered[index];
+              final ApiChatSummary chat = rows[index];
               final Widget item = SwipeActionRow(
                 key: ValueKey<String>('chat_${chat.id}'),
                 // Rows do not travel while chats are being picked.
@@ -1137,9 +1099,9 @@ class _ChatListScreenState extends ConsumerState<ChatListScreen>
                     final int typingCount = chat.isSaved
                         ? 0
                         : ref.watch(
-                            typingProvider(chat.id).select(
-                              (TypingState s) => s.typingUserIds.length,
-                            ),
+                            typingProvider(
+                              chat.id,
+                            ).select((TypingState s) => s.typingUserIds.length),
                           );
                     final bool isTyping = typingCount > 0;
                     String? draft;
@@ -1303,13 +1265,13 @@ class _ChatListScreenState extends ConsumerState<ChatListScreen>
                   child: Padding(
                     // 2 dp: unread tiles used to fuse into one block.
                     padding: EdgeInsets.only(
-                      bottom: index == filtered.length - 1 ? 0 : 2,
+                      bottom: index == rows.length - 1 ? 0 : 2,
                     ),
                     // A chat that changes place (new message, pin) slides to
                     // its new slot; switching filter or folder does not.
                     child: ReorderSlide(
                       index: index,
-                      scope: (filter, selected, archiveOpen),
+                      scope: (filter, selected, rows.isArchive),
                       gap: 2,
                       child: item,
                     ),
@@ -1321,10 +1283,9 @@ class _ChatListScreenState extends ConsumerState<ChatListScreen>
             addRepaintBoundaries: false,
             findChildIndexCallback: (Key key) {
               if (key is! ValueKey<int>) return null;
-              final int id = key.value;
-              return idToIndex[id];
+              return rows.slotOf(key.value);
             },
-            childCount: filtered.length,
+            childCount: rows.length,
           ),
         ),
       ),
@@ -1547,24 +1508,24 @@ class _ChatListScreenState extends ConsumerState<ChatListScreen>
     if (_scrollController.hasClients) _scrollController.jumpTo(0);
   }
 
-  Widget _archiveRow(List<ApiChatSummary> archived, bool open, bool compact) =>
-      SliverPadding(
-        padding: const EdgeInsets.fromLTRB(8, 0, 8, 2),
-        sliver: SliverToBoxAdapter(
-          child: _ArchiveRow(
-            key: const ValueKey<String>('inbox-archive-row'),
-            count: archived.length,
-            unread: archived.where((ApiChatSummary c) => c.hasUnread).length,
-            open: open,
-            compact: compact,
-            onTap: _toggleArchiveView,
-          ),
-        ),
-      );
+  Widget _archiveRow(InboxRows rows, bool open, bool compact) => SliverPadding(
+    padding: const EdgeInsets.fromLTRB(8, 0, 8, 2),
+    sliver: SliverToBoxAdapter(
+      child: _ArchiveRow(
+        key: const ValueKey<String>('inbox-archive-row'),
+        count: rows.archived.length,
+        unread: rows.archivedUnread,
+        open: open,
+        compact: compact,
+        onTap: _toggleArchiveView,
+      ),
+    ),
+  );
 
   /// Deletes a direct or secret conversation, or leaves a group or channel.
   /// No confirmation and no list refresh: the callers own both.
   Future<void> _removeChat(ApiChatSummary chat) async {
+    final int? userId = ref.read(authProvider).session?.userId;
     if (chat.isSecret && !chat.keyMismatch) {
       final secret = await ref.read(secretChatCoordinatorProvider.future);
       if (secret == null) throw StateError('Secret account unavailable');
@@ -1572,6 +1533,12 @@ class _ChatListScreenState extends ConsumerState<ChatListScreen>
     } else {
       await ref.read(chatRepositoryProvider).leaveChat(chat.id);
     }
+    // Only after the server accepted the removal: the coordinator owns the
+    // secret journal, the two caches below are still keyed by the chat.
+    // The erasure is best effort and runs behind the UI: a store that is slow
+    // to open must not fail the leave nor hold back the next chat of a bulk
+    // delete. It still starts here, right after the server answered.
+    unawaited(purgeChatLocalCache(chat.id, userId: userId));
   }
 
   Future<void> _leaveChat(BuildContext context, ApiChatSummary chat) async {

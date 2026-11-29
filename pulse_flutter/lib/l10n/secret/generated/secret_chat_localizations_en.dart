@@ -1157,7 +1157,7 @@ class SecretChatLocalizationsEn extends SecretChatLocalizations {
   String get settingsV2LanguageHint => 'Interface language and time zone';
 
   @override
-  String get settingsV2About => 'Help';
+  String get settingsV2About => 'About';
 
   @override
   String get settingsV2AboutHint => 'Version, updates, help and documents';
@@ -1756,6 +1756,31 @@ class SecretChatLocalizationsEn extends SecretChatLocalizations {
 
   @override
   String get mediaRecordStop => 'Stop recording';
+
+  @override
+  String get mediaCircleCameraPermissionTitle => 'Camera access is off';
+
+  @override
+  String get mediaCircleCameraPermissionBody =>
+      'NiosMess needs camera and microphone access to record a video message. Allow both in system settings, then try again.';
+
+  @override
+  String get mediaCircleCameraUnavailableTitle => 'Camera is unavailable';
+
+  @override
+  String get mediaCircleCameraUnavailableBody =>
+      'Another app may be using the camera, or the system blocked it. Close it and try again.';
+
+  @override
+  String get mediaCircleCameraRetry => 'Try again';
+
+  @override
+  String get mediaCircleRecordFailed =>
+      'Could not start recording. Check that the camera and microphone are free and try again.';
+
+  @override
+  String get mediaCircleVideoSaveFailed =>
+      'Could not save the video message. Try recording it again.';
 
   @override
   String get mediaFrontCamera => 'Front camera';

@@ -260,7 +260,7 @@ class _PlusPurchaseOptionsState extends ConsumerState<PlusPurchaseOptions> {
             child: Text(context.l10n.auditPlusFeeNotice),
           ),
         if (!loading &&
-            plans.isNotEmpty &&
+            error == null &&
             plans.every((p) => p['purchase_url'] == null))
           Text(context.l10n.auditPlusSalesPending),
         if (error != null) ...[

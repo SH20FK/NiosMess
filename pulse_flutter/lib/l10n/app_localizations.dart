@@ -2385,6 +2385,66 @@ abstract class AppLocalizations {
   /// **'Text copied to clipboard'**
   String get chatMessageTextCopied;
 
+  /// No description provided for @chatMessageSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved to Saved Messages'**
+  String get chatMessageSaved;
+
+  /// No description provided for @chatFileRequestSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Request sent'**
+  String get chatFileRequestSent;
+
+  /// No description provided for @chatRequestFileAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask to resend the file'**
+  String get chatRequestFileAgain;
+
+  /// No description provided for @chatCopyBlockedSecretChat.
+  ///
+  /// In en, this message translates to:
+  /// **'Not allowed by secret chat policy'**
+  String get chatCopyBlockedSecretChat;
+
+  /// No description provided for @chatForwardBlockedSecretChat.
+  ///
+  /// In en, this message translates to:
+  /// **'Forwarding is unavailable in a secret chat'**
+  String get chatForwardBlockedSecretChat;
+
+  /// No description provided for @chatSaveToSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Save to Saved Messages'**
+  String get chatSaveToSaved;
+
+  /// No description provided for @chatSaveToSavedMediaHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The caption and a link to the original message will be saved'**
+  String get chatSaveToSavedMediaHint;
+
+  /// No description provided for @chatRemind.
+  ///
+  /// In en, this message translates to:
+  /// **'Remind me'**
+  String get chatRemind;
+
+  /// No description provided for @chatReactionLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'React with {emoji}'**
+  String chatReactionLabel(Object emoji);
+
+  /// No description provided for @chatChooseReaction.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a reaction'**
+  String get chatChooseReaction;
+
   /// No description provided for @chatMediaSent.
   ///
   /// In en, this message translates to:
@@ -4411,6 +4471,218 @@ abstract class AppLocalizations {
   String get callSpeakerOff;
   String get callEnd;
   String get callMinimize;
+
+  /// No description provided for @callEstablishingSecureConnection.
+  ///
+  /// In en, this message translates to:
+  /// **'Establishing a secure connection...'**
+  String get callEstablishingSecureConnection;
+
+  /// No description provided for @callE2eeProtected.
+  ///
+  /// In en, this message translates to:
+  /// **'E2EE PROTECTED'**
+  String get callE2eeProtected;
+
+  /// No description provided for @callProtectedInTransit.
+  ///
+  /// In en, this message translates to:
+  /// **'PROTECTED IN TRANSIT'**
+  String get callProtectedInTransit;
+
+  /// No description provided for @callSecurityCodeDtls.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection security code (DTLS)'**
+  String get callSecurityCodeDtls;
+
+  /// No description provided for @callReconnecting.
+  ///
+  /// In en, this message translates to:
+  /// **'Reconnecting...'**
+  String get callReconnecting;
+
+  /// No description provided for @callCalling.
+  ///
+  /// In en, this message translates to:
+  /// **'Calling...'**
+  String get callCalling;
+
+  /// No description provided for @callAlreadyInCall.
+  ///
+  /// In en, this message translates to:
+  /// **'Another call is already in progress'**
+  String get callAlreadyInCall;
+
+  /// No description provided for @callGroupActiveCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Group call in progress · {count}'**
+  String callGroupActiveCount(int count);
+
+  /// No description provided for @callJoin.
+  ///
+  /// In en, this message translates to:
+  /// **'Join'**
+  String get callJoin;
+
+  /// No description provided for @callPeerFallback.
+  ///
+  /// In en, this message translates to:
+  /// **'Peer'**
+  String get callPeerFallback;
+
+  /// No description provided for @callScreenShare.
+  ///
+  /// In en, this message translates to:
+  /// **'Share screen'**
+  String get callScreenShare;
+
+  /// No description provided for @callStopScreenShare.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop sharing'**
+  String get callStopScreenShare;
+
+  /// No description provided for @callScreenShareLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to load the screen list'**
+  String get callScreenShareLoadFailed;
+
+  /// No description provided for @callVpnRelayOn.
+  ///
+  /// In en, this message translates to:
+  /// **'VPN mode (TCP/TLS) is on'**
+  String get callVpnRelayOn;
+
+  /// No description provided for @callVpnRelayEnable.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable VPN mode (TCP/TLS)'**
+  String get callVpnRelayEnable;
+
+  /// No description provided for @callRaiseHand.
+  ///
+  /// In en, this message translates to:
+  /// **'Raise hand'**
+  String get callRaiseHand;
+
+  /// No description provided for @callLowerHand.
+  ///
+  /// In en, this message translates to:
+  /// **'Lower hand'**
+  String get callLowerHand;
+
+  /// No description provided for @callHandRaisedBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Hand raised'**
+  String get callHandRaisedBadge;
+
+  /// No description provided for @callYouRaisedHand.
+  ///
+  /// In en, this message translates to:
+  /// **'You raised your hand'**
+  String get callYouRaisedHand;
+
+  /// No description provided for @callReaction.
+  ///
+  /// In en, this message translates to:
+  /// **'Reaction'**
+  String get callReaction;
+
+  /// No description provided for @callReactionLike.
+  ///
+  /// In en, this message translates to:
+  /// **'Nice'**
+  String get callReactionLike;
+
+  /// No description provided for @callReactionHeart.
+  ///
+  /// In en, this message translates to:
+  /// **'Heart'**
+  String get callReactionHeart;
+
+  /// No description provided for @callReactionFire.
+  ///
+  /// In en, this message translates to:
+  /// **'Fire'**
+  String get callReactionFire;
+
+  /// No description provided for @callReactionApplause.
+  ///
+  /// In en, this message translates to:
+  /// **'Applause'**
+  String get callReactionApplause;
+
+  /// No description provided for @callReactionLaugh.
+  ///
+  /// In en, this message translates to:
+  /// **'Laugh'**
+  String get callReactionLaugh;
+
+  /// No description provided for @callReactionShock.
+  ///
+  /// In en, this message translates to:
+  /// **'Shock'**
+  String get callReactionShock;
+
+  /// No description provided for @callVoiceFilter.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice filter'**
+  String get callVoiceFilter;
+
+  /// No description provided for @callVoiceFilterSelected.
+  ///
+  /// In en, this message translates to:
+  /// **'Filter: {name}'**
+  String callVoiceFilterSelected(String name);
+
+  /// No description provided for @callVoiceFilterInCall.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice filter in call'**
+  String get callVoiceFilterInCall;
+
+  String get callVideoQualityTitle;
+
+  String get callSendQualityLabel;
+
+  String get callReceiveQualityLabel;
+
+  String get callQualitySaving;
+
+  String get callQualityDefault;
+
+  String get callQualityAuto;
+
+  String get callQualityMinTraffic;
+
+  String get callComfortAndConnection;
+
+  String get callNoiseSuppression;
+
+  String get callEchoCancellation;
+
+  String get callAudioOnlyReceive;
+
+  String get callServerPresetLabel;
+
+  String get callServerPresetPlusLabel;
+
+  String get callServerNiosMess;
+
+  String get callServerOpenRelay;
+
+  String get callServerCustom;
+
+  String get callCustomServerAddress;
+
+  String get callTurnUsername;
+
+  String get callTurnPassword;
 
   /// No description provided for @adminUserBanned.
   ///
@@ -7889,6 +8161,10 @@ abstract class AppLocalizations {
   String get appearanceMessageRoundingDesc;
   String get appearanceUiRounding;
   String get appearanceUiRoundingDesc;
+  String get appearanceAvatarShape;
+  String get appearanceAvatarShapeDesc;
+  String get appearanceAvatarShapeCircle;
+  String get appearanceAvatarShapeSquircle;
   String get appearanceContrastColors;
   String get appearanceContrastColorsDesc;
   String get appearanceInterfaceNav;

@@ -140,6 +140,53 @@ void main() {
   );
 
   testWidgets(
+    'scrolling outside latest shows return FAB and counts arrivals across its full range',
+    (tester) async {
+      final coordinator = ChatScrollCoordinator();
+      addTearDown(coordinator.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: ListView.builder(
+              controller: coordinator.scrollController,
+              reverse: true,
+              itemCount: 100,
+              itemBuilder: (_, i) =>
+                  SizedBox(height: 48, child: Text('Row $i')),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      coordinator.scrollController.jumpTo(120);
+      await tester.pump();
+      expect(coordinator.showScrollToBottomNotifier.value, isTrue);
+      coordinator.onIncomingMessages(2);
+      expect(coordinator.unreadWhileScrolledNotifier.value, 2);
+
+      coordinator.scrollController.jumpTo(60);
+      await tester.pump();
+      expect(coordinator.showScrollToBottomNotifier.value, isFalse);
+      expect(coordinator.unreadWhileScrolledNotifier.value, 0);
+      coordinator.onIncomingMessages(3);
+      expect(coordinator.unreadWhileScrolledNotifier.value, 0);
+
+      coordinator.setHasNewerHistory(true);
+      expect(coordinator.showScrollToBottomNotifier.value, isTrue);
+      coordinator.onIncomingMessages(1);
+      expect(coordinator.unreadWhileScrolledNotifier.value, 1);
+      coordinator.setHasNewerHistory(false);
+      expect(coordinator.unreadWhileScrolledNotifier.value, 1);
+      expect(coordinator.showScrollToBottomNotifier.value, isFalse);
+      coordinator.scrollController.jumpTo(30);
+      await tester.pump();
+      expect(coordinator.unreadWhileScrolledNotifier.value, 0);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
+  testWidgets(
     'scrolling to an already loaded tail never waits for network history',
     (tester) async {
       final delayedHistory = Completer<void>();

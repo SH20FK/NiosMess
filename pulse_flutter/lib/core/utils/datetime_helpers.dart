@@ -102,6 +102,18 @@ String formatFullDateTime(DateTime dateTime) {
   return _dateTimeFormat.format(resolved);
 }
 
+/// A profile date ("registered on") is a calendar day, not an instant.
+///
+/// The server keeps timestamps in UTC while the user may have picked another
+/// zone in settings, so resolve first: `2026-11-29T20:30Z` is 30 November in
+/// Vladivostok and 29 November in UTC, and the day is what the card shows.
+String formatProfileCalendarDate(DateTime dateTime, {String? localeCode}) {
+  final String locale = (localeCode ?? AppTimeSettings.localeCode)
+      .split(RegExp(r"[_-]"))
+      .first;
+  return DateFormat.yMMMMd(locale).format(AppTimeSettings.resolve(dateTime));
+}
+
 /// Short unit words for relative timestamps.
 ///
 /// This helper is imported by pure-Dart models (`message_model`, `call_models`)

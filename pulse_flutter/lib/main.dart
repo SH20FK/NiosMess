@@ -24,6 +24,7 @@ import 'package:pulse_flutter/core/storage/hive_bootstrap.dart';
 import 'package:pulse_flutter/core/storage/encrypted_message_cache.dart';
 import 'package:pulse_flutter/core/storage/chat_media_cache.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:pulse_flutter/core/services/foreground_state_reporter.dart';
 import 'package:pulse_flutter/core/services/push_notification_service.dart';
 import 'package:pulse_flutter/core/services/background_service.dart';
 import 'package:pulse_flutter/core/services/deep_link_service.dart';
@@ -125,6 +126,7 @@ class PulseApp extends ConsumerStatefulWidget {
 
 class _PulseAppState extends ConsumerState<PulseApp> {
   late final AppLifecycleListener _lifecycleListener;
+  late final ForegroundStateReporter _foregroundStateReporter;
   String? _lastConfiguredLocale;
   AppTimeZoneMode? _lastTimeZoneMode;
   String? _lastTimeZoneId;
@@ -134,8 +136,21 @@ class _PulseAppState extends ConsumerState<PulseApp> {
   void initState() {
     super.initState();
     CircularThemeSwitcher.revealing.addListener(_onThemeReveal);
+    _foregroundStateReporter = ForegroundStateReporter(
+      ref.read(webSocketClientProvider),
+      enabled: !kIsWeb && Platform.isAndroid,
+    );
+    _foregroundStateReporter.attach(
+      accountId: ref.read(authProvider).session?.userId,
+    );
+    _foregroundStateReporter.onAppLifecycle(
+      WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed,
+    );
+    PushNotificationService.onCurrentChatChanged =
+        _foregroundStateReporter.onChat;
     _lifecycleListener = AppLifecycleListener(
       onResume: () {
+        _foregroundStateReporter.onAppLifecycle(true);
         try {
           ref.read(appLockProvider.notifier).onAppResumed();
         } catch (_) {}
@@ -154,17 +169,20 @@ class _PulseAppState extends ConsumerState<PulseApp> {
         } catch (_) {}
       },
       onPause: () {
+        _foregroundStateReporter.onAppLifecycle(false);
         try {
           ref.read(appLockProvider.notifier).onAppBackgrounded();
         } catch (_) {}
         ref.read(uiSettingsProvider.notifier).flushPersist();
       },
       onHide: () {
+        _foregroundStateReporter.onAppLifecycle(false);
         try {
           ref.read(appLockProvider.notifier).onAppBackgrounded();
         } catch (_) {}
       },
       onInactive: () {
+        _foregroundStateReporter.onAppLifecycle(false);
         try {
           ref.read(appLockProvider.notifier).onAppBackgrounded();
         } catch (_) {}
@@ -298,6 +316,8 @@ class _PulseAppState extends ConsumerState<PulseApp> {
     CircularThemeSwitcher.revealing.removeListener(_onThemeReveal);
     PushNotificationService.onCallAccepted = null;
     PushNotificationService.onCallDeclined = null;
+    PushNotificationService.onCurrentChatChanged = null;
+    _foregroundStateReporter.dispose();
     _lifecycleListener.dispose();
     super.dispose();
   }
@@ -327,6 +347,9 @@ class _PulseAppState extends ConsumerState<PulseApp> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(authProvider.select((state) => state.session?.userId), (_, id) {
+      _foregroundStateReporter.attach(accountId: id);
+    });
     final ThemeMode themeMode = ref.watch(
       uiSettingsProvider.select((s) => s.themeMode),
     );
@@ -412,9 +435,7 @@ class _PulseAppState extends ConsumerState<PulseApp> {
             return CircularThemeSwitcher(
               child: Builder(
                 builder: (BuildContext innerContext) {
-                  final mediaQuery = MediaQuery.of(
-                    innerContext,
-                  ).copyWith(
+                  final mediaQuery = MediaQuery.of(innerContext).copyWith(
                     // The system text size is honoured and multiplied by the
                     // in-app setting, within the range layouts are tested in.
                     textScaler: AppTextScaler(
@@ -434,11 +455,10 @@ class _PulseAppState extends ConsumerState<PulseApp> {
                             ),
                           ),
                           Consumer(
-                            builder:
-                                (BuildContext context, WidgetRef ref, _) =>
-                                    ref.watch(incomingCallProvider) == null
-                                    ? const SizedBox.shrink()
-                                    : const IncomingCallOverlay(),
+                            builder: (BuildContext context, WidgetRef ref, _) =>
+                                ref.watch(incomingCallProvider) == null
+                                ? const SizedBox.shrink()
+                                : const IncomingCallOverlay(),
                           ),
                           const CallOverlay(),
                         ],

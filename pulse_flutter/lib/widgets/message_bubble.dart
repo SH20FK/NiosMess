@@ -266,6 +266,9 @@ class MessageBubble extends ConsumerWidget {
         hiddenBadgeCount: hiddenBadgeCount,
         scheme: scheme,
         textTheme: textTheme,
+        // A run of group messages from one sender shows the name once, at the
+        // top of the run; badges stay on every bubble.
+        showSenderName: !isPrevSame,
       ),
       if ((replyPreview ?? '').trim().isNotEmpty)
         MouseRegion(
@@ -644,8 +647,13 @@ class MessageBubble extends ConsumerWidget {
         },
         onDoubleTap: onReactionTap != null
             ? () {
+                final String emoji = ref
+                    .read(uiSettingsProvider)
+                    .doubleTapReactionEmoji
+                    .trim();
+                if (emoji.isEmpty) return;
                 TriSync.reaction(ref: ref, context: context);
-                onReactionTap!('❤️');
+                onReactionTap!(emoji);
               }
             : null,
         onLongPress: onLongPress != null
@@ -890,8 +898,13 @@ class MessageBubble extends ConsumerWidget {
     }
 
     if (MediaAlbum.isAlbum(mediaLabel) && mediaUrl != null) {
-      return MediaAlbumBubble(url: mediaUrl!, wsClient: wsClient,
-        fileKey: e2eeFileKey, encrypted: isE2ee, localBytes: uploadTask?.bytes);
+      return MediaAlbumBubble(
+        url: mediaUrl!,
+        wsClient: wsClient,
+        fileKey: e2eeFileKey,
+        encrypted: isE2ee,
+        localBytes: uploadTask?.bytes,
+      );
     }
 
     if (mediaIsImage) {
@@ -928,9 +941,10 @@ class MessageBubble extends ConsumerWidget {
             width: double.infinity,
             // Full-resolution decode of a 12 MP photo is ~48 MB of RGBA for a
             // bubble that never exceeds the screen width.
-            cacheWidth: (MediaQuery.sizeOf(context).width *
-                    MediaQuery.devicePixelRatioOf(context))
-                .round(),
+            cacheWidth:
+                (MediaQuery.sizeOf(context).width *
+                        MediaQuery.devicePixelRatioOf(context))
+                    .round(),
             fit: BoxFit.cover,
           ),
         );
@@ -946,9 +960,10 @@ class MessageBubble extends ConsumerWidget {
           child: Image.file(
             localFile,
             width: double.infinity,
-            cacheWidth: (MediaQuery.sizeOf(context).width *
-                    MediaQuery.devicePixelRatioOf(context))
-                .round(),
+            cacheWidth:
+                (MediaQuery.sizeOf(context).width *
+                        MediaQuery.devicePixelRatioOf(context))
+                    .round(),
             fit: BoxFit.cover,
             errorBuilder: (_, _, _) => WsCachedImage(
               e2eeFileKey: e2eeFileKey,
@@ -1013,7 +1028,8 @@ class MessageBubble extends ConsumerWidget {
             borderRadius: BorderRadius.circular(radius),
             child: MediaHero(
               tag: messageData != null && !isSending
-                  ? chatMediaHeroTag(chatId, messageData!.id) : null,
+                  ? chatMediaHeroTag(chatId, messageData!.id)
+                  : null,
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(radius),
                 child: imageWidget,
@@ -1056,14 +1072,24 @@ class MessageBubble extends ConsumerWidget {
       fileName: mediaLabel ?? mediaUrl ?? 'file',
       mimeType: messageData?.mediaType,
     );
-    if (typeInfo.isVideo && messageData?.mediaType != 'document' && !isSending && !isFailed) {
-      return VideoMessagePreview(url: mediaUrl!, fileKey: e2eeFileKey,
-        mimeType: messageData?.mediaType?.startsWith('video/') == true ? messageData!.mediaType : null,
-        duration: messageData?.mediaDuration, name: mediaLabel,
+    if (typeInfo.isVideo &&
+        messageData?.mediaType != 'document' &&
+        !isSending &&
+        !isFailed) {
+      return VideoMessagePreview(
+        url: mediaUrl!,
+        fileKey: e2eeFileKey,
+        mimeType: messageData?.mediaType?.startsWith('video/') == true
+            ? messageData!.mediaType
+            : null,
+        duration: messageData?.mediaDuration,
+        name: mediaLabel,
         heroTag: messageData == null
             ? null
             : chatMediaHeroTag(chatId, messageData!.id),
-        onOpen: onOpenMedia, onLongPress: onLongPressMedia);
+        onOpen: onOpenMedia,
+        onLongPress: onLongPressMedia,
+      );
     }
 
     final double p = (uploadProgress ?? 0.0).clamp(0.0, 1.0);
@@ -1393,8 +1419,7 @@ class MessageBubble extends ConsumerWidget {
     );
     // Only media that fills the bubble edge to edge needs the clip. A voice
     // message or a file card without a caption stays inside the rounded shape.
-    final clipsMedia =
-        hasCaption || visual || MediaAlbum.isAlbum(mediaLabel);
+    final clipsMedia = hasCaption || visual || MediaAlbum.isAlbum(mediaLabel);
     final Widget body;
     if (emoji != null) {
       body = Column(
@@ -1578,9 +1603,14 @@ class MessageBubble extends ConsumerWidget {
         ? InteractiveMessage.parse(messageData!.content)
         : null;
     final location = messageData != null && !isDeleted
-        ? LiveLocation.parse(messageData!.content) : null;
+        ? LiveLocation.parse(messageData!.content)
+        : null;
     final Widget textWidget = location != null
-        ? LiveLocationCard(location: location, chatId: chatId, foreground: textColor)
+        ? LiveLocationCard(
+            location: location,
+            chatId: chatId,
+            foreground: textColor,
+          )
         : interactive?.isDocument == true
         ? InteractiveMessageCard(
             message: messageData!,

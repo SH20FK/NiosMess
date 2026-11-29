@@ -6,6 +6,7 @@ import 'package:flutter_webrtc/flutter_webrtc.dart';
 import 'package:motor/motor.dart' show SingleMotionController;
 import 'package:pulse_flutter/core/motion/m3_motion.dart';
 import 'package:pulse_flutter/core/call_design_tokens.dart';
+import 'package:pulse_flutter/core/localization/l10n.dart';
 import 'package:pulse_flutter/core/motion/m3_spring_constants.dart';
 import 'package:pulse_flutter/core/theme/app_colors.dart';
 import 'package:pulse_flutter/core/utils/haptic_service.dart';
@@ -169,7 +170,9 @@ class _CallOverlayState extends ConsumerState<CallOverlay>
 
     final participantName = data.remoteParticipants.isNotEmpty
         ? data.remoteParticipants.first.nickname
-        : (data.peerName?.isNotEmpty == true ? data.peerName! : 'Собеседник');
+        : (data.peerName?.isNotEmpty == true
+              ? data.peerName!
+              : context.l10n.callPeerFallback);
 
     final m = data.durationSeconds ~/ 60;
     final s = data.durationSeconds % 60;

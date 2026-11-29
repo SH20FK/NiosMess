@@ -94,6 +94,8 @@ apk_full_log.txt
 serviceAccountKey.json
 
 # === Local-only docs / scripts (keep locally, not in repo) ===
+backend_changes/
+design/exteragram-analysis/
 tgsettref/
 goal.md
 design.md

@@ -71,13 +71,15 @@ void main() {
     expect(pathRequests, 1);
     for (final name in [
       'chats_cache_box',
-      'messages_cache_box',
       'enc_messages_v1',
       'enc_sender_plaintext_v2',
       'chat_shared_media_v1',
     ]) {
       expect(Hive.isBoxOpen(name), isTrue, reason: name);
     }
+    // Per-chat messages live in the encrypted cache only; the plain Hive box
+    // was never read back and must not be opened again.
+    expect(Hive.isBoxOpen('messages_cache_box'), isFalse);
   });
 
   test(

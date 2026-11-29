@@ -2,6 +2,7 @@
 import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:pulse_flutter/core/theme/avatar_shape.dart';
 import 'package:pulse_flutter/models/settings/auto_download.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -93,6 +94,7 @@ class UiSettingsState {
     this.paletteStyle = PaletteStyle.expressive,
     this.animateStickers = true,
     this.animateEmoji = true,
+    this.avatarShape = AvatarShape.circle,
   });
 
   VisualThemeSettings get visualTheme => VisualThemeSettings(
@@ -144,7 +146,8 @@ class UiSettingsState {
       uiCornerRadius = 20.0,
       paletteStyle = PaletteStyle.expressive,
       animateStickers = true,
-      animateEmoji = true;
+      animateEmoji = true,
+      avatarShape = AvatarShape.circle;
 
   final ThemeMode themeMode;
   final Color seedColor;
@@ -172,6 +175,10 @@ class UiSettingsState {
   final PaletteStyle paletteStyle;
   final bool animateStickers;
   final bool animateEmoji;
+
+  /// Outline of every avatar: the circle the app shipped with or the
+  /// expressive rounded square. Drawn by `PulseAvatar`, never by the screens.
+  final AvatarShape avatarShape;
 
   UiSettingsState copyWith({
     ThemeMode? themeMode,
@@ -202,6 +209,7 @@ class UiSettingsState {
     PaletteStyle? paletteStyle,
     bool? animateStickers,
     bool? animateEmoji,
+    AvatarShape? avatarShape,
   }) {
     return UiSettingsState(
       themeMode: themeMode ?? this.themeMode,
@@ -236,6 +244,7 @@ class UiSettingsState {
       paletteStyle: paletteStyle ?? this.paletteStyle,
       animateStickers: animateStickers ?? this.animateStickers,
       animateEmoji: animateEmoji ?? this.animateEmoji,
+      avatarShape: avatarShape ?? this.avatarShape,
     );
   }
 
@@ -280,6 +289,8 @@ class UiSettingsNotifier extends Notifier<UiSettingsState> {
   static const String _uiCornerRadiusKey = 'ui.cornerRadius';
   static const String _animateStickersKey = 'ui.animateStickers';
   static const String _animateEmojiKey = 'ui.animateEmoji';
+  static const String _avatarShapeKey = 'ui.avatarShape';
+
   /// Keys of settings that no longer exist. Nothing reads them; a reset
   /// still clears what an older build may have stored.
   static const List<String> _retiredKeys = <String>[
@@ -395,6 +406,10 @@ class UiSettingsNotifier extends Notifier<UiSettingsState> {
           prefs.getBool(_animateStickersKey) ?? defaults.animateStickers,
       animateEmoji:
           prefs.getBool(_animateEmojiKey) ?? defaults.animateEmoji,
+      avatarShape: AvatarShape.values.firstWhere(
+        (AvatarShape s) => s.name == prefs.getString(_avatarShapeKey),
+        orElse: () => defaults.avatarShape,
+      ),
     );
   }
 
@@ -740,6 +755,13 @@ class UiSettingsNotifier extends Notifier<UiSettingsState> {
     (s, v) => s.copyWith(animateEmoji: v),
   );
 
+  void setAvatarShape(AvatarShape value) => _set<AvatarShape>(
+    _avatarShapeKey,
+    value,
+    (s) => s.avatarShape,
+    (s, v) => s.copyWith(avatarShape: v),
+  );
+
   /// Resets all settings fields safely to [UiSettingsState.defaults()],
   /// keeping background message delivery in [BackgroundMode.reliable]
   /// and cleaning up persisted SharedPreferences keys in a single atomic batch.
@@ -786,6 +808,7 @@ class UiSettingsNotifier extends Notifier<UiSettingsState> {
       _uiCornerRadiusKey,
       _animateStickersKey,
       _animateEmojiKey,
+      _avatarShapeKey,
       ..._retiredKeys,
       for (final String stored in prefs.getKeys())
         if (_retiredUserKeyPrefixes.any(

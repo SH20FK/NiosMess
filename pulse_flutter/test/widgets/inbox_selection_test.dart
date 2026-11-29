@@ -374,6 +374,9 @@ void main() {
     await tapKey(tester, 'inbox-selection-delete');
     await tester.tap(find.text('Удалить').last);
     await tester.pumpAndSettle();
+    // This fixture owns no Hive store at all, so the local erasure can only
+    // be best effort here: it must neither hold back nor fail a leave. Both
+    // chats still reach the repository, in order.
     expect(f.repo.left, unorderedEquals(<int>[1, 3]));
     expect(f.selection, isEmpty);
     expect(find.byKey(_bar), findsNothing);

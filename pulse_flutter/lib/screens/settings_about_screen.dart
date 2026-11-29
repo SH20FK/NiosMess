@@ -157,26 +157,26 @@ class _SettingsAboutScreenState extends ConsumerState<SettingsAboutScreen> {
           ),
         ),
         padding: const EdgeInsets.fromLTRB(
+          AppSpacing.md,
+          AppSpacing.md,
+          AppSpacing.md,
           AppSpacing.lg,
-          AppSpacing.lg,
-          AppSpacing.lg,
-          AppSpacing.xl,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             MorphingBrandMark(
-              size: 72,
+              size: 64,
               onEasterEgg: () => AppToast.showSuccess(
                 context,
                 '${l.aboutEasterEggTitle} ${l.aboutEasterEggMessage}',
               ),
             ),
-            const SizedBox(height: AppSpacing.lg),
+            const SizedBox(height: AppSpacing.md),
             Text(
               l.appName,
               textAlign: TextAlign.center,
-              style: text.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
+              style: text.titleLarge?.copyWith(fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: AppSpacing.xs),
             Text(
@@ -202,17 +202,11 @@ class _SettingsAboutScreenState extends ConsumerState<SettingsAboutScreen> {
         SettingsSection(
           children: [
             Padding(
-              padding: const EdgeInsets.all(AppSpacing.lg),
-              child: SettingsChoiceButtons<int>(
-                segments: [
-                  ButtonSegment(value: 0, label: Text(l.aboutTabWhatsNew)),
-                  ButtonSegment(value: 1, label: Text(l.aboutTabLegal)),
-                  ButtonSegment(value: 2, label: Text(l.aboutTabTeam)),
-                ],
-                selected: {_tab},
-                showSelectedIcon: false,
-                onSelectionChanged: (selection) {
-                  final int next = selection.first;
+              padding: const EdgeInsets.all(AppSpacing.sm),
+              child: _AboutTabBar(
+                labels: [l.aboutTabWhatsNew, l.aboutTabLegal, l.aboutTabTeam],
+                selected: _tab,
+                onSelected: (int next) {
                   if (next == _tab) return;
                   setState(() {
                     _previousTab = _tab;
@@ -297,7 +291,12 @@ class _SettingsAboutScreenState extends ConsumerState<SettingsAboutScreen> {
         // The advanced group is gone with it: diagnostics was its only row,
         // and the device page stays reachable from search and web links.
         Padding(
-          padding: const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.sm, AppSpacing.lg, AppSpacing.xl),
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.lg,
+            AppSpacing.sm,
+            AppSpacing.lg,
+            AppSpacing.xl,
+          ),
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTap: _onFooterTap,
@@ -372,31 +371,54 @@ class _SettingsAboutScreenState extends ConsumerState<SettingsAboutScreen> {
     final release = _releases?.isNotEmpty == true ? _releases!.first : null;
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
+    final String version = release == null
+        ? BuildInfo.versionWithPrefix
+        : 'v${release.version}';
     return SettingsSection(
-      // The installed release rides the heading as a pill: the group carries
-      // no title of its own, so the version mark floats at its trailing edge.
-      accentLabel:
-          release == null ? BuildInfo.versionWithPrefix : 'v${release.version}',
       children: [
         Padding(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                l.aboutCurrentVersionBadge,
-                style: text.labelMedium?.copyWith(color: scheme.primary),
-              ),
-              if (release?.date != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: AppSpacing.xs),
-                  child: Text(
-                    release!.date!,
-                    style: text.bodySmall?.copyWith(
-                      color: scheme.onSurfaceVariant,
+              // The tab above already says "what's new", so the block opens
+              // with the installed build and its date instead of repeating the
+              // tab label as a heading.
+              Wrap(
+                spacing: AppSpacing.sm,
+                runSpacing: AppSpacing.xs,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  DecoratedBox(
+                    decoration: ShapeDecoration(
+                      color: scheme.secondaryContainer,
+                      shape: RoundedSuperellipseBorder(
+                        borderRadius: AppRadii.of(context).fullRadius,
+                      ),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.sm + 2,
+                        vertical: 3,
+                      ),
+                      child: Text(
+                        version,
+                        style: text.labelMedium?.copyWith(
+                          color: scheme.onSecondaryContainer,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
                     ),
                   ),
-                ),
+                  if (release?.date != null)
+                    Text(
+                      release!.date!,
+                      style: text.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                ],
+              ),
               const SizedBox(height: AppSpacing.md),
               if (release == null)
                 Text(l.aboutUpToDate)
@@ -457,6 +479,86 @@ class _SettingsAboutScreenState extends ConsumerState<SettingsAboutScreen> {
           subtitle: l.aboutPortedSubtitle,
           onTap: () => _openUrl('https://github.com/exteraSquad/exteraGram'),
         ),
+      ],
+    );
+  }
+}
+
+/// The three tabs of the page as one equal-width group.
+///
+/// The pills were laid out with a `Wrap`, so on a phone the third label fell
+/// onto a line of its own, and a scrolling row clipped it mid-word instead.
+/// Equal shares always fit: the label shrinks to the segment it owns, so the
+/// group reads as one control at any text scale.
+class _AboutTabBar extends StatelessWidget {
+  const _AboutTabBar({
+    required this.labels,
+    required this.selected,
+    required this.onSelected,
+  });
+
+  final List<String> labels;
+  final int selected;
+  final ValueChanged<int> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final TextTheme text = Theme.of(context).textTheme;
+    return Row(
+      children: <Widget>[
+        for (var index = 0; index < labels.length; index++)
+          Expanded(
+            child: Padding(
+              padding: EdgeInsetsDirectional.only(
+                start: index == 0 ? 0 : 4,
+                end: index == labels.length - 1 ? 0 : 4,
+              ),
+              child: Semantics(
+                button: true,
+                selected: index == selected,
+                child: InkWell(
+                  onTap: () => onSelected(index),
+                  borderRadius: AppRadii.of(context).fullRadius,
+                  child: AnimatedContainer(
+                    duration: context.motionDuration(M3Durations.spatialFast),
+                    curve: M3SpringCurves.spatialFast,
+                    constraints: const BoxConstraints(minHeight: 44),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.xs,
+                      vertical: AppSpacing.sm,
+                    ),
+                    decoration: ShapeDecoration(
+                      color: index == selected
+                          ? scheme.secondaryContainer
+                          : Colors.transparent,
+                      shape: RoundedSuperellipseBorder(
+                        borderRadius: AppRadii.of(context).fullRadius,
+                      ),
+                    ),
+                    child: Center(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          labels[index],
+                          maxLines: 1,
+                          style: (text.labelLarge ?? const TextStyle())
+                              .copyWith(
+                                fontWeight: index == selected
+                                    ? FontWeight.w700
+                                    : FontWeight.w500,
+                                color: index == selected
+                                    ? scheme.onSecondaryContainer
+                                    : scheme.onSurfaceVariant,
+                              ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
       ],
     );
   }

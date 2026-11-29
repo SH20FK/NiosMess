@@ -1245,6 +1245,40 @@ class AppLocalizationsEn extends AppLocalizations {
   String get chatMessageTextCopied => 'Text copied to clipboard';
 
   @override
+  String get chatMessageSaved => 'Saved to Saved Messages';
+
+  @override
+  String get chatFileRequestSent => 'Request sent';
+
+  @override
+  String get chatRequestFileAgain => 'Ask to resend the file';
+
+  @override
+  String get chatCopyBlockedSecretChat => 'Not allowed by secret chat policy';
+
+  @override
+  String get chatForwardBlockedSecretChat =>
+      'Forwarding is unavailable in a secret chat';
+
+  @override
+  String get chatSaveToSaved => 'Save to Saved Messages';
+
+  @override
+  String get chatSaveToSavedMediaHint =>
+      'The caption and a link to the original message will be saved';
+
+  @override
+  String get chatRemind => 'Remind me';
+
+  @override
+  String chatReactionLabel(Object emoji) {
+    return 'React with $emoji';
+  }
+
+  @override
+  String get chatChooseReaction => 'Choose a reaction';
+
+  @override
   String get chatMediaSent => 'Media sent successfully';
 
   @override
@@ -4464,6 +4498,103 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get callMinimize => 'Minimize';
   @override
+  String get callEstablishingSecureConnection =>
+      'Establishing a secure connection...';
+  @override
+  String get callE2eeProtected => 'E2EE PROTECTED';
+  @override
+  String get callProtectedInTransit => 'PROTECTED IN TRANSIT';
+  @override
+  String get callSecurityCodeDtls => 'Connection security code (DTLS)';
+  @override
+  String get callReconnecting => 'Reconnecting...';
+  @override
+  String get callCalling => 'Calling...';
+  @override
+  String get callAlreadyInCall => 'Another call is already in progress';
+  @override
+  String callGroupActiveCount(int count) => 'Group call in progress · $count';
+  @override
+  String get callJoin => 'Join';
+  @override
+  String get callPeerFallback => 'Peer';
+  @override
+  String get callScreenShare => 'Share screen';
+  @override
+  String get callStopScreenShare => 'Stop sharing';
+  @override
+  String get callScreenShareLoadFailed => 'Failed to load the screen list';
+  @override
+  String get callVpnRelayOn => 'VPN mode (TCP/TLS) is on';
+  @override
+  String get callVpnRelayEnable => 'Enable VPN mode (TCP/TLS)';
+  @override
+  String get callRaiseHand => 'Raise hand';
+  @override
+  String get callLowerHand => 'Lower hand';
+  @override
+  String get callHandRaisedBadge => 'Hand raised';
+  @override
+  String get callYouRaisedHand => 'You raised your hand';
+  @override
+  String get callReaction => 'Reaction';
+  @override
+  String get callReactionLike => 'Nice';
+  @override
+  String get callReactionHeart => 'Heart';
+  @override
+  String get callReactionFire => 'Fire';
+  @override
+  String get callReactionApplause => 'Applause';
+  @override
+  String get callReactionLaugh => 'Laugh';
+  @override
+  String get callReactionShock => 'Shock';
+  @override
+  String get callVoiceFilter => 'Voice filter';
+  @override
+  String callVoiceFilterSelected(String name) => 'Filter: $name';
+  @override
+  String get callVoiceFilterInCall => 'Voice filter in call';
+  @override
+  String get callVideoQualityTitle => 'Video quality';
+  @override
+  String get callSendQualityLabel => 'Send quality';
+  @override
+  String get callReceiveQualityLabel => 'Receive quality (slow connection)';
+  @override
+  String get callQualitySaving => '144p (data saver)';
+  @override
+  String get callQualityDefault => '480p (default)';
+  @override
+  String get callQualityAuto => 'Auto';
+  @override
+  String get callQualityMinTraffic => '144p (minimum data)';
+  @override
+  String get callComfortAndConnection => 'Comfort and connection';
+  @override
+  String get callNoiseSuppression => 'Noise suppression';
+  @override
+  String get callEchoCancellation => 'Echo cancellation';
+  @override
+  String get callAudioOnlyReceive => 'Save data (hide incoming video)';
+  @override
+  String get callServerPresetLabel => 'Call server';
+  @override
+  String get callServerPresetPlusLabel => 'Call server (NiosPlus only)';
+  @override
+  String get callServerNiosMess => 'NiosMess (default)';
+  @override
+  String get callServerOpenRelay => 'OpenRelay / Cloudflare (backup)';
+  @override
+  String get callServerCustom => 'Custom server';
+  @override
+  String get callCustomServerAddress => 'Server address (wss://... or turn:/stun:...)';
+  @override
+  String get callTurnUsername => 'TURN username';
+  @override
+  String get callTurnPassword => 'TURN password';
+  @override
   String get chatCallPermissionRequired => 'Permission required for calls';
   @override
   String chatCallFailed(Object error) => 'Call failed: $error';
@@ -4764,6 +4895,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get appearanceUiRounding => 'Interface rounding';
   @override
   String get appearanceUiRoundingDesc => 'Radius of cards, dialogs and panels';
+  @override
+  String get appearanceAvatarShape => 'Avatar shape';
+  @override
+  String get appearanceAvatarShapeDesc => 'How photos and initials are cut in lists, chats and profiles';
+  @override
+  String get appearanceAvatarShapeCircle => 'Circle';
+  @override
+  String get appearanceAvatarShapeSquircle => 'Rounded square';
   @override
   String get appearanceContrastColors => 'Contrast & colors';
   @override

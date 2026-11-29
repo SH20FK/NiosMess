@@ -5,6 +5,7 @@ import 'package:pulse_flutter/core/theme/app_surfaces.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pulse_flutter/core/call_design_tokens.dart';
 import 'package:pulse_flutter/core/theme/app_colors.dart';
+import 'package:pulse_flutter/core/theme/avatar_shape.dart';
 import 'package:pulse_flutter/core/localization/l10n.dart';
 import 'package:pulse_flutter/core/sound/app_sound.dart';
 import 'package:pulse_flutter/core/utils/app_toast.dart';
@@ -213,7 +214,7 @@ class _ActiveVoiceCallScreenState extends ConsumerState<ActiveVoiceCallScreen>
                           ),
                           const SizedBox(width: 5),
                           Text(
-                            'ЗАЩИЩЕНО ПРИ ПЕРЕДАЧЕ',
+                            context.l10n.callProtectedInTransit,
                             style: TextStyle(
                               color: callScheme.onSurface,
                               fontSize: 10,
@@ -265,6 +266,10 @@ class _ActiveVoiceCallScreenState extends ConsumerState<ActiveVoiceCallScreen>
                                 name: participantName,
                                 avatarUrl: data.peerAvatarUrl,
                                 radius: 70,
+                                // The speaking ring around it is a circle:
+                                // an avatar of another shape would be cut
+                                // by the clip and lose its corners.
+                                shape: AvatarShape.circle,
                                 fallbackColor: callScheme.primaryContainer,
                                 textColor: callScheme.onPrimaryContainer,
                               ),
@@ -317,7 +322,7 @@ class _ActiveVoiceCallScreenState extends ConsumerState<ActiveVoiceCallScreen>
                                       Icons.front_hand_rounded,
                                       size: 16,
                                     ),
-                                    label: const Text('Вы подняли руку'),
+                                    label: Text(context.l10n.callYouRaisedHand),
                                   ),
                                 if (data.localReaction != null)
                                   Chip(label: Text(data.localReaction!)),
@@ -415,7 +420,7 @@ class _ActiveVoiceCallScreenState extends ConsumerState<ActiveVoiceCallScreen>
                                     ),
                                     const SizedBox(width: 8),
                                     Text(
-                                      'Переподключение...',
+                                      context.l10n.callReconnecting,
                                       style: TextStyle(
                                         color: callScheme.onErrorContainer,
                                         fontSize: 13,
@@ -452,7 +457,7 @@ class _ActiveVoiceCallScreenState extends ConsumerState<ActiveVoiceCallScreen>
                                   const SizedBox(width: 8),
                                   Text(
                                     data.direction == CallDirection.outgoing
-                                        ? 'Звоним...'
+                                        ? context.l10n.callCalling
                                         : context.l10n.callConnecting,
                                     style: TextStyle(
                                       color: callScheme.onSurfaceVariant,
@@ -470,7 +475,7 @@ class _ActiveVoiceCallScreenState extends ConsumerState<ActiveVoiceCallScreen>
                         if (data.verificationEmojis.isNotEmpty) ...[
                           const SizedBox(height: 14),
                           Tooltip(
-                            message: 'Код безопасности соединения (DTLS)',
+                            message: context.l10n.callSecurityCodeDtls,
                             child: Container(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 14,

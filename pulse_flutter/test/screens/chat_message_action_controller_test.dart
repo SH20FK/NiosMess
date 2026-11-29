@@ -33,6 +33,7 @@ import 'package:pulse_flutter/models/live_location.dart';
 import 'package:pulse_flutter/providers/chat/chat_list_provider.dart';
 import 'package:pulse_flutter/screens/chat_detail/chat_message_action_controller.dart';
 import 'package:pulse_flutter/widgets/message_context_menu_sheet.dart';
+import 'package:universal_io/io.dart';
 
 final AppLocalizations _l10n = lookupAppLocalizations(const Locale('ru'));
 
@@ -116,8 +117,11 @@ class _Probe {
 
 /// Stands in for the screen: owns the ports and every write seam.
 class _Harness {
-  _Harness({List<ApiChatSummary> chats = const <ApiChatSummary>[]})
-    : chats = chats {
+  _Harness({
+    List<ApiChatSummary> chats = const <ApiChatSummary>[],
+    AppLocalizations? l10nOverride,
+  }) : chats = chats,
+       l10n = l10nOverride ?? _l10n {
     controller = ChatMessageActionController(
       ports: ChatDetailPorts(
         read: <T>(ProviderListenable<T> provider) {
@@ -127,7 +131,7 @@ class _Harness {
           // `chatByIdProvider(...)`: the screen shows a non-secret chat.
           return null as T;
         },
-        l10n: () => _l10n,
+        l10n: () => l10n,
         chatId: () => _chatId,
         onError: (Object error) {
           probe.hit('onError');
@@ -240,6 +244,7 @@ class _Harness {
   }
 
   final List<ApiChatSummary> chats;
+  final AppLocalizations l10n;
   late final ChatMessageActionController controller;
 
   final _Probe probe = _Probe();
@@ -267,6 +272,40 @@ class _Harness {
 
 MessageActionResult _action(MessageActionType type, {String? emoji}) =>
     MessageActionResult(type, emoji: emoji);
+
+/// N-20: the context menu and its toasts must come from the `en` catalog, not
+/// from Russian literals baked into the widgets.
+final RegExp _cyrillic = RegExp(r'[\u0400-\u04FF]');
+
+Widget _localizedSheet({
+  required Locale locale,
+  required ApiMessage message,
+  bool isMine = false,
+  bool isSecret = false,
+}) => ProviderScope(
+  child: MaterialApp(
+    locale: locale,
+    localizationsDelegates: AppLocalizations.localizationsDelegates,
+    supportedLocales: AppLocalizations.supportedLocales,
+    home: Scaffold(
+      body: MessageContextMenuSheet(
+        message: message,
+        isMine: isMine,
+        isChannel: false,
+        amAdminOrOwner: false,
+        isSecret: isSecret,
+      ),
+    ),
+  ),
+);
+
+/// Every glyph the sheet actually paints, label and subtitle included.
+List<String> _renderedText(WidgetTester tester) => <String>[
+  for (final RichText rich in tester.widgetList<RichText>(
+    find.byType(RichText),
+  ))
+    rich.text.toPlainText(),
+];
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -639,5 +678,182 @@ void main() {
 
     expect(probe['deleteMessage'], 1);
     expect(probe['onError'], 1);
+  });
+
+  group('English locale shows no Cyrillic (N-20)', () {
+    final AppLocalizations en = lookupAppLocalizations(const Locale('en'));
+
+    testWidgets('a media menu paints English labels only', (
+      WidgetTester tester,
+    ) async {
+      final SemanticsHandle semantics = tester.ensureSemantics();
+      await tester.pumpWidget(
+        _localizedSheet(
+          locale: const Locale('en'),
+          message: _message(
+            content: 'report',
+            msgType: 'media',
+            mediaUrl: 'nios-media://file-2',
+            mediaType: 'application/pdf',
+            mediaName: 'report.pdf',
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final List<String> leaked = _renderedText(tester)
+          .where(_cyrillic.hasMatch)
+          .toList();
+      expect(
+        leaked,
+        isEmpty,
+        reason: 'English menu leaked Russian text: $leaked',
+      );
+      expect(find.bySemanticsLabel(_cyrillic), findsNothing);
+
+      expect(find.text(en.chatRequestFileAgain), findsOneWidget);
+      expect(find.text(en.chatSaveToSaved), findsOneWidget);
+      expect(find.text(en.chatSaveToSavedMediaHint), findsOneWidget);
+      expect(find.text(en.chatRemind), findsOneWidget);
+      expect(find.text(en.chatReply), findsOneWidget);
+      expect(find.text(en.chatCopyText), findsOneWidget);
+      expect(find.text(en.chatResendTo), findsOneWidget);
+      semantics.dispose();
+    });
+
+    testWidgets('a secret chat menu paints English explanations only', (
+      WidgetTester tester,
+    ) async {
+      final SemanticsHandle semantics = tester.ensureSemantics();
+      await tester.pumpWidget(
+        _localizedSheet(
+          locale: const Locale('en'),
+          message: _message(content: 'secret'),
+          isMine: true,
+          isSecret: true,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final List<String> leaked = _renderedText(tester)
+          .where(_cyrillic.hasMatch)
+          .toList();
+      expect(
+        leaked,
+        isEmpty,
+        reason: 'English secret-chat menu leaked Russian text: $leaked',
+      );
+      expect(find.bySemanticsLabel(_cyrillic), findsNothing);
+
+      expect(find.text(en.chatCopyBlockedSecretChat), findsOneWidget);
+      expect(find.text(en.chatForwardBlockedSecretChat), findsOneWidget);
+      // Quick-reaction semantics come from the catalog too.
+      expect(
+        find.bySemanticsLabel(RegExp(RegExp.escape(en.chatChooseReaction))),
+        findsOneWidget,
+      );
+      semantics.dispose();
+    });
+
+    testWidgets('quick reaction semantics use the localized label', (
+      WidgetTester tester,
+    ) async {
+      final SemanticsHandle semantics = tester.ensureSemantics();
+      await tester.pumpWidget(
+        _localizedSheet(
+          locale: const Locale('en'),
+          message: _message(content: 'hi'),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.bySemanticsLabel(
+          RegExp(RegExp.escape(en.chatReactionLabel('👍'))),
+        ),
+        findsOneWidget,
+      );
+      semantics.dispose();
+    });
+
+    testWidgets('the Russian catalog still renders Russian labels', (
+      WidgetTester tester,
+    ) async {
+      final AppLocalizations ru = lookupAppLocalizations(const Locale('ru'));
+      await tester.pumpWidget(
+        _localizedSheet(
+          locale: const Locale('ru'),
+          message: _message(content: 'hello'),
+          isMine: true,
+          isSecret: true,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Switching the locale switches the sheet, so nothing is pinned to `en`.
+      expect(find.text(ru.chatReply), findsOneWidget);
+      expect(find.text(ru.chatCopyBlockedSecretChat), findsOneWidget);
+      expect(find.text(ru.chatForwardBlockedSecretChat), findsOneWidget);
+      expect(find.text(en.chatReply), findsNothing);
+    });
+
+    test('save and request-file toasts stay English', () async {
+      final _Harness harness = _Harness(l10nOverride: en);
+
+      await harness.controller.saveToSaved(_message(content: 'hello'));
+      await harness.controller.requestFile(_message());
+
+      expect(harness.successes, <String>[
+        en.chatMessageSaved,
+        en.chatFileRequestSent,
+      ]);
+      for (final String toast in harness.successes) {
+        expect(
+          _cyrillic.hasMatch(toast),
+          isFalse,
+          reason: 'English toast leaked Russian text: $toast',
+        );
+      }
+    });
+
+    test('neither file carries a hardcoded Cyrillic literal', () {
+      const List<String> paths = <String>[
+        'lib/widgets/message_context_menu_sheet.dart',
+        'lib/screens/chat_detail/chat_message_action_controller.dart',
+      ];
+      final List<String> violations = <String>[];
+
+      for (final String path in paths) {
+        final File file = File(path);
+        expect(file.existsSync(), isTrue, reason: '$path must exist');
+
+        bool inBlockComment = false;
+        final List<String> lines = file.readAsLinesSync();
+        for (int i = 0; i < lines.length; i++) {
+          final String line = lines[i];
+          final String trimmed = line.trimLeft();
+          if (inBlockComment) {
+            if (line.contains('*/')) inBlockComment = false;
+            continue;
+          }
+          // Comments may quote specs and protocol notes in Russian.
+          if (trimmed.startsWith('//')) continue;
+          if (trimmed.startsWith('/*')) {
+            if (!trimmed.contains('*/')) inBlockComment = true;
+            continue;
+          }
+          if (!_cyrillic.hasMatch(line)) continue;
+          violations.add('$path:${i + 1} → ${line.trim()}');
+        }
+      }
+
+      expect(
+        violations,
+        isEmpty,
+        reason:
+            'Message menu strings must come from context.l10n:\n'
+            '${violations.join('\n')}',
+      );
+    });
   });
 }

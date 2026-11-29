@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:pulse_flutter/core/localization/l10n.dart';
 import 'package:pulse_flutter/core/modal/app_modal.dart';
 import 'package:pulse_flutter/core/utils/haptic_service.dart';
 import 'package:pulse_flutter/services/audio/voice_filter_preset.dart';
@@ -7,7 +8,7 @@ import 'package:pulse_flutter/services/audio/voice_filter_preset.dart';
 Future<VoiceFilterPreset?> showVoiceEffectPickerSheet(
   BuildContext context, {
   required VoiceFilterPreset selected,
-  String title = 'Фильтр голоса',
+  String? title,
 }) {
   return AppModal.showSheet<VoiceFilterPreset>(
     context: context,
@@ -16,7 +17,7 @@ Future<VoiceFilterPreset?> showVoiceEffectPickerSheet(
     showDragHandle: true,
     builder: (ctx) => _VoiceEffectPickerSheet(
       selected: selected,
-      title: title,
+      title: title ?? ctx.l10n.callVoiceFilter,
     ),
   );
 }

@@ -1,10 +1,14 @@
+import 'dart:async';
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pulse_flutter/l10n/app_localizations.dart';
 import 'package:pulse_flutter/models/api/sticker_model.dart';
 import 'package:pulse_flutter/providers/sticker_provider.dart';
 import 'package:pulse_flutter/widgets/chat/chat_input_bar.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class _FakeStickerSetsNotifier extends StickerSetsNotifier {
   _FakeStickerSetsNotifier(this._sets);
@@ -236,6 +240,137 @@ void main() {
 
       // Stickers view is now active (showing empty state from fake provider)
       expect(find.text('Здесь пока нет стикеров'), findsOneWidget);
+    });
+  });
+
+  group('Circle video entry', () {
+    const MethodChannel cameraChannel = MethodChannel(
+      'plugins.flutter.io/camera',
+    );
+
+    void installCameraMock(WidgetTester tester, {required String videoPath}) {
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        cameraChannel,
+        (MethodCall call) async {
+          switch (call.method) {
+            case 'availableCameras':
+              return <Map<String, Object?>>[
+                <String, Object?>{
+                  'name': 'fixture',
+                  'lensFacing': 'front',
+                  'sensorOrientation': 90,
+                },
+              ];
+            case 'create':
+              return <String, Object?>{'cameraId': 7};
+            case 'initialize':
+              scheduleMicrotask(() {
+                tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+                  'flutter.io/cameraPlugin/camera7',
+                  const StandardMethodCodec().encodeMethodCall(
+                    const MethodCall('initialized', <String, Object?>{
+                      'previewWidth': 640.0,
+                      'previewHeight': 480.0,
+                      'exposureMode': 'auto',
+                      'exposurePointSupported': false,
+                      'focusMode': 'auto',
+                      'focusPointSupported': false,
+                    }),
+                  ),
+                  (_) {},
+                );
+              });
+              return <String, Object?>{};
+            case 'stopVideoRecording':
+              return videoPath;
+            default:
+              return null;
+          }
+        },
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          cameraChannel,
+          null,
+        ),
+      );
+    }
+
+    Widget compose({
+      required void Function(String) onVoiceSend,
+      void Function(String)? onCircleSend,
+    }) {
+      return _wrapWidget(
+        child: ChatInputBar(
+          inputController: controller,
+          inputFocusNode: focusNode,
+          isAiProcessing: false,
+          uploadingMedia: false,
+          editingMessageId: null,
+          editingOriginalText: null,
+          replyToMessageId: null,
+          replyPreviewText: null,
+          onSend: () {},
+          onCommitEdit: () {},
+          onCancelEdit: () {},
+          onClearReply: () {},
+          onAttachMedia: () {},
+          onAiPressed: () {},
+          onVoiceSend: onVoiceSend,
+          onCircleSend: onCircleSend,
+          hapticsEnabled: false,
+        ),
+      );
+    }
+
+    testWidgets('recorded circle goes to onCircleSend, never to the voice path', (
+      WidgetTester tester,
+    ) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      installCameraMock(tester, videoPath: '/tmp/circle.mp4');
+
+      String? voicePath;
+      String? circleResult;
+      await tester.pumpWidget(
+        compose(
+          onVoiceSend: (String path) => voicePath = path,
+          onCircleSend: (String path) => circleResult = path,
+        ),
+      );
+      await tester.pump();
+
+      // Desktop attach menu → circle recorder.
+      await tester.tap(find.byIcon(Icons.add_rounded));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Записать видеокружок'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump(const Duration(milliseconds: 400));
+
+      // Auto-start is on, so the recorder is already capturing.
+      await tester.tap(find.byTooltip('Остановить запись'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+
+      expect(circleResult, '/tmp/circle.mp4');
+      expect(voicePath, isNull);
+    });
+    testWidgets('circle entry is hidden when no onCircleSend handler exists', (
+      WidgetTester tester,
+    ) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+
+      await tester.pumpWidget(compose(onVoiceSend: (_) {}));
+      await tester.pump();
+
+      await tester.tap(find.byIcon(Icons.add_rounded));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Записать видеокружок'), findsNothing);
+      expect(find.byTooltip('Переключить на видеокружок'), findsNothing);
     });
   });
 }

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:pulse_flutter/core/modal/app_modal.dart';
+import 'package:pulse_flutter/core/theme/avatar_shape.dart';
 import 'package:pulse_flutter/core/utils/haptic_service.dart';
 import 'package:pulse_flutter/core/services/favorite_contacts_service.dart';
 import 'package:pulse_flutter/models/api/chat_summary_model.dart';
@@ -148,6 +149,11 @@ class OnlinePresenceRadar extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     final TextTheme textTheme = Theme.of(context).textTheme;
+    // The ring around each avatar is drawn with the same outline the avatar
+    // itself follows, so a rounded square never sits inside a circle.
+    final AvatarShape avatarShape = ref.watch(
+      uiSettingsProvider.select((UiSettingsState s) => s.avatarShape),
+    );
 
     // Filter active contacts (exclude bots)
     final List<ApiChatSummary> activeContacts = directChats
@@ -234,11 +240,15 @@ class OnlinePresenceRadar extends ConsumerWidget {
                         children: <Widget>[
                           Container(
                             padding: const EdgeInsets.all(2),
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: scheme.primary.withValues(alpha: 0.25),
-                                width: 1.5,
+                            decoration: ShapeDecoration(
+                              // The outer edge of the ring: the avatar's own
+                              // outline grown by the 2 dp padding it holds.
+                              shape: avatarShape.borderFor(
+                                52,
+                                side: BorderSide(
+                                  color: scheme.primary.withValues(alpha: 0.25),
+                                  width: 1.5,
+                                ),
                               ),
                             ),
                             child: PulseAvatar(

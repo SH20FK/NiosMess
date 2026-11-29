@@ -224,4 +224,120 @@ void main() {
       );
     },
   );
+
+  testWidgets(
+    'empty catalog response shows the localized sales-pending state',
+    (tester) async {
+      tester.view.physicalSize = const Size(600, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      container.read(sessionAccessTokenProvider.notifier).setToken('fixture');
+      final requests = <String>[];
+      await tester.pumpWidget(
+        _plusHarness(
+          container: container,
+          client: MockClient((request) async {
+            requests.add(request.url.path);
+            return http.Response(jsonEncode({'plans': <Object>[]}), 200);
+          }),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(requests, ['/api/plus/catalog']);
+      expect(
+        find.text(
+          'Sales have not opened yet. You can activate a purchased link below.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Buy'), findsNothing);
+      expect(find.textContaining('payment gateway fee'), findsNothing);
+      expect(find.text('Refresh plans'), findsNothing);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'non-empty catalog lists plans and hides the sales-pending state',
+    (tester) async {
+      tester.view.physicalSize = const Size(600, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      container.read(sessionAccessTokenProvider.notifier).setToken('fixture');
+      await tester.pumpWidget(
+        _plusHarness(
+          container: container,
+          client: MockClient((request) async {
+            expect(request.url.path, '/api/plus/catalog');
+            return http.Response(
+              jsonEncode({
+                'plans': [
+                  {
+                    'duration': '14 days',
+                    'price_kopecks': 8050,
+                    'purchase_url': 'https://funpay.com/lots/offer?id=fixture',
+                  },
+                  {
+                    'duration': '30 days',
+                    'price_kopecks': 18975,
+                    'purchase_url': null,
+                  },
+                ],
+              }),
+              200,
+            );
+          }),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('14 days'), findsOneWidget);
+      expect(find.text('80,50 ₽'), findsOneWidget);
+      expect(find.text('30 days'), findsOneWidget);
+      expect(find.text('189,75 ₽'), findsOneWidget);
+      final buyButtons = tester
+          .widgetList<TextButton>(find.widgetWithText(TextButton, 'Buy'))
+          .toList();
+      expect(buyButtons, hasLength(2));
+      expect(buyButtons.first.onPressed, isNotNull);
+      expect(buyButtons.last.onPressed, isNull);
+      expect(find.textContaining('payment gateway fee'), findsOneWidget);
+      expect(find.textContaining('Sales have not opened yet'), findsNothing);
+      expect(find.text('Refresh plans'), findsNothing);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    },
+  );
+}
+
+Widget _plusHarness({
+  required ProviderContainer container,
+  required http.Client client,
+}) {
+  return UncontrolledProviderScope(
+    container: container,
+    child: MaterialApp(
+      locale: const Locale('en'),
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      theme: ThemeData(useMaterial3: true),
+      home: Scaffold(
+        body: SingleChildScrollView(
+          padding: const EdgeInsets.all(16),
+          child: PlusPurchaseOptions(
+            onChanged: () {},
+            clientFactory: () => client,
+          ),
+        ),
+      ),
+    ),
+  );
 }

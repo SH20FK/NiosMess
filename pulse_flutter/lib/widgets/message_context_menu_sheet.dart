@@ -151,7 +151,7 @@ class MessageContextMenuSheet extends StatelessWidget {
             height: 20,
             colorFilter: ColorFilter.mode(scheme.onSurface, BlendMode.srcIn),
           ),
-          title: 'Попросить отправить файл снова',
+          title: context.l10n.chatRequestFileAgain,
           onTap: () => Navigator.of(
             context,
           ).pop(const MessageActionResult(MessageActionType.requestFile)),
@@ -166,7 +166,7 @@ class MessageContextMenuSheet extends StatelessWidget {
           _ActionListTile(
             icon: Icons.copy_rounded,
             title: context.l10n.chatCopyText,
-            subtitle: 'Запрещено политикой секретного чата',
+            subtitle: context.l10n.chatCopyBlockedSecretChat,
             enabled: false,
             onTap: () {},
           ),
@@ -193,7 +193,7 @@ class MessageContextMenuSheet extends StatelessWidget {
         _ActionListTile(
           icon: Icons.forward_rounded,
           title: context.l10n.chatResendTo,
-          subtitle: 'Пересылка недоступна в секретном чате',
+          subtitle: context.l10n.chatForwardBlockedSecretChat,
           enabled: false,
           onTap: () {},
         ),
@@ -221,9 +221,9 @@ class MessageContextMenuSheet extends StatelessWidget {
         _ActionListTile(
           icon: Icons.bookmark_border,
           leading: const ProductivityIcon('bookmark'),
-          title: 'Сохранить в Избранное',
+          title: context.l10n.chatSaveToSaved,
           subtitle: message.hasMedia
-              ? 'Сохранится подпись и ссылка на исходное сообщение'
+              ? context.l10n.chatSaveToSavedMediaHint
               : null,
           onTap: () => Navigator.of(
             context,
@@ -234,7 +234,7 @@ class MessageContextMenuSheet extends StatelessWidget {
         _ActionListTile(
           icon: Icons.notifications_none,
           leading: const ProductivityIcon('bell'),
-          title: 'Напомнить',
+          title: context.l10n.chatRemind,
           onTap: () => Navigator.of(
             context,
           ).pop(const MessageActionResult(MessageActionType.remind)),
@@ -514,7 +514,7 @@ class _ReactionsRow extends ConsumerWidget {
               index,
               Semantics(
               button: true,
-              label: 'Реакция ${reaction.emoji}',
+              label: context.l10n.chatReactionLabel(reaction.emoji),
               child: TouchContainer(
                 onTap: () {
                   TriSync.reaction(ref: ref, context: context);
@@ -542,7 +542,7 @@ class _ReactionsRow extends ConsumerWidget {
             MessageContextMenuSheet._quickReactions.length,
             Semantics(
             button: true,
-            label: 'Выбрать реакцию',
+            label: context.l10n.chatChooseReaction,
             child: TouchContainer(
               onTap: () {
                 TriSync.pop(ref: ref, context: context);

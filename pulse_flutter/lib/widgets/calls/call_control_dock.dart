@@ -153,8 +153,8 @@ class CallControlDock extends StatelessWidget {
                     ? Icons.stop_screen_share_rounded
                     : Icons.screen_share_rounded,
                 tooltip: data.isScreenSharing
-                    ? 'Остановить демонстрацию'
-                    : 'Демонстрация экрана',
+                    ? context.l10n.callStopScreenShare
+                    : context.l10n.callScreenShare,
                 isActive: data.isScreenSharing,
                 activeBg: scheme.primary,
                 activeFg: scheme.onPrimary,
@@ -181,8 +181,8 @@ class CallControlDock extends StatelessWidget {
             _CallDockButton(
               icon: Icons.vpn_lock_rounded,
               tooltip: data.forceRelay
-                  ? 'Режим VPN (TCP/TLS) включён'
-                  : 'Включить режим VPN (TCP/TLS)',
+                  ? context.l10n.callVpnRelayOn
+                  : context.l10n.callVpnRelayEnable,
               isActive: data.forceRelay,
               activeBg: scheme.tertiary,
               activeFg: scheme.onTertiary,
@@ -198,8 +198,8 @@ class CallControlDock extends StatelessWidget {
             _CallDockButton(
               icon: Icons.front_hand_rounded,
               tooltip: data.isHandRaised
-                  ? 'Опустить руку'
-                  : 'Поднять руку',
+                  ? context.l10n.callLowerHand
+                  : context.l10n.callRaiseHand,
               isActive: data.isHandRaised,
               activeBg: scheme.secondary,
               activeFg: scheme.onSecondary,
@@ -224,42 +224,42 @@ class CallControlDock extends StatelessWidget {
                     HapticService.tap();
                     session.sendReaction('👍');
                   },
-                  child: const Text('👍  Класс'),
+                  child: Text('👍  ${context.l10n.callReactionLike}'),
                 ),
                 MenuItemButton(
                   onPressed: () {
                     HapticService.tap();
                     session.sendReaction('❤️');
                   },
-                  child: const Text('❤️  Сердце'),
+                  child: Text('❤️  ${context.l10n.callReactionHeart}'),
                 ),
                 MenuItemButton(
                   onPressed: () {
                     HapticService.tap();
                     session.sendReaction('🔥');
                   },
-                  child: const Text('🔥  Огонь'),
+                  child: Text('🔥  ${context.l10n.callReactionFire}'),
                 ),
                 MenuItemButton(
                   onPressed: () {
                     HapticService.tap();
                     session.sendReaction('👏');
                   },
-                  child: const Text('👏  Аплодисменты'),
+                  child: Text('👏  ${context.l10n.callReactionApplause}'),
                 ),
                 MenuItemButton(
                   onPressed: () {
                     HapticService.tap();
                     session.sendReaction('😂');
                   },
-                  child: const Text('😂  Смех'),
+                  child: Text('😂  ${context.l10n.callReactionLaugh}'),
                 ),
                 MenuItemButton(
                   onPressed: () {
                     HapticService.tap();
                     session.sendReaction('🤯');
                   },
-                  child: const Text('🤯  Шок'),
+                  child: Text('🤯  ${context.l10n.callReactionShock}'),
                 ),
               ],
               builder: (
@@ -268,7 +268,7 @@ class CallControlDock extends StatelessWidget {
                 Widget? child,
               ) {
                 return Tooltip(
-                  message: 'Реакция',
+                  message: context.l10n.callReaction,
                   child: TouchContainer(
                     width: 48,
                     height: 48,
@@ -305,8 +305,10 @@ class CallControlDock extends StatelessWidget {
               _CallDockButton(
                 icon: Icons.graphic_eq_rounded,
                 tooltip: data.voiceEffect == VoiceFilterPreset.none
-                    ? 'Фильтр голоса'
-                    : 'Фильтр: ${data.voiceEffect.title}',
+                    ? context.l10n.callVoiceFilter
+                    : context.l10n.callVoiceFilterSelected(
+                        data.voiceEffect.title,
+                      ),
                 isActive: data.voiceEffect != VoiceFilterPreset.none,
                 activeBg: scheme.primary,
                 activeFg: scheme.onPrimary,
@@ -317,7 +319,7 @@ class CallControlDock extends StatelessWidget {
                   final picked = await showVoiceEffectPickerSheet(
                     context,
                     selected: data.voiceEffect,
-                    title: 'Фильтр голоса в звонке',
+                    title: context.l10n.callVoiceFilterInCall,
                   );
                   if (picked != null) {
                     await session.setVoiceEffect(picked);

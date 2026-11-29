@@ -1250,6 +1250,40 @@ class AppLocalizationsRu extends AppLocalizations {
   String get chatMessageTextCopied => 'Текст скопирован';
 
   @override
+  String get chatMessageSaved => 'Сохранено в Избранное';
+
+  @override
+  String get chatFileRequestSent => 'Запрос отправлен';
+
+  @override
+  String get chatRequestFileAgain => 'Попросить отправить файл снова';
+
+  @override
+  String get chatCopyBlockedSecretChat => 'Запрещено политикой секретного чата';
+
+  @override
+  String get chatForwardBlockedSecretChat =>
+      'Пересылка недоступна в секретном чате';
+
+  @override
+  String get chatSaveToSaved => 'Сохранить в Избранное';
+
+  @override
+  String get chatSaveToSavedMediaHint =>
+      'Сохранится подпись и ссылка на исходное сообщение';
+
+  @override
+  String get chatRemind => 'Напомнить';
+
+  @override
+  String chatReactionLabel(Object emoji) {
+    return 'Реакция $emoji';
+  }
+
+  @override
+  String get chatChooseReaction => 'Выбрать реакцию';
+
+  @override
   String get chatMediaSent => 'Медиа отправлено';
 
   @override
@@ -4493,6 +4527,105 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get callMinimize => 'Свернуть';
   @override
+  String get callEstablishingSecureConnection =>
+      'Установка защищённого соединения...';
+  @override
+  String get callE2eeProtected => 'E2EE ЗАЩИЩЕНО';
+  @override
+  String get callProtectedInTransit => 'ЗАЩИЩЕНО ПРИ ПЕРЕДАЧЕ';
+  @override
+  String get callSecurityCodeDtls => 'Код безопасности соединения (DTLS)';
+  @override
+  String get callReconnecting => 'Переподключение...';
+  @override
+  String get callCalling => 'Звоним...';
+  @override
+  String get callAlreadyInCall => 'Уже идёт другой звонок';
+  @override
+  String callGroupActiveCount(int count) =>
+      'Идёт групповой звонок · $count';
+  @override
+  String get callJoin => 'Присоединиться';
+  @override
+  String get callPeerFallback => 'Собеседник';
+  @override
+  String get callScreenShare => 'Демонстрация экрана';
+  @override
+  String get callStopScreenShare => 'Остановить демонстрацию';
+  @override
+  String get callScreenShareLoadFailed =>
+      'Не удалось получить список экранов';
+  @override
+  String get callVpnRelayOn => 'Режим VPN (TCP/TLS) включён';
+  @override
+  String get callVpnRelayEnable => 'Включить режим VPN (TCP/TLS)';
+  @override
+  String get callRaiseHand => 'Поднять руку';
+  @override
+  String get callLowerHand => 'Опустить руку';
+  @override
+  String get callHandRaisedBadge => 'Рука поднята';
+  @override
+  String get callYouRaisedHand => 'Вы подняли руку';
+  @override
+  String get callReaction => 'Реакция';
+  @override
+  String get callReactionLike => 'Класс';
+  @override
+  String get callReactionHeart => 'Сердце';
+  @override
+  String get callReactionFire => 'Огонь';
+  @override
+  String get callReactionApplause => 'Аплодисменты';
+  @override
+  String get callReactionLaugh => 'Смех';
+  @override
+  String get callReactionShock => 'Шок';
+  @override
+  String get callVoiceFilter => 'Фильтр голоса';
+  @override
+  String callVoiceFilterSelected(String name) => 'Фильтр: $name';
+  @override
+  String get callVoiceFilterInCall => 'Фильтр голоса в звонке';
+  @override
+  String get callVideoQualityTitle => 'Качество видео';
+  @override
+  String get callSendQualityLabel => 'Качество отправки';
+  @override
+  String get callReceiveQualityLabel => 'Качество приёма (при слабом интернете)';
+  @override
+  String get callQualitySaving => '144p (экономия)';
+  @override
+  String get callQualityDefault => '480p (по умолчанию)';
+  @override
+  String get callQualityAuto => 'Авто';
+  @override
+  String get callQualityMinTraffic => '144p (минимум трафика)';
+  @override
+  String get callComfortAndConnection => 'Комфорт и связь';
+  @override
+  String get callNoiseSuppression => 'Шумоподавление';
+  @override
+  String get callEchoCancellation => 'Эхоподавление';
+  @override
+  String get callAudioOnlyReceive => 'Экономия трафика (скрыть входящее видео)';
+  @override
+  String get callServerPresetLabel => 'Сервер звонка';
+  @override
+  String get callServerPresetPlusLabel => 'Сервер звонка (только NiosPlus)';
+  @override
+  String get callServerNiosMess => 'NiosMess (по умолчанию)';
+  @override
+  String get callServerOpenRelay => 'OpenRelay / Cloudflare (резерв)';
+  @override
+  String get callServerCustom => 'Пользовательский сервер';
+  @override
+  String get callCustomServerAddress => 'Адрес сервера (wss://... или turn:/stun:...)';
+  @override
+  String get callTurnUsername => 'Имя пользователя TURN';
+  @override
+  String get callTurnPassword => 'Пароль TURN';
+  @override
   String get chatCallPermissionRequired => 'Требуется разрешение для звонков';
   @override
   String chatCallFailed(Object error) => 'Ошибка звонка: $error';
@@ -4793,6 +4926,14 @@ class AppLocalizationsRu extends AppLocalizations {
   String get appearanceUiRounding => 'Скругление интерфейса';
   @override
   String get appearanceUiRoundingDesc => 'Радиус карточек, диалогов и системных панелей';
+  @override
+  String get appearanceAvatarShape => 'Форма аватаров';
+  @override
+  String get appearanceAvatarShapeDesc => 'Как обрезаны фото и инициалы в списках, чатах и профиле';
+  @override
+  String get appearanceAvatarShapeCircle => 'Круг';
+  @override
+  String get appearanceAvatarShapeSquircle => 'Скруглённый квадрат';
   @override
   String get appearanceContrastColors => 'Контраст и цвета';
   @override

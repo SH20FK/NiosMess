@@ -216,6 +216,21 @@ class NotificationsNotifier extends Notifier<NotificationsState> {
     );
   }
 
+  /// Mute/preview policy is deliberately message-only; activity events still
+  /// carry their actor and event-specific body.
+  static String? _activityBody(
+    NotificationEvent event,
+    AppLocalizations strings,
+  ) {
+    final String? actor = event.data['actor_name']?.toString();
+    if (actor == null || actor.isEmpty) return null;
+    return switch (event.type) {
+      'post_like' => '$actor · ${strings.noticePostLike}',
+      'post_comment' => '$actor · ${strings.noticePostComment}',
+      _ => null,
+    };
+  }
+
   Future<void> accept(Map<String, dynamic> data, {bool present = true}) {
     final account = _account;
     final task = _delivery.catchError((Object _) {}).then((_) async {
@@ -248,15 +263,12 @@ class NotificationsNotifier extends Notifier<NotificationsState> {
           .read(uiSettingsProvider)
           .effectiveLocaleCode(PlatformDispatcher.instance.locale.languageCode);
       final strings = lookupAppLocalizations(Locale(language));
-      if (event.type == 'post_like' || event.type == 'post_comment') {
-        final actor = event.data['actor_name']?.toString();
-        if (actor != null) {
-          event = NotificationEvent.fromJson({
-            ...event.toJson(),
-            'body':
-                '$actor · ${event.type == 'post_like' ? strings.noticePostLike : strings.noticePostComment}',
-          });
-        }
+      final String? activityBody = _activityBody(event, strings);
+      if (activityBody != null) {
+        event = NotificationEvent.fromJson({
+          ...event.toJson(),
+          'body': activityBody,
+        });
       }
       final prefs = await ref.read(notificationPreferencesProvider.future);
       if (!ref.mounted || _account != account) return;
@@ -270,9 +282,7 @@ class NotificationsNotifier extends Notifier<NotificationsState> {
       if (!ref.mounted || _account != account) return;
       if (!ref.read(uiSettingsProvider).notifications ||
           (event.chatId != null
-              ? !prefs.messagesEnabledFor(
-                  event.data['chat_kind']?.toString(),
-                )
+              ? !prefs.messagesEnabledFor(event.data['chat_kind']?.toString())
               : !prefs.activity)) {
         return;
       }
@@ -294,10 +304,15 @@ class NotificationsNotifier extends Notifier<NotificationsState> {
         event = event.read();
         present = false;
       }
-      if (!prefs.preview) {
+      if (!prefs.preview && event.chatId != null) {
         event = NotificationEvent.fromJson({
           ...event.toJson(),
           'body': strings.noticeNewMessage,
+        });
+      } else if (activityBody != null) {
+        event = NotificationEvent.fromJson({
+          ...event.toJson(),
+          'body': activityBody,
         });
       }
       _setEvents(
@@ -328,9 +343,10 @@ class NotificationsNotifier extends Notifier<NotificationsState> {
         return;
       }
       unawaited(
-        PushNotificationService.showLocalNotification(
-          <String, dynamic>{...data, ...event.toJson()},
-        ),
+        PushNotificationService.showLocalNotification(<String, dynamic>{
+          ...data,
+          ...event.toJson(),
+        }),
       );
     });
     _delivery = task;

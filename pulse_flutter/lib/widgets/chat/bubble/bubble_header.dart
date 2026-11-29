@@ -24,6 +24,7 @@ class MessageBubbleHeader extends ConsumerWidget {
     required this.hiddenBadgeCount,
     required this.scheme,
     required this.textTheme,
+    this.showSenderName = true,
     super.key,
   });
 
@@ -35,10 +36,15 @@ class MessageBubbleHeader extends ConsumerWidget {
   final ColorScheme scheme;
   final TextTheme textTheme;
 
+  /// Whether the sender name is drawn above the bubble. Consecutive group
+  /// messages from the same sender hide the repeated name but keep badges.
+  final bool showSenderName;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    if (isMine ||
-        ((senderDisplayName ?? '').trim().isEmpty && visibleBadges.isEmpty)) {
+    final bool hasSenderName =
+        showSenderName && (senderDisplayName ?? '').trim().isNotEmpty;
+    if (isMine || (!hasSenderName && visibleBadges.isEmpty)) {
       return const SizedBox.shrink();
     }
     return Padding(
@@ -65,7 +71,7 @@ class MessageBubbleHeader extends ConsumerWidget {
                 errorWidget: (_, _, _) => const SizedBox.shrink(),
               ),
             ),
-          if ((senderDisplayName ?? '').trim().isNotEmpty)
+          if (hasSenderName)
             Text(
               senderDisplayName!,
               style: textTheme.labelSmall?.copyWith(

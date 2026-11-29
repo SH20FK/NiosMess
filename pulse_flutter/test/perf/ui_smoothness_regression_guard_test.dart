@@ -91,10 +91,11 @@ void main() {
         final content = file.readAsStringSync();
 
         expect(
-          content.contains('idToIndex[id]'),
+          content.contains('rows.slotOf(key.value)'),
           isTrue,
           reason:
-              'ChatListScreen must use O(1) idToIndex map in findChildIndexCallback',
+              'ChatListScreen must resolve the row slot through the O(1) '
+              'InboxRows map in findChildIndexCallback',
         );
         expect(
           content.contains('searched.indexWhere((c) => c.id == id)'),
@@ -105,26 +106,23 @@ void main() {
       },
     );
 
-    test(
-      'ChatTile avatar Hero shares its tag with the chat header avatar',
-      () {
-        final tile = File('lib/widgets/chat_tile.dart').readAsStringSync();
-        final header = File(
-          'lib/widgets/chat/chat_detail_app_bar.dart',
-        ).readAsStringSync();
+    test('ChatTile avatar Hero shares its tag with the chat header avatar', () {
+      final tile = File('lib/widgets/chat_tile.dart').readAsStringSync();
+      final header = File(
+        'lib/widgets/chat/chat_detail_app_bar.dart',
+      ).readAsStringSync();
 
-        expect(
-          "tag: 'chat_avatar_".allMatches(tile).length,
-          1,
-          reason: 'ChatTile must create exactly one Hero, on the avatar',
-        );
-        expect(
-          header.contains("tag: 'chat_avatar_"),
-          isTrue,
-          reason: 'The chat header avatar is the landing point of the Hero',
-        );
-      },
-    );
+      expect(
+        "tag: 'chat_avatar_".allMatches(tile).length,
+        1,
+        reason: 'ChatTile must create exactly one Hero, on the avatar',
+      );
+      expect(
+        header.contains("tag: 'chat_avatar_"),
+        isTrue,
+        reason: 'The chat header avatar is the landing point of the Hero',
+      );
+    });
 
     test(
       'Anti-pattern guard: AppMotion.spring must NOT use legacy Material 2 Curves.easeOutBack',

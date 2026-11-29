@@ -1169,7 +1169,7 @@ class SecretChatLocalizationsRu extends SecretChatLocalizations {
   String get settingsV2LanguageHint => 'Язык интерфейса и часовой пояс';
 
   @override
-  String get settingsV2About => 'Помощь';
+  String get settingsV2About => 'О приложении';
 
   @override
   String get settingsV2AboutHint => 'Версия, обновления, справка и документы';
@@ -1777,6 +1777,31 @@ class SecretChatLocalizationsRu extends SecretChatLocalizations {
 
   @override
   String get mediaRecordStop => 'Остановить запись';
+
+  @override
+  String get mediaCircleCameraPermissionTitle => 'Камера выключена';
+
+  @override
+  String get mediaCircleCameraPermissionBody =>
+      'Для видеокружка нужны камера и микрофон. Разрешите оба в настройках системы и попробуйте снова.';
+
+  @override
+  String get mediaCircleCameraUnavailableTitle => 'Камера недоступна';
+
+  @override
+  String get mediaCircleCameraUnavailableBody =>
+      'Возможно, камеру уже использует другое приложение или её заблокировала система. Закройте его и попробуйте снова.';
+
+  @override
+  String get mediaCircleCameraRetry => 'Попробовать снова';
+
+  @override
+  String get mediaCircleRecordFailed =>
+      'Не удалось начать запись. Проверьте, что камера и микрофон свободны, и попробуйте снова.';
+
+  @override
+  String get mediaCircleVideoSaveFailed =>
+      'Не удалось сохранить видеокружок. Запишите его ещё раз.';
 
   @override
   String get mediaFrontCamera => 'Фронтальная камера';

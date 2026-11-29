@@ -68,9 +68,13 @@ class _Settings extends UiSettingsNotifier {
 }
 
 class _Options extends NotificationPreferencesNotifier {
+  _Options({this.preview = true});
+
+  final bool preview;
+
   @override
   Future<NotificationPreferences> build() async =>
-      const NotificationPreferences(sound: false);
+      NotificationPreferences(sound: false, preview: preview);
 }
 
 class _Socket extends WebSocketClient {
@@ -86,10 +90,12 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     FlutterSecureStorage.setMockInitialValues({});
   });
-  List<Override> overrides() => [
+  List<Override> overrides({bool preview = true}) => [
     authProvider.overrideWith(_Auth.new),
     uiSettingsProvider.overrideWith(_Settings.new),
-    notificationPreferencesProvider.overrideWith(_Options.new),
+    notificationPreferencesProvider.overrideWith(
+      () => _Options(preview: preview),
+    ),
   ];
   test(
     'encrypted history survives reopen, stays account scoped and logout drains late writes',
@@ -212,6 +218,50 @@ void main() {
       }
     },
   );
+  test(
+    'activity notifications keep their localized content when message preview is disabled',
+    () async {
+      final directory = await Directory.systemTemp.createTemp(
+        'nios-notification-activity-preview-',
+      );
+      Hive.init(directory.path);
+      HiveBootstrap.resetForTesting();
+      final socket = _Socket();
+      final container = ProviderContainer(
+        overrides: [
+          ...overrides(preview: false),
+          webSocketClientProvider.overrideWithValue(socket),
+        ],
+      );
+      try {
+        final notifier = container.read(notificationsProvider.notifier);
+        await notifier.accept({
+          'event_id': 'activity-like-1',
+          'account_id': 87001,
+          'type': 'post_like',
+          'actor_name': 'Ann',
+          'body': 'Ann · liked your post',
+          'route': '/niosgram/post/1/comments',
+        });
+        final event = container
+            .read(notificationsProvider)
+            .notifications
+            .single
+            .event;
+        expect(event.body, contains('Ann'));
+        expect(event.body, contains('post'));
+      } finally {
+        container.dispose();
+        await socket.events.close();
+        socket.close();
+        await NotificationHistoryStore.eraseAccount(87001);
+        await Hive.close();
+        HiveBootstrap.resetForTesting();
+        await directory.delete(recursive: true);
+      }
+    },
+  );
+
   test(
     'startup event and remote read receipt retain the restored encrypted history on disk',
     () async {

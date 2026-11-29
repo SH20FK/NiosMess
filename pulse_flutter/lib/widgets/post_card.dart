@@ -36,6 +36,24 @@ import 'package:pulse_flutter/widgets/common/touch_container.dart';
 import 'package:pulse_flutter/core/services/app_url_launcher.dart';
 import 'package:pulse_flutter/screens/niosgram_video_screen.dart';
 
+class PostCardFormatCount {
+  const PostCardFormatCount._();
+
+  static String format(int n) {
+    String compact(double value, String suffix) {
+      final String formatted = value.toStringAsFixed(1);
+      final String trimmed = formatted.endsWith('.0')
+          ? formatted.substring(0, formatted.length - 2)
+          : formatted;
+      return '$trimmed$suffix';
+    }
+
+    if (n >= 1000000) return compact(n / 1000000, 'M');
+    if (n >= 1000) return compact(n / 1000, 'K');
+    return '$n';
+  }
+}
+
 class PostCard extends ConsumerStatefulWidget {
   const PostCard({
     required this.post,
@@ -402,9 +420,7 @@ class _PostCardState extends ConsumerState<PostCard>
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         AnimatedSize(
-          duration: context.reduceMotion
-              ? Duration.zero
-              : M3Durations.medium1,
+          duration: context.reduceMotion ? Duration.zero : M3Durations.medium1,
           curve: M3SpringCurves.expressiveDecel,
           alignment: Alignment.topCenter,
           child: _contentExpanded
@@ -726,10 +742,8 @@ void _openFullScreen(
       barrierLabel: context.l10n.semanticsClose,
       transitionDuration: M3Durations.effectsSlow,
       reverseTransitionDuration: M3Durations.effectsDefault,
-      pageBuilder: (_, _, _) => _FullScreenImage(
-        url: url,
-        heroTag: _postMediaHeroTag(postId, index),
-      ),
+      pageBuilder: (_, _, _) =>
+          _FullScreenImage(url: url, heroTag: _postMediaHeroTag(postId, index)),
       transitionsBuilder: (_, Animation<double> a1, _, Widget child) {
         return FadeTransition(
           opacity: a1.drive(CurveTween(curve: M3SpringCurves.effectsSlow)),
@@ -1207,9 +1221,7 @@ class _ActionChipState extends State<_ActionChip>
   @override
   void didUpdateWidget(covariant _ActionChip oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!oldWidget.active &&
-        widget.active &&
-        !context.reduceMotion) {
+    if (!oldWidget.active && widget.active && !context.reduceMotion) {
       if (!_ctrl.isAnimating) _ctrl.forward(from: 0.0);
     }
   }
@@ -1258,9 +1270,7 @@ class _ActionChipState extends State<_ActionChip>
                           ? _LikeSparkPainter(_ctrl.value, widget.activeColor)
                           : null,
                       child: Transform.scale(
-                        scale: context.reduceMotion
-                            ? 1
-                            : _scale.value,
+                        scale: context.reduceMotion ? 1 : _scale.value,
                         child: child,
                       ),
                     );
@@ -1274,7 +1284,7 @@ class _ActionChipState extends State<_ActionChip>
                 if (widget.count > 0) ...<Widget>[
                   const SizedBox(width: 4),
                   Text(
-                    _formatCount(widget.count),
+                    PostCardFormatCount.format(widget.count),
                     style: Theme.of(context).textTheme.labelMedium?.copyWith(
                       color: effectiveColor,
                       fontWeight: widget.active
@@ -1290,12 +1300,6 @@ class _ActionChipState extends State<_ActionChip>
         ),
       ),
     );
-  }
-
-  static String _formatCount(int n) {
-    if (n >= 1000000) return '${(n / 1000000).toStringAsFixed(1)}M';
-    if (n >= 1000) return '${(n / 1000).toStringAsFixed(1)}K';
-    return '$n';
   }
 }
 

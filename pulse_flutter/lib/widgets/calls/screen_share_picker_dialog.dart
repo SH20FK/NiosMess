@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:pulse_flutter/core/localization/l10n.dart';
 
 import '../pulse_loading_indicator.dart';
 
@@ -64,7 +65,7 @@ class _ScreenSharePickerDialogState extends State<_ScreenSharePickerDialog> {
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _error = 'Не удалось получить список экранов';
+        _error = context.l10n.callScreenShareLoadFailed;
         _loading = false;
       });
     }
@@ -79,7 +80,7 @@ class _ScreenSharePickerDialogState extends State<_ScreenSharePickerDialog> {
     return AlertDialog(
       title: Row(
         children: [
-          const Expanded(child: Text('Демонстрация экрана')),
+          Expanded(child: Text(context.l10n.callScreenShare)),
           Chip(label: Text(tier)),
         ],
       ),
@@ -138,7 +139,7 @@ class _ScreenSharePickerDialogState extends State<_ScreenSharePickerDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Отмена'),
+          child: Text(context.l10n.commonCancel),
         ),
       ],
     );

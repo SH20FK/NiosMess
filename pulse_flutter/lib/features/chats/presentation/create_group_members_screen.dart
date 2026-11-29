@@ -12,6 +12,7 @@ import 'package:pulse_flutter/features/chats/domain/member_candidate.dart';
 import 'package:pulse_flutter/widgets/empty_state_widget.dart';
 import 'package:pulse_flutter/widgets/pulse_avatar.dart';
 import 'package:pulse_flutter/widgets/pulse_loading_indicator.dart';
+import 'package:pulse_flutter/widgets/pulse_skeleton.dart';
 
 class CreateGroupMembersScreen extends ConsumerStatefulWidget {
   const CreateGroupMembersScreen({super.key});
@@ -44,8 +45,9 @@ class _CreateGroupMembersScreenState
     final textTheme = theme.textTheme;
 
     final pickerState = ref.watch(peoplePickerControllerProvider(_pickerKey));
-    final pickerNotifier =
-        ref.read(peoplePickerControllerProvider(_pickerKey).notifier);
+    final pickerNotifier = ref.read(
+      peoplePickerControllerProvider(_pickerKey).notifier,
+    );
 
     final groupState = ref.watch(createGroupControllerProvider);
     final groupNotifier = ref.read(createGroupControllerProvider.notifier);
@@ -132,24 +134,24 @@ class _CreateGroupMembersScreenState
         // Candidate List or Search Results
         Expanded(
           child: pickerState.isSearching
-              ? const Center(
-                  child: AppLoadingIndicator(size: 36),
-                )
+              ? const Center(child: AppLoadingIndicator(size: 36))
               : pickerState.hasQuery
-                  ? _buildSearchResults(
-                      pickerState,
-                      selectedIds,
-                      groupNotifier,
-                      scheme,
-                      textTheme,
-                    )
-                  : _buildRecentList(
-                      pickerState,
-                      selectedIds,
-                      groupNotifier,
-                      scheme,
-                      textTheme,
-                    ),
+              ? _buildSearchResults(
+                  pickerState,
+                  selectedIds,
+                  groupNotifier,
+                  pickerNotifier,
+                  scheme,
+                  textTheme,
+                )
+              : _buildRecentList(
+                  pickerState,
+                  selectedIds,
+                  groupNotifier,
+                  pickerNotifier,
+                  scheme,
+                  textTheme,
+                ),
         ),
       ],
     );
@@ -227,11 +229,24 @@ class _CreateGroupMembersScreenState
     PeoplePickerState state,
     Set<int> selectedIds,
     CreateGroupController groupNotifier,
+    PeoplePickerController pickerNotifier,
     ColorScheme scheme,
     TextTheme textTheme,
   ) {
     final recent = state.recentCandidates;
     if (recent.isEmpty) {
+      if (state.recentCandidatesLoading) {
+        return const ChatListSkeleton(count: 6);
+      }
+      if (state.recentCandidatesFailed) {
+        return EmptyStateWidget(
+          icon: Icons.error_outline_rounded,
+          iconColor: scheme.error,
+          title: context.l10n.inboxRefreshFailed,
+          actionLabel: context.l10n.commonRetry,
+          onAction: pickerNotifier.retryRecentCandidates,
+        );
+      }
       return Center(
         child: EmptyStateWidget(
           icon: Icons.people_outline_rounded,
@@ -265,9 +280,13 @@ class _CreateGroupMembersScreenState
     PeoplePickerState state,
     Set<int> selectedIds,
     CreateGroupController groupNotifier,
+    PeoplePickerController pickerNotifier,
     ColorScheme scheme,
     TextTheme textTheme,
   ) {
+    if (state.isSearching && state.searchResults.isEmpty) {
+      return const Center(child: AppLoadingIndicator());
+    }
     if (state.searchResults.isNotEmpty) {
       return ListView.separated(
         padding: const EdgeInsets.symmetric(vertical: 8),
@@ -289,6 +308,16 @@ class _CreateGroupMembersScreenState
       );
     }
 
+    if (state.searchFailed) {
+      return EmptyStateWidget(
+        icon: Icons.error_outline_rounded,
+        iconColor: scheme.error,
+        title: context.l10n.inboxSearchFailed,
+        actionLabel: context.l10n.commonRetry,
+        onAction: pickerNotifier.retrySearch,
+      );
+    }
+
     return Center(
       child: EmptyStateWidget(
         icon: Icons.search_off_rounded,
@@ -300,10 +329,7 @@ class _CreateGroupMembersScreenState
 }
 
 class _SelectedMemberItem extends StatelessWidget {
-  const _SelectedMemberItem({
-    required this.candidate,
-    required this.onRemove,
-  });
+  const _SelectedMemberItem({required this.candidate, required this.onRemove});
 
   final MemberCandidate candidate;
   final VoidCallback onRemove;
@@ -417,11 +443,7 @@ class _MemberSelectionTile extends StatelessWidget {
           ),
         ),
         child: isSelected
-            ? Icon(
-                Icons.check_rounded,
-                size: 16,
-                color: scheme.onPrimary,
-              )
+            ? Icon(Icons.check_rounded, size: 16, color: scheme.onPrimary)
             : null,
       ),
     );

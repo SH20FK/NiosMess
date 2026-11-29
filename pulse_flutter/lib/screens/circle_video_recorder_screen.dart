@@ -1,18 +1,28 @@
 import 'dart:async';
 import 'dart:math' as math;
 import 'package:camera/camera.dart';
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pulse_flutter/core/motion/m3_motion.dart';
 import 'package:pulse_flutter/core/localization/l10n.dart';
 import 'package:pulse_flutter/core/motion/m3_spring_constants.dart';
+import 'package:pulse_flutter/core/utils/app_toast.dart';
 import 'package:pulse_flutter/core/utils/haptic_service.dart';
 import 'package:pulse_flutter/providers/ui_settings_provider.dart';
+import 'package:pulse_flutter/services/permission_service.dart';
 import 'package:pulse_flutter/widgets/pulse_loading_indicator.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Maximum recording duration for circle video (60 seconds).
 const int _kMaxRecordSeconds = 60;
+
+/// Why the live camera preview is not available.
+///
+/// A denied permission is fixed in system settings, while a busy camera is
+/// fixed by closing the app that holds it. Both keep the screen open with a
+/// localized explanation and a retry action instead of popping the route.
+enum _RecorderFailure { permission, unavailable }
 
 class CircleVideoRecorderScreen extends ConsumerStatefulWidget {
   const CircleVideoRecorderScreen({this.autoStart = false, super.key});
@@ -36,6 +46,8 @@ class _CircleVideoRecorderScreenState
   bool _isSwitchingCamera = false;
   bool _isRecording = false;
   bool _initialized = false;
+  bool _initInFlight = false;
+  _RecorderFailure? _failure;
   Timer? _recordingTimer;
   int _elapsedSec = 0;
   bool _motionAllowed = false;
@@ -93,8 +105,7 @@ class _CircleVideoRecorderScreenState
   void didChangeDependencies() {
     super.didChangeDependencies();
     _motionAllowed =
-        !context.reduceMotion &&
-        TickerMode.valuesOf(context).enabled;
+        !context.reduceMotion && TickerMode.valuesOf(context).enabled;
     _syncPulse();
   }
 
@@ -108,12 +119,31 @@ class _CircleVideoRecorderScreenState
   }
 
   Future<void> _initCamera() async {
+    if (_initInFlight) return;
+    _initInFlight = true;
+
+    if (mounted) {
+      setState(() {
+        _failure = null;
+        _initialized = false;
+      });
+      _scrimController.forward();
+    }
+
     try {
-      _availableCameras = await availableCameras();
-      if (_availableCameras.isEmpty) {
-        if (mounted) Navigator.of(context).pop();
+      if (!await _ensureCameraPermissions()) {
+        _showFailure(_RecorderFailure.permission);
         return;
       }
+      if (!mounted) return;
+
+      final List<CameraDescription> cameras = await availableCameras();
+      if (!mounted) return;
+      if (cameras.isEmpty) {
+        _showFailure(_RecorderFailure.unavailable);
+        return;
+      }
+      _availableCameras = cameras;
 
       final SharedPreferences prefs = await SharedPreferences.getInstance();
       final String? savedLens = prefs.getString(_kCameraLensPrefKey);
@@ -131,29 +161,104 @@ class _CircleVideoRecorderScreenState
 
       _currentLensDirection = defaultCam.lensDirection;
 
-      _controller = CameraController(
+      // A retry replaces whatever the previous attempt left behind.
+      final CameraController? previous = _controller;
+      _controller = null;
+      await previous?.dispose();
+      if (!mounted) return;
+
+      final CameraController controller = CameraController(
         defaultCam,
         ResolutionPreset.high,
         enableAudio: true,
         imageFormatGroup: ImageFormatGroup.jpeg,
       );
+      _controller = controller;
 
-      await _controller!.initialize();
-
-      if (mounted) {
-        setState(() => _initialized = true);
-        _scrimController.forward();
-
-        if (widget.autoStart) {
-          // Small delay for smooth animation before auto-start
-          Future<void>.delayed(const Duration(milliseconds: 350), () {
-            if (mounted && !_isRecording) _startRecording();
-          });
-        }
+      await controller.initialize();
+      if (!mounted) {
+        // The screen went away during init: release the camera instead of
+        // leaving a live controller behind.
+        unawaited(controller.dispose());
+        _controller = null;
+        return;
       }
-    } catch (_) {
-      if (mounted) Navigator.of(context).pop();
+
+      setState(() => _initialized = true);
+      _scrimController.forward();
+
+      if (widget.autoStart) {
+        // Small delay for smooth animation before auto-start
+        Future<void>.delayed(const Duration(milliseconds: 350), () {
+          if (mounted && !_isRecording) _startRecording();
+        });
+      }
+    } on CameraException catch (e) {
+      debugPrint(
+        '[CircleVideoRecorder] Camera init failed: ${e.code} ${e.description}',
+      );
+      _showFailure(
+        _isCameraPermissionCode(e.code)
+            ? _RecorderFailure.permission
+            : _RecorderFailure.unavailable,
+      );
+    } catch (e) {
+      debugPrint('[CircleVideoRecorder] Camera init failed: $e');
+      _showFailure(_RecorderFailure.unavailable);
+    } finally {
+      _initInFlight = false;
     }
+  }
+
+  /// Asks for the runtime permissions the circle recorder needs.
+  ///
+  /// Desktop systems gate camera and microphone in their own settings instead
+  /// of a runtime prompt, so asking there would report a denial the user
+  /// cannot grant from the app; the camera error path covers that case.
+  Future<bool> _ensureCameraPermissions() async {
+    if (kIsWeb) return true;
+    final TargetPlatform platform = defaultTargetPlatform;
+    final bool hasRuntimePrompt =
+        platform == TargetPlatform.android ||
+        platform == TargetPlatform.iOS ||
+        platform == TargetPlatform.macOS;
+    if (!hasRuntimePrompt) return true;
+
+    try {
+      // A video message carries sound, so both camera and microphone are
+      // required. The service opens app settings after a permanent denial.
+      return await PermissionService().requestCallPermissions(video: true);
+    } catch (e) {
+      debugPrint('[CircleVideoRecorder] Permission request failed: $e');
+      return false;
+    }
+  }
+
+  static bool _isCameraPermissionCode(String code) {
+    final String lower = code.toLowerCase();
+    return lower.contains('accessdenied') || lower.contains('accessrestricted');
+  }
+
+  void _showFailure(_RecorderFailure failure) {
+    _recordingTimer?.cancel();
+    _recordingTimer = null;
+    _pulseController.stop();
+    _pulseController.value = 0;
+    _progressController.stop();
+    _progressController.value = 0;
+    _elapsedSec = 0;
+
+    final CameraController? controller = _controller;
+    _controller = null;
+    unawaited(controller?.dispose());
+
+    if (!mounted) return;
+    setState(() {
+      _isRecording = false;
+      _initialized = false;
+      _failure = failure;
+    });
+    _scrimController.forward();
   }
 
   Future<void> _startRecording() async {
@@ -178,8 +283,21 @@ class _CircleVideoRecorderScreenState
           }
         });
       }
-    } catch (_) {
-      // Camera may not support recording
+    } catch (e) {
+      // The camera refused to record (audio in use, camera revoked): say so
+      // instead of leaving the idle button looking like a dead tap.
+      debugPrint('[CircleVideoRecorder] Start recording failed: $e');
+      _recordingTimer?.cancel();
+      _recordingTimer = null;
+      _progressController.stop();
+      _progressController.value = 0;
+      if (!mounted) return;
+      setState(() {
+        _isRecording = false;
+        _elapsedSec = 0;
+      });
+      _syncPulse();
+      AppToast.showError(context, context.l10n.mediaCircleRecordFailed);
     }
   }
 
@@ -198,8 +316,18 @@ class _CircleVideoRecorderScreenState
       if (mounted) {
         Navigator.of(context).pop(video.path);
       }
-    } catch (_) {
-      if (mounted) Navigator.of(context).pop();
+    } catch (e) {
+      // Never close with a null result here: that hides the lost recording
+      // behind a screen the user thinks saved it.
+      debugPrint('[CircleVideoRecorder] Stop recording failed: $e');
+      _progressController.value = 0;
+      if (!mounted) return;
+      setState(() {
+        _isRecording = false;
+        _elapsedSec = 0;
+      });
+      _syncPulse();
+      AppToast.showError(context, context.l10n.mediaCircleVideoSaveFailed);
     }
   }
 
@@ -298,6 +426,16 @@ class _CircleVideoRecorderScreenState
 
   @override
   Widget build(BuildContext context) {
+    final _RecorderFailure? failure = _failure;
+    if (failure != null) {
+      return _RecorderFailureView(
+        failure: failure,
+        scrim: _scrimAnim,
+        onRetry: _initCamera,
+        onClose: _cancelAndPop,
+      );
+    }
+
     final ColorScheme scheme = Theme.of(context).colorScheme;
     final TextTheme textTheme = Theme.of(context).textTheme;
     final media = MediaQuery.of(context);
@@ -562,80 +700,82 @@ class _CircleVideoRecorderScreenState
                 ),
 
                 // ── Bottom controls (Screen Bottom with SafeArea) ──
-                Positioned(
-                  bottom: MediaQuery.of(context).padding.bottom + 32,
-                  left: 0,
-                  right: 0,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: <Widget>[
-                      // Controls row: [SizedBox spacer, Record/Stop button, Flip button]
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 48),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: <Widget>[
-                            // Left spacer to symmetrically balance right flip button
-                            const SizedBox(width: 48, height: 48),
+                // Hidden until the preview is live: a record button that does
+                // nothing while the camera initializes reads as broken.
+                if (_initialized)
+                  Positioned(
+                    bottom: MediaQuery.of(context).padding.bottom + 32,
+                    left: 0,
+                    right: 0,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        // Controls row: [SizedBox spacer, Record/Stop button, Flip button]
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 48),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: <Widget>[
+                              // Left spacer to symmetrically balance right flip button
+                              const SizedBox(width: 48, height: 48),
 
-                            // Record / Stop button
-                            Tooltip(
-                              message: _isRecording
-                                  ? context.l10n.mediaRecordStop
-                                  : context.l10n.mediaRecordStart,
-                              child: Semantics(
-                                button: true,
-                                label: _isRecording
+                              // Record / Stop button
+                              Tooltip(
+                                message: _isRecording
                                     ? context.l10n.mediaRecordStop
                                     : context.l10n.mediaRecordStart,
-                                child: GestureDetector(
-                                  onTap: _isRecording
-                                      ? _stopRecording
-                                      : _startRecording,
-                                  child: SizedBox(
-                                    width: 80,
-                                    height: 80,
-                                    child: AnimatedBuilder(
-                                      animation: _pulseAnim,
-                                      builder: (context, child) =>
-                                          Transform.scale(
-                                            scale: _isRecording
-                                                ? _pulseAnim.value
-                                                : 1,
-                                            child: child,
+                                child: Semantics(
+                                  button: true,
+                                  label: _isRecording
+                                      ? context.l10n.mediaRecordStop
+                                      : context.l10n.mediaRecordStart,
+                                  child: GestureDetector(
+                                    onTap: _isRecording
+                                        ? _stopRecording
+                                        : _startRecording,
+                                    child: SizedBox(
+                                      width: 80,
+                                      height: 80,
+                                      child: AnimatedBuilder(
+                                        animation: _pulseAnim,
+                                        builder: (context, child) =>
+                                            Transform.scale(
+                                              scale: _isRecording
+                                                  ? _pulseAnim.value
+                                                  : 1,
+                                              child: child,
+                                            ),
+                                        child: AnimatedContainer(
+                                          duration: context.reduceMotion
+                                              ? Duration.zero
+                                              : M3Durations.short3,
+                                          curve: M3SpringCurves.expressiveDecel,
+                                          decoration: BoxDecoration(
+                                            color: _isRecording
+                                                ? scheme.errorContainer
+                                                : scheme.primaryContainer,
+                                            borderRadius: BorderRadius.circular(
+                                              _isRecording ? 26 : 40,
+                                            ),
                                           ),
-                                      child: AnimatedContainer(
-                                        duration:
-                                            context.reduceMotion
-                                            ? Duration.zero
-                                            : M3Durations.short3,
-                                        curve: M3SpringCurves.expressiveDecel,
-                                        decoration: BoxDecoration(
-                                          color: _isRecording
-                                              ? scheme.errorContainer
-                                              : scheme.primaryContainer,
-                                          borderRadius: BorderRadius.circular(
-                                            _isRecording ? 26 : 40,
-                                          ),
-                                        ),
-                                        child: Center(
-                                          child: AnimatedContainer(
-                                            duration:
-                                                context.reduceMotion
-                                                ? Duration.zero
-                                                : M3Durations.short3,
-                                            curve:
-                                                M3SpringCurves.expressiveDecel,
-                                            width: _isRecording ? 26 : 36,
-                                            height: _isRecording ? 26 : 36,
-                                            decoration: BoxDecoration(
-                                              color: _isRecording
-                                                  ? scheme.error
-                                                  : scheme.primary,
-                                              borderRadius:
-                                                  BorderRadius.circular(
-                                                    _isRecording ? 7 : 18,
-                                                  ),
+                                          child: Center(
+                                            child: AnimatedContainer(
+                                              duration: context.reduceMotion
+                                                  ? Duration.zero
+                                                  : M3Durations.short3,
+                                              curve: M3SpringCurves
+                                                  .expressiveDecel,
+                                              width: _isRecording ? 26 : 36,
+                                              height: _isRecording ? 26 : 36,
+                                              decoration: BoxDecoration(
+                                                color: _isRecording
+                                                    ? scheme.error
+                                                    : scheme.primary,
+                                                borderRadius:
+                                                    BorderRadius.circular(
+                                                      _isRecording ? 7 : 18,
+                                                    ),
+                                              ),
                                             ),
                                           ),
                                         ),
@@ -644,34 +784,185 @@ class _CircleVideoRecorderScreenState
                                   ),
                                 ),
                               ),
-                            ),
 
-                            // Flip camera button right next to user's thumb
-                            _CircleButton(
-                              icon: Icons.cameraswitch_rounded,
-                              tooltip: context.l10n.mediaViewerFlipCamera,
-                              onTap: _switchCamera,
-                              scheme: scheme,
-                              size: 48,
-                              iconSize: 24,
+                              // Flip camera button right next to user's thumb
+                              _CircleButton(
+                                icon: Icons.cameraswitch_rounded,
+                                tooltip: context.l10n.mediaViewerFlipCamera,
+                                onTap: _switchCamera,
+                                scheme: scheme,
+                                size: 48,
+                                iconSize: 24,
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        // Hint text
+                        Text(
+                          _isRecording
+                              ? context.l10n.mediaViewerRecording
+                              : context.l10n.mediaRecordStart,
+                          maxLines: 2,
+                          textAlign: TextAlign.center,
+                          style: textTheme.bodySmall?.copyWith(
+                            color: scheme.onSurface.withValues(alpha: 0.70),
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ── Failure view: localized reason + retry, never a silent pop ──
+class _RecorderFailureView extends StatelessWidget {
+  const _RecorderFailureView({
+    required this.failure,
+    required this.scrim,
+    required this.onRetry,
+    required this.onClose,
+  });
+
+  final _RecorderFailure failure;
+  final Animation<double> scrim;
+  final VoidCallback onRetry;
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final TextTheme textTheme = Theme.of(context).textTheme;
+    final bool permission = failure == _RecorderFailure.permission;
+    final String title = permission
+        ? context.l10n.mediaCircleCameraPermissionTitle
+        : context.l10n.mediaCircleCameraUnavailableTitle;
+    final String body = permission
+        ? context.l10n.mediaCircleCameraPermissionBody
+        : context.l10n.mediaCircleCameraUnavailableBody;
+
+    return Scaffold(
+      backgroundColor: Colors.transparent,
+      body: FadeTransition(
+        opacity: scrim,
+        child: Container(
+          width: double.infinity,
+          height: double.infinity,
+          color: scheme.surface,
+          child: SafeArea(
+            child: Stack(
+              children: <Widget>[
+                Positioned.fill(
+                  child: LayoutBuilder(
+                    builder:
+                        (BuildContext context, BoxConstraints constraints) {
+                          return SingleChildScrollView(
+                            padding: const EdgeInsets.fromLTRB(24, 96, 24, 40),
+                            child: ConstrainedBox(
+                              constraints: BoxConstraints(
+                                minHeight: math.max(
+                                  0.0,
+                                  constraints.maxHeight - 136,
+                                ),
+                              ),
+                              child: Center(
+                                child: ConstrainedBox(
+                                  constraints: const BoxConstraints(
+                                    maxWidth: 420,
+                                  ),
+                                  child: Container(
+                                    key: const ValueKey<String>(
+                                      'circle_recorder_failure',
+                                    ),
+                                    padding: const EdgeInsets.fromLTRB(
+                                      24,
+                                      28,
+                                      24,
+                                      24,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: scheme.surfaceContainerHigh,
+                                      borderRadius: BorderRadius.circular(28),
+                                    ),
+                                    child: Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: <Widget>[
+                                        Container(
+                                          width: 56,
+                                          height: 56,
+                                          decoration: BoxDecoration(
+                                            color: scheme.errorContainer,
+                                            borderRadius: BorderRadius.circular(
+                                              18,
+                                            ),
+                                          ),
+                                          child: Icon(
+                                            permission
+                                                ? Icons.no_photography_rounded
+                                                : Icons.videocam_off_rounded,
+                                            size: 28,
+                                            color: scheme.onErrorContainer,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 18),
+                                        Text(
+                                          title,
+                                          textAlign: TextAlign.center,
+                                          style: textTheme.titleMedium
+                                              ?.copyWith(
+                                                color: scheme.onSurface,
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                        ),
+                                        const SizedBox(height: 8),
+                                        Text(
+                                          body,
+                                          textAlign: TextAlign.center,
+                                          style: textTheme.bodyMedium?.copyWith(
+                                            color: scheme.onSurfaceVariant,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 20),
+                                        FilledButton.icon(
+                                          key: const ValueKey<String>(
+                                            'circle_recorder_retry',
+                                          ),
+                                          onPressed: onRetry,
+                                          icon: const Icon(
+                                            Icons.refresh_rounded,
+                                            size: 18,
+                                          ),
+                                          label: Text(
+                                            context.l10n.mediaCircleCameraRetry,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
                             ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-                      // Hint text
-                      Text(
-                        _isRecording
-                            ? context.l10n.mediaViewerRecording
-                            : context.l10n.mediaRecordStart,
-                        maxLines: 2,
-                        textAlign: TextAlign.center,
-                        style: textTheme.bodySmall?.copyWith(
-                          color: scheme.onSurface.withValues(alpha: 0.70),
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                    ],
+                          );
+                        },
+                  ),
+                ),
+                Positioned(
+                  top: 8,
+                  left: 16,
+                  child: _CircleButton(
+                    icon: Icons.close_rounded,
+                    tooltip: MaterialLocalizations.of(
+                      context,
+                    ).closeButtonTooltip,
+                    onTap: onClose,
+                    scheme: scheme,
                   ),
                 ),
               ],
