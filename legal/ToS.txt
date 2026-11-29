@@ -20,7 +20,7 @@ NiosMess is an online messenger available at ni-os.ru and through its official c
 - audio and video calls;
 - reactions, stickers and **custom emoji** (including emoji packs);
 - **NiosAI Lite**, the built-in AI assistant, reachable by the `@ai` / `@nios_ai` mention or in a direct chat with the bot;
-- the **Bot API**, which lets developers create bots with commands, inline keyboards and callback buttons;
+- the **Bot API**, which lets developers create bots with commands, inline keyboards and callback buttons, as well as **Mini Apps** running inside a sandboxed E2EE container;
 - **Nios+**, an optional paid subscription with higher limits;
 - **Nios ID**, the account and sign-in system used by NiosMess;
 - profile, session, privacy and security management;
@@ -182,6 +182,17 @@ Developers may create **official bots only through @BotCreator** and the officia
 - collect and use User data only as needed for the bot's function and in accordance with applicable law.
 
 The Administration may limit, suspend or remove any bot, and may restrict its developer's account, for violations. Bots created by third parties are not operated or endorsed by NiosMess.
+
+### 7.1. Mini Apps
+
+Bots may provide **Mini Apps** — interactive web experiences delivered over an end-to-end encrypted tunnel and executed inside a strict client-side sandbox. In addition to the general bot rules above, Mini App developers must:
+
+- not attempt to bypass, weaken or probe the Mini App sandbox, Content Security Policy, or the `NiosApp` bridge, and must not exfiltrate user IP addresses or device identifiers;
+- open external links only through the built-in NiosMess proxy with explicit user confirmation, and never disguise external pages or phishing forms as official NiosMess or NiosID screens;
+- not collect passwords, verification/authenticator codes, payment credentials, or personal data beyond what is strictly necessary and clearly disclosed to the User;
+- not distribute malware, deceptive monetization, illegal content, or automated spam through a Mini App.
+
+Third-party Mini Apps are provided by their respective developers and are not endorsed by NiosMess. Users can report any Mini App directly from its menu; the Administration may immediately disable, delist or block any Mini App and restrict its developer's account upon receiving reports or detecting violations.
 
 ## 8. NIOS+ SUBSCRIPTION AND PAYMENTS
 
