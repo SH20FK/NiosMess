@@ -1,150 +1,67 @@
-# PRIVACY AND PERSONAL DATA PROCESSING POLICY OF THE "NIOSMESS" SERVICE
+# Privacy Policy
 
-**Effective Date: September 19, 2026**
+**Version dated November 29, 2026**
 
-This Privacy Policy (the **"Policy"**) explains how the administration of the NiosMess service (the **"Operator"**, **"we"**, **"us"**) collects, uses, stores, shares and protects the personal data of users of NiosMess (the **"Service"**, the **"Messenger"**) in accordance with the EU General Data Protection Regulation (GDPR) and other applicable data protection laws. It should be read together with the NiosMess Terms of Service.
+This policy covers NiosMess, Nios ID, NiosGram, NiosAI and the API. Contact [niosmess@gmail.com](mailto:niosmess@gmail.com) with privacy requests.
 
-## 1. Terms and Definitions
+## Data and purposes
 
-**Operator** — the Administration of the NiosMess Service, which determines the purposes and means of processing personal data.
+We process account identifiers, email, profile and settings, device and session details, IP addresses, technical logs, message metadata, reports and support requests for account operation, delivery, security and support. Messages and files are processed according to the chosen chat mode; public content is visible to others. Subscription records may include status, duration, activation and limits; payment details may be handled by a third-party seller or payment provider.
 
-**User** — any individual who has an account in the Messenger and uses its features.
+When you use NiosAI, prompts, selected context and attachments may be sent to external AI and search providers. A further model may review generated output. Relevant history, outputs, files and technical records may be retained for functionality, safety and allowance accounting. Do not submit sensitive data unless you are willing for it to be processed in this way.
 
-**Personal Data (PD)** — any information relating to an identified or identifiable natural person.
+## Encryption
 
-**End-to-End Encryption (E2EE)** — a method of transmission in which only the participants' devices can read the messages. It is used in Secret Chats only.
+End-to-end encryption applies to secret chats and supported ordinary one-to-one chats in the relevant modes, subject to the client, devices and key management. Metadata, public content, bot interactions, AI requests and evidence submitted in reports may be processed by the server. Protection cannot eliminate every risk, including access to an unlocked device.
 
-**Server-side encryption** — encryption of stored data where the keys are held by the Operator. This is what protects regular (non-secret) chats.
+## Legal grounds and recipients
 
-## 2. Legal Basis for Processing
+Depending on the feature and applicable law, processing may be necessary for a contract, a legal obligation or legitimate security interests, or based on separate consent. Consent is used where required and may be withdrawn; continued use alone does not replace separately required consent.
 
-We process personal data on these grounds:
+Hosting, email, notification, AI, search, communications and payment providers may receive information necessary for their services. Other users receive what you share. Transfers may occur outside your country or the EEA. Applicable legal transfer grounds and safeguards are required; contact support for information about a particular transfer.
 
-- **Consent** of the User, expressed by an affirmative action (ticking the box at registration), and for optional data such as a phone number or birthday that you choose to add.
-- **Performance of a contract** — the Terms of Service to which you are a party (providing the Messenger, Nios+ and related features).
-- **Legitimate interests** of the Operator — preventing fraud and abuse, ensuring the security and stability of the Service, and handling reports.
-- **Legal obligation** — where we must keep or disclose data under applicable law.
+## Retention and rights
 
-## 3. Personal Data We Process
+Retention depends on service functionality, security, legal requirements and disputes, and may differ for history, files, backups, logs and accounts. Supported chat attachments normally expire three days after sending; if the sender had NiosPlus when sending, they expire three days after first recipient read, or 14 days after sending if unread. A background process performs deletion and may run later. This rule does not apply to avatars, post media, stickers or registered custom emoji. Device copies and service backups may be retained separately.
 
-### 3.1. Data you provide
+Deletion requests are subject to applicable exceptions and backup retention. Where applicable, you may seek access, correction, erasure, restriction or portability, object to processing, withdraw consent prospectively, and complain to a data protection authority. Withdrawal does not invalidate processing based on another lawful ground. Reasonable verification may be requested to protect the account.
 
-- email address (required for registration and verification);
-- username and display name;
-- password, stored only as a hash;
-- profile description ("About me" / Bio), avatar (image or short video), status emoji, and optionally a phone number, birthday and working hours, if you choose to add them;
-- messages, posts, comments, reactions, files, voice and video messages and other media you send or publish;
-- custom emoji and emoji packs you upload;
-- content you send to NiosAI Lite (see Section 3.4);
-- reports and support requests you submit.
+We will provide notice of material changes as required by law. The current version is published here.
 
-### 3.2. Data generated by using the Service
+# Политика конфиденциальности
 
-- account identifier (username, internal user ID and Nios ID);
-- account state: verified, two-factor authentication enabled, frozen, banned, spamblock and its reason and duration, pending deletion;
-- Nios+ status: trial used, expiry date, grace period;
-- chat memberships, contact and block lists, privacy settings, subscriptions to channels;
-- AI usage counters (characters used in the current window);
-- verification and 2FA codes, kept temporarily;
-- public encryption keys of your devices and sessions (for Secret Chats).
+**Редакция от 29 ноября 2026 года**
 
-### 3.3. Technical data
+Документ описывает обработку данных при использовании NiosMess, Nios ID, NiosGram, NiosAI и API. По вопросам данных и прав обратитесь: [niosmess@gmail.com](mailto:niosmess@gmail.com).
 
-- for each session: device type and model, operating system and app or browser information, IP address, session creation and last-activity time, and session expiry;
-- push-notification tokens (Firebase Cloud Messaging) so that notifications can reach your device;
-- cookies and local storage technologies (LocalStorage, IndexedDB) in the web client, used to keep you signed in, remember interface settings and keep the Service secure;
-- for audio and video calls, connection metadata required to set up the call (signalling data and network addresses). Call audio and video are exchanged directly between participants or relayed through our TURN server when a direct connection is impossible; **we do not record calls**.
+## Какие данные и зачем
 
-### 3.4. NiosAI Lite
+Для аккаунта и работы сервиса обрабатываются идентификаторы, email, имя, профиль, настройки, сведения об устройствах и сессиях, IP-адреса, технические журналы, метаданные сообщений, жалобы и обращения. Для доставки и показа функций обрабатываются сообщения и файлы в форме, соответствующей режиму чата; публичные материалы доступны другим пользователям. При подписке обрабатываются статус, срок, сведения активации и ограничения; платёжные реквизиты могут обрабатываться сторонним продавцом или платёжной площадкой.
 
-When you use NiosAI Lite, the text you send, the instructions attached to it and short recent conversation context for that chat are transmitted to a third-party AI provider (currently Polza.ai, which routes the request to a language model) to generate a reply. The provider processes this data under its own terms. Short conversation context is kept only in the Service's temporary memory (a few recent turns per chat), is cleared on request, and is lost when the Service restarts. Do not send sensitive information to NiosAI.
+Обращаясь к NiosAI, вы передаёте текст, выбранный контекст и вложения для генерации, а при использовании поиска — поисковые запросы. Сервис может передавать эти данные внешним поставщикам ИИ и поиска; для проверки ответа может использоваться дополнительная модель. Ответы, история, файлы и технические сведения могут храниться для работы функции, безопасности и учёта лимитов. Не отправляйте конфиденциальные данные, если не готовы к такой обработке.
 
-### 3.5. Payments
+## Шифрование
 
-Nios+ payments are handled by a third-party payment provider (currently YooMoney). We receive confirmation of payment and its status; we do not receive or store your full card details.
+В секретных чатах и поддерживаемых обычных личных чатах применяется сквозное шифрование в соответствующем режиме. Его действие зависит от клиента, устройств и управления ключами. Метаданные, публичные материалы, чаты с ботами и запросы к ИИ могут обрабатываться сервером. Данные, которые пользователь прикладывает к жалобе, доступны для её рассмотрения. Ни один способ защиты не устраняет все риски, включая доступ к разблокированному устройству.
 
-### 3.6. What we do not collect
+## Правовые основания
 
-We do not use advertising trackers, we do not sell personal data, and we do not build advertising profiles.
+В зависимости от функции и применимого права обработка может быть необходима для исполнения договора, соблюдения закона, законных интересов безопасности и предотвращения злоупотреблений либо основываться на отдельном согласии. Согласие используется там, где оно действительно требуется и может быть свободно отозвано; продолжение пользования само по себе не заменяет обязательное отдельное согласие.
 
-## 4. Regular Chats and Secret Chats
+## Получатели и трансграничная передача
 
-**Regular chats** (private chats, groups, channels) are encrypted in transit and stored encrypted on our servers with server-side keys held by the Operator. This is **not** end-to-end encryption, so the Operator has the technical ability to access their content. We do this only where reasonably necessary to operate and secure the Service, investigate reports and abuse, protect users, or comply with law.
+Данные могут получать провайдеры хостинга, связи, электронной почты, push-уведомлений, поиска, ИИ и платежей в объёме, необходимом для соответствующей функции; другие пользователи получают то, что вы им отправляете или публикуете. Раскрытие возможно при наличии законного основания. В зависимости от поставщика обработка может происходить за пределами вашей страны и ЕЭЗ. Для международных передач применяются основания и меры защиты, требуемые применимым правом; сведения о конкретной передаче можно запросить через поддержку.
 
-**Secret Chats** use end-to-end encryption. We handle Secret Chat messages only as encrypted data that we pass between devices. Decryption keys are held on your devices, and we do not have the technical ability to read the content from data stored on our servers. Non-content technical data (such as participants, timing and message size) is still necessary for delivery and abuse prevention. Secret Chat content cannot be recovered by us if you lose your keys.
+## Хранение и удаление
 
-## 5. Purposes of Processing
+Данные хранятся в течение времени, необходимого для функций сервиса, безопасности, соблюдения закона и разрешения споров. Сроки могут различаться для истории, файлов, резервных копий, журналов и учётных записей. Для поддерживаемых вложений в чатах срок обычно составляет три дня с отправки; для отправителя с NiosPlus на момент отправки — три дня после первого прочтения получателем либо 14 дней с отправки, если сообщение не прочитано. Удаление выполняется фоновым процессом и может происходить с задержкой. Аватары, материалы постов, стикеры и зарегистрированные кастомные эмодзи не удаляются по этому правилу. Локальные копии на устройствах и резервные копии сервиса могут храниться отдельно.
 
-We process personal data only to:
+Удаление аккаунта или запрос на удаление обрабатывается с учётом применимых исключений; отдельные записи и резервные копии могут сохраняться до истечения соответствующего срока. Не обещаем немедленное удаление всех копий.
 
-- register and identify you and let you sign in;
-- provide the core Messenger features: delivering messages, groups and channels, NiosGram, files and media, calls, custom emoji, bots;
-- provide NiosAI Lite and apply its usage limits;
-- provide Nios+ and process payment status and limits;
-- secure accounts, including sending verification and two-factor authentication codes, detecting suspicious sign-ins and managing sessions;
-- moderate content and enforce the Terms of Service (spamblock, freeze, ban), including handling reports;
-- provide technical support, including for frozen accounts;
-- send service notifications and push notifications;
-- comply with legal obligations.
+## Ваши права
 
-## 6. Public Content and Visibility
+В случаях, предусмотренных применимым законом, вы можете запросить доступ, исправление, удаление, ограничение обработки или перенос данных, возразить против обработки и отозвать согласие на будущее. Также можно обратиться в надзорный орган по защите данных. Отзыв согласия не отменяет обработку, основанную на другом законном основании. Для защиты аккаунта мы можем запросить разумное подтверждение полномочий.
 
-Content you publish in public places, including public NiosGram posts, public channels and groups, public custom emoji packs, and your public profile (username, display name, bio, avatar), can be seen by other Users and, for public NiosGram posts shown on the public web page, by people without an account. Messages in a group or channel are visible to its members. Your privacy settings control who can see certain profile details. Once others have seen or copied public content, we cannot control what they do with it.
+## Изменения
 
-## 7. Storage, Location and Retention
-
-**7.1. Location.** Personal data is hosted and processed on servers located in **Germany (European Union)**, operated by the Operator.
-
-**7.2. Retention.** We keep personal data in a form that identifies you no longer than necessary for the purposes above:
-
-- account and profile data — while your account exists;
-- messages and media — until you or the chat deletes them, or your account is deleted;
-- session data — while the session is active, and until it expires or is ended;
-- verification codes — temporarily, until they expire;
-- moderation and security records — as long as needed to enforce the Terms, prevent repeat abuse and meet legal obligations.
-
-**7.3. Backups.** We make regular backups for reliability. Data that has been deleted from the live Service can remain in backup copies until those backups are overwritten or removed, and it is not used for any other purpose.
-
-**7.4. Deletion.** You can request account deletion in the Service (you must first cancel an active Nios+ subscription). The account then enters a **31-day grace period** during which deletion is pending and you can cancel it. If you do not cancel, the account and the personal data linked to it (profile, messages you sent, media, reactions, posts, comments, sessions, blocks and privacy rules, subscriptions, notification tokens and related records) are permanently deleted, except where longer retention is required by law, and subject to Section 7.3. Content you posted in other people's chats may remain visible to them in the form of their own copies.
-
-## 8. Sharing and International Transfers
-
-**8.1.** We do not sell your personal data and do not transfer it to third parties without a legal basis, except:
-
-- **service providers** who process data on our behalf to run the Service: push-notification delivery (Firebase Cloud Messaging), email delivery for verification codes, AI processing (Polza.ai and the model providers it uses), and payment processing (YooMoney);
-- **other Users**, to the extent you make information visible to them (Section 6);
-- **authorities**, when required by applicable law or in response to a lawful request from a competent authority;
-- **successors**, in the event of a restructuring, merger or transfer of the Service, subject to applicable law.
-
-**8.2.** Some providers may process data outside the European Economic Area (for example Firebase, which is operated by Google). Any such transfer is carried out in accordance with applicable law, using an adequacy decision, Standard Contractual Clauses or other appropriate safeguards.
-
-## 9. Your Rights
-
-Under the GDPR you have the right to:
-
-- **access** your personal data and receive a copy;
-- **rectify** inaccurate or incomplete data (much of it you can edit in your profile);
-- **erase** your data ("right to be forgotten"), for example by deleting your account (Section 7.4);
-- **restrict** processing in the cases provided by law;
-- **data portability**;
-- **object** to processing based on legitimate interests;
-- **withdraw consent** at any time, by contacting us. Withdrawal of consent does not affect earlier lawful processing, and because the Messenger cannot work without your account data, it leads to deletion of your account;
-- **lodge a complaint** with a supervisory data protection authority.
-
-To use these rights, write to niosmess@gmail.com. We may need to verify that the request comes from the account owner, and we will reply within the time limits set by applicable law.
-
-## 10. Children
-
-The Service is intended for people aged **13 and over** (or a higher age where the law requires it). We do not knowingly collect personal data of younger children. If you believe a child under the minimum age has an account, contact us and we will delete it.
-
-## 11. Security
-
-We use legal, organizational and technical measures to protect personal data against unauthorized or accidental access, destruction, alteration, blocking, copying, disclosure and other unlawful acts. These include encrypted connections, server-side encryption of stored messages, hashed passwords, end-to-end encryption for Secret Chats, optional two-factor authentication, and session controls that let you review and end sessions. No system is completely secure, and you are responsible for protecting your password, verification codes and devices.
-
-## 12. Amendments
-
-We may change this Policy. The new version takes effect when it is posted on the Service website and shows its own effective date, unless it states otherwise. For material changes we may notify you through the Service. Continued use after the change means you accept the new version; if you do not agree, you must stop using the Service and may delete your account.
-
-## 13. Contact Information
-
-For questions, requests to exercise your rights, withdrawal of consent, or information about the processing of personal data, contact the Operator by email: **niosmess@gmail.com**.
+При существенных изменениях мы предоставим уведомление в случаях и порядке, требуемых законом. Актуальная редакция публикуется на этой странице.

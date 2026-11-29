@@ -1,335 +1,81 @@
-# TERMS OF SERVICE
+# Terms of Service
 
-**Last Updated: September 19, 2026**
+**Version dated November 29, 2026**
 
-These Terms of Service (the **"Terms"**) govern the relationship between the administration and operator of NiosMess (**"NiosMess"**, **"Administration"**, **"we"**, **"us"**, **"our"**) and any person who accesses or uses NiosMess (**"User"**, **"you"**, **"your"**).
+These terms cover NiosMess, Nios ID, NiosGram, NiosAI, NiosPlus and related applications and APIs. Contact the service administration at [niosmess@gmail.com](mailto:niosmess@gmail.com). Before registering or purchasing, review these terms, the privacy policy and any terms of the third-party seller. By using the service after reviewing these terms, you accept them, including the dispute resolution provision, insofar as such acceptance is permitted by applicable law. Where law requires separate consent, it will be requested separately.
 
-By creating an account, accessing, or using NiosMess, you agree to be bound by these Terms. If you do not agree, you must not use the Service.
+## Account and acceptable use
 
-## 1. GENERAL PROVISIONS
+Users must be at least 13 years old (or the higher minimum age required by applicable local law); where required by law, a minor must obtain parental or guardian consent before registering or using the service. Some features require Nios ID. Protect your passwords, login codes and API keys; revoke compromised sessions or keys. Do not impersonate others, bypass security controls, send spam, commit fraud, distribute unlawful content or personal data, attack infrastructure, or infringe third-party rights. Automation of regular user accounts (userbots / self-bots) and bulk scraping, harvesting or mass indexing of public spaces, channels, chats, NiosGram posts or user profiles are strictly prohibited; automation is permitted only for official bot accounts through the Bot API. Report security issues privately to support.
 
-### 1.1. The Service
+## Content, anti-fraud and moderation
 
-NiosMess is an online messenger available at ni-os.ru and through its official clients. It includes:
+You retain rights in your content and authorise its storage, processing, transmission and display as necessary for features you choose, service security and legal obligations. Public content is visible to others. Automated local and server-side anti-fraud and moderation systems may scan public content, behavioral patterns and user reports to detect spam, phishing, automated abuse and severe violations. Reports may contain selected messages and related information. Accounts suspected of spam, userbot activity or abuse may be placed under temporary restrictions (spam-block, limiting messaging or public actions) or suspended; you may appeal restrictions or request review through NiosMess Support, and mandatory notice and appeal rights remain unaffected.
 
-- private one-to-one chats;
-- Secret Chats protected by end-to-end encryption (E2EE);
-- group chats and public or private channels;
-- **NiosGram**, a publication feed with posts, reactions and comments, with a public web view at ni-os.ru/niosgram;
-- file, media, voice and video-message sharing;
-- audio and video calls;
-- reactions, stickers and **custom emoji** (including emoji packs);
-- **NiosAI Lite**, the built-in AI assistant, reachable by the `@ai` / `@nios_ai` mention or in a direct chat with the bot;
-- the **Bot API**, which lets developers create bots with commands, inline keyboards and callback buttons, as well as **Mini Apps** running inside a sandboxed E2EE container;
-- **Nios+**, an optional paid subscription with higher limits;
-- **Nios ID**, the account and sign-in system used by NiosMess;
-- profile, session, privacy and security management;
-- other functionality introduced from time to time.
+## Encryption, calls and files
 
-Collectively, these are the **"Service."**
+Secret chats and supported ordinary one-to-one chats use end-to-end encryption in the relevant modes. Protection depends on the client, devices and key management. Public content, bot and AI interactions, metadata and material submitted in a report should not be treated as hidden from the server as end-to-end encrypted chat contents. Losing keys may make history inaccessible. Chat files may expire from server storage; device copies and synchronisation are not guaranteed.
 
-### 1.2. License
+Audio and video calls use WebRTC transport encryption (DTLS-SRTP). Calls may connect peer-to-peer (exposing network addresses to call participants) or route through NiosMess or user-selected TURN/relay servers, which process encrypted media packets and transport metadata to deliver the call. Bots participating in calls via the Voice Bot API may receive participants' audio and transmit it to external speech or AI providers.
 
-Subject to these Terms, the Administration grants you a limited, personal, non-exclusive, non-transferable, revocable right to use the Service for its intended purposes. This does not transfer ownership of NiosMess, its software, infrastructure, trademarks, design, source code or other intellectual property to you.
+## NiosAI, API and NiosPlus
 
-### 1.3. Eligibility and Age
+Prompts, attachments and context sent to NiosAI may be shared with external AI and search providers to provide the feature, process files and protect the service. Outputs can be incomplete or wrong and are not a substitute for professional advice. Do not submit data you lack the right to share. API credentials are secret; requests consume the applicable allowance. Queues and limits protect the service.
 
-You may use NiosMess only if you are legally permitted to enter into this agreement under the laws that apply to you. Users must be at least **13 years old**, or such higher age as applicable law requires. Where the law requires parental or guardian consent for a minor to use an online service, that consent must be obtained before use. The Administration may restrict or delete accounts it reasonably believes belong to persons below the minimum age.
+Subscription duration, price, features, charges and activation conditions are shown before purchase or by the seller. A third-party marketplace may handle payment, delivery and refunds under its own terms; mandatory consumer and refund rights remain unaffected.
 
-### 1.4. Regional Availability
+## Bots and Mini Apps
 
-The Administration may restrict or block access to the Service from certain countries or regions where required by law, sanctions, or operational or security considerations.
+Bots may provide Mini Apps delivered over an end-to-end encrypted tunnel and executed inside a client-side sandbox. Mini Apps receive only limited session context (basic user profile and theme) via the NiosApp bridge and have no access to private chats, contacts or local files unless explicitly submitted by the User. Developers are solely responsible for their Mini App's content, data processing and compliance with law, must not bypass or probe the sandbox, Content Security Policy, or bridge APIs, must not collect passwords, authenticator codes, payment details or IP addresses, must not impersonate NiosMess or Nios ID login prompts, and must open external links only through the NiosMess proxy with user confirmation. Users can report any Mini App from its menu; reports are sent to NiosAdmin moderation, and violating Mini Apps or developer accounts may be blocked immediately.
 
-### 1.5. Changes to the Service
+## Availability, changes and disputes
 
-NiosMess may add, modify, suspend, restrict, replace or remove any feature at any time. The Administration does not guarantee that any feature will remain available indefinitely. Significant changes may be announced in the Service or by other appropriate means.
+The service can experience interruptions and errors. Keep necessary copies and verify important information. Liability is limited only as far as applicable law permits; mandatory warranties and consumer rights are not excluded. Material changes will be notified as required by law, and specific consent will be requested where legally required.
 
-### 1.6. Changes to These Terms
+Where applicable law permits a choice of forum, the parties choose the courts of California, United States, for service-related disputes. This does not limit mandatory jurisdiction, a consumer's right to bring proceedings in their home courts where applicable, or other non-waivable rights. Support may be contacted before litigation, without restricting court access or mandatory time limits.
 
-The Administration may update these Terms. The current version shows the date of the latest revision. For material changes we may give notice in the Service. Continued use after updated Terms take effect means you accept them. If you do not agree, you must stop using the Service.
+# Условия использования NiosMess
 
-## 2. ACCOUNTS
+**Редакция от 29 ноября 2026 года**
 
-### 2.1. Registration
+Эти условия описывают использование NiosMess, Nios ID, NiosGram, NiosAI, NiosPlus и связанных приложений и API. Администрация сервиса доступна по адресу [niosmess@gmail.com](mailto:niosmess@gmail.com). До регистрации и оплаты ознакомьтесь с этими условиями, политикой конфиденциальности и условиями продавца, если покупка совершается на сторонней площадке. Используя сервис после ознакомления с условиями, вы подтверждаете их принятие, включая положение о рассмотрении споров, насколько такое принятие допускается применимым правом. Если закон требует отдельного согласия, оно запрашивается отдельно.
 
-Most features require an account. Registration uses an email address and a username, and may involve email verification codes. You agree to provide accurate information and not to register using information intended to impersonate another person or organization. Usernames are unique, and the Administration may reclaim, change or refuse usernames that are misleading, impersonating, offensive or infringing.
+## Аккаунт и доступ
 
-### 2.2. Account Security
+Сервисом могут пользоваться лица не моложе 13 лет (либо иного более высокого минимального возраста, установленного применимым законом); если закон требует согласия родителей или законного представителя, оно должно быть получено до начала использования. Для отдельных функций нужен Nios ID. Храните пароли, коды входа и API-ключи в тайне; при подозрении на компрометацию завершите чужие сессии, смените пароль или отзовите ключ. Не выдавайте себя за другого человека и не обходите ограничения безопасности.
 
-You are responsible for the security of your account, including passwords, verification and two-factor codes, active sessions, recovery information, authentication tokens and authorized devices. You must not knowingly give your credentials to unauthorized persons. If you suspect a compromise, terminate unknown sessions, change your credentials and contact NiosMess Support.
+## Разрешённое использование
 
-### 2.3. Ownership Verification
+Не используйте сервис для мошенничества, незаконного распространения персональных данных, материалов сексуального насилия над детьми, угроз, спама, вредоносного кода, атак на инфраструктуру или нарушения прав третьих лиц. Прямо запрещена автоматизация обычных пользовательских аккаунтов (юзерботы / self-bots), а также массовый парсинг, сбор и индексация публичных пространств, каналов, чатов, постов NiosGram и профилей пользователей; автоматизация допускается исключительно для официальных аккаунтов ботов через Bot API при соблюдении настоящих условий. По вопросам безопасности пишите на контактный адрес, не публикуя секреты и чужие данные.
 
-To recover, secure or unfreeze an account, the Administration may request information reasonably sufficient to verify ownership. Restoration is not guaranteed where ownership cannot be reliably established.
+## Контент, антифрод и модерация
 
-### 2.4. Account Transfer
+Права на ваш контент остаются за вами. Вы разрешаете техническое хранение, обработку, передачу и отображение контента в объёме, необходимом для выбранных функций, их защиты и исполнения закона. Публичные посты и комментарии видны другим согласно настройкам сервиса. Автоматические локальные и серверные системы антифрода и модерации могут анализировать публичный контент, поведенческие сигналы и жалобы для выявления спама, фишинга и юзерботов. Жалоба может содержать выбранное пользователем сообщение и сопутствующие сведения. При подозрении на спам или злоупотребления на аккаунт могут накладываться временные ограничения (спам-блок) или блокировка; обжаловать ограничения можно через поддержку NiosMess (Support), при этом обязательные права на уведомление и пересмотр сохраняются.
 
-Accounts may not be sold, rented, traded or transferred without the Administration's authorization. Accounts reasonably believed to have been transferred in violation of this section may be restricted.
+## Шифрование, звонки и файлы
 
-### 2.5. Bots
+Секретные чаты и поддерживаемые обычные личные чаты используют сквозное шифрование в доступных режимах; защита зависит от клиента, устройства, управления ключами и настроек. Публичные материалы, боты, обращения к NiosAI, метаданные и сведения, добровольно переданные в жалобе, не следует считать скрытыми от сервера как содержимое E2E-чата. Потеря ключей может привести к недоступности истории. Файлы чатов могут удаляться с сервера по срокам хранения; сохранение копий на устройствах и их синхронизация не гарантируются.
 
-A bot is an automated account created through the Bot API. The person who created a bot is responsible for it and for everything it does. Bots do not have NiosGram profiles. See Section 9 for bot rules.
+Аудио- и видеозвонки защищены транспортным шифрованием WebRTC (DTLS-SRTP). Соединение может устанавливаться напрямую между участниками (P2P) или через TURN/relay-серверы NiosMess либо серверы, выбранные пользователем NiosPlus, которые передают зашифрованные медиапакеты и транспортные метаданные. Голосовые боты, подключённые к звонку через Voice Bot API, могут получать аудиопоток участников и передавать его внешним провайдерам речи или ИИ.
 
-## 3. ACCEPTABLE USE
+## NiosAI и API
 
-You may use NiosMess only for lawful purposes and in accordance with these Terms. You may not use the Service to:
+Запросы, вложения и необходимый контекст, направленные NiosAI, могут передаваться внешним поставщикам ИИ и поиска для ответа, обработки файлов и обеспечения безопасности. Ответы автоматически генерируются, могут быть неполными или ошибочными и не заменяют профессиональную консультацию. Не отправляйте данные, на передачу которых у вас нет права. Для API требуется действующий доступ; ключ является секретом пользователя, а расходы учитываются в применимом лимите. Для защиты сервиса действуют ограничения и очереди.
 
-**Illegal activity.** Facilitate, organize, promote or materially assist illegal activity, including terrorism, violent extremism, unlawful weapons or narcotics trafficking, human trafficking, financial fraud, child sexual abuse or exploitation, distribution of child sexual abuse material (CSAM), or other conduct prohibited by applicable law.
+## NiosPlus и сторонняя оплата
 
-**Abuse and threats.** Make credible threats of serious violence, coordinate unlawful physical harm, or engage in targeted harassment.
+Срок, цена, возможности, ограничения, комиссии и правила активации показываются до покупки или на площадке продавца. Платёж, выдача ссылки и возврат могут обрабатываться сторонней площадкой согласно её условиям; это не отменяет обязательные права потребителя и применимые требования к возврату. Ограничения использования и доступность моделей могут меняться с уведомлением, когда оно требуется законом.
 
-**Fraud and impersonation.** Engage in phishing, scams, fraudulent schemes, or impersonation intended to mislead, including pretending to represent NiosMess, its staff, government bodies, companies or other persons without authorization.
+## Боты и мини-приложения (Mini Apps)
 
-**Spam.** Send unsolicited bulk messages, or repeatedly contact users for advertising or solicitation they have not asked for.
+Боты могут запускать мини-приложения, которые передаются по сквозному зашифрованному каналу и работают в изолированной песочнице. Мини-аппы получают только ограниченный контекст через мост NiosApp (базовый профиль и тему оформления) и не имеют доступа к переписке, контактам или файлам без явного действия пользователя. Разработчики несут полную ответственность за контент, обработку данных и соблюдение закона; им запрещено обходить ограничения песочницы и CSP, перехватывать пароли, коды NiosMess Authenticator, платёжные данные или IP-адреса, маскироваться под официальные экраны входа NiosMess или Nios ID, а также открывать внешние ссылки в обход прокси и подтверждения пользователя. Пользователь может пожаловаться на любой мини-апп прямо из его меню — жалобы поступают на модерацию в NiosAdmin, а нарушающие правила мини-аппы и аккаунты разработчиков могут быть немедленно заблокированы.
 
-**Malware.** Knowingly distribute malware, credential stealers, ransomware, destructive payloads, or files designed to compromise devices or accounts.
+## Доступность и ответственность
 
-**Attacks on NiosMess.** Attempt unauthorized access, exploit vulnerabilities, run DDoS attacks, disrupt the Service, bypass access controls, abuse internal or undocumented APIs, or interfere with NiosMess infrastructure, including call, signalling and relay infrastructure.
+Мы стремимся поддерживать работу сервиса, но возможны перерывы, ошибки и ограничения совместимости. Проверяйте важную информацию и храните нужные копии данных. Ответственность сторон ограничивается лишь в пределах, разрешённых применимым правом; эти условия не исключают обязательные гарантии, права потребителя или ответственность, которую нельзя исключить законом.
 
-**Ban evasion.** Bypass enforcement by creating replacement accounts, using third-party accounts, technical manipulation, or repeated attempts to regain access after a permanent ban.
+## Изменения и споры
 
-**Doxxing.** Publicly disclose another person's personal or identifying information without authorization.
+Мы сообщим о существенных изменениях условий способом и за срок, требуемые законом. Продолжение использования после надлежащего уведомления может рассматриваться как согласие, если это допускается применимым правом; там, где требуется отдельное согласие, оно запрашивается отдельно.
 
-**Intellectual property violations.** Distribute content that infringes copyright, trademarks or trade secrets without authorization. This includes custom emoji, stickers and images you do not have the right to use.
-
-**Automated abuse.** Use bots, scripts or scrapers to collect user data without authorization, inflate reactions, views, comments or subscriptions, create accounts in bulk, generate abusive traffic, or interfere with normal operation. Automation that NiosMess explicitly supports, such as the Bot API used according to Section 9, is permitted.
-
-Good-faith security research authorized by the Administration is not a violation only because it involves security testing (see Section 14).
-
-### 3.1. Resource Usage and Limits
-
-The Service has technical limits, for example on file size, custom emoji size and duration, the number of public groups, public channels and emoji packs you can own, and AI usage. Current limits are shown in the Service and depend on whether you have an active Nios+ subscription (see Section 8). The Administration may throttle or restrict activity that places unreasonable load on its infrastructure.
-
-## 4. USER CONTENT
-
-### 4.1. Ownership
-
-You retain ownership of content you create and submit, subject to third-party rights. NiosMess does not acquire ownership of your original content solely because it passes through the Service.
-
-### 4.2. Responsibility
-
-You are responsible for what you upload, send, publish or distribute, and you represent that you have the rights and permissions to do so.
-
-### 4.3. Public Content License
-
-When you publish content in public areas, including public NiosGram posts, public channels, public groups and public custom emoji packs, you grant the Administration a worldwide, non-exclusive, royalty-free license to store, host, reproduce, transmit, technically process, display and distribute that content, only as reasonably necessary to operate, provide, secure and maintain the Service. Public NiosGram posts may also be shown on the public web view and may be visible to people without an account. The license ends when the content is deleted, except that temporary technical copies, caches and backups may persist for a reasonable period.
-
-### 4.4. Private Content
-
-Private communications do not become public merely because they pass through NiosMess. How they are handled depends on the type of chat (Section 5), these Terms and the NiosMess Privacy Policy.
-
-### 4.5. Custom Emoji
-
-Custom emoji are small images or short animations (currently up to 512 KB and 8 seconds) you upload for inline use in messages, buttons and profile text. You must own or be licensed to use what you upload. Emoji packs you mark public may be added and used by other Users. The Administration may remove or unlist emoji and packs that violate these Terms.
-
-## 5. ENCRYPTION: REGULAR CHATS AND SECRET CHATS
-
-### 5.1. Regular Chats
-
-Messages in regular private chats, groups and channels are encrypted in transit and stored encrypted on NiosMess servers. However, this is **server-side encryption**: the encryption keys are held by the Service. This is **not** end-to-end encryption. The Administration therefore has the technical ability to access the content of regular chats, and may do so only where reasonably necessary to operate and secure the Service, investigate reports and abuse, protect users, or comply with applicable law. Do not use regular chats for information that must be unreadable by the Service.
-
-### 5.2. Secret Chats
-
-Secret Chats use end-to-end encryption for supported message content. Where correctly implemented and used, the content is intended to be readable only by the participants' devices. The Administration does not intentionally keep the ability to decrypt properly encrypted Secret Chat content using only the data stored on its servers.
-
-### 5.3. Limits of E2EE
-
-End-to-end encryption does not hide all technical data. Information needed for operation, delivery, abuse prevention and account security (for example account identifiers, timing, participants and message size) may exist separately from encrypted content. Secret Chats are tied to device-specific keys and may not be available on every device or client. The characteristics of Secret Chats may change as the Service develops.
-
-### 5.4. Access to Secret Chat Content
-
-The Administration may receive Secret Chat content where a participant reports a message, forwards content to moderators, the content is available on a participant's own device, or the content is otherwise supplied to the Service outside the encrypted conversation. The Administration does not proactively inspect properly encrypted Secret Chat content, but may act on evidence supplied by a participant or that otherwise lawfully becomes available.
-
-### 5.5. Loss of Keys
-
-The Administration is not responsible for the inability to access encrypted content caused by device loss or reset, deletion of local keys, session termination, reinstalling the application, use of a key reset feature, or corruption of local storage. Secret Chat content cannot be recovered by the Administration.
-
-## 6. NIOSAI AND AI FEATURES
-
-### 6.1. What NiosAI Is
-
-NiosAI Lite is an AI assistant built into NiosMess. It generates answers automatically and may be used in a direct chat with the bot or, where enabled, by mentioning `@ai` or `@nios_ai` in a group or channel.
-
-### 6.2. Group and Channel Use
-
-Use of `@ai` in a group or channel is **off by default** and can be enabled or disabled by the chat's administrators. When it is enabled, messages that mention the assistant, and their AI replies, are visible to all members of that chat. Only the person who asked can use the buttons on their own AI reply.
-
-### 6.3. Quota
-
-AI usage is measured in **characters** (your prompt, the system instructions sent with it, any short conversation context, and the reply) within a sliding **72-hour window**. The current allowance is 50,000 characters for regular Users and 200,000 characters with an active Nios+ subscription. When the allowance is used up, the assistant stops answering until the window resets. Limits may change, and the Service shows the current values.
-
-### 6.4. Third-Party Processing
-
-To answer, the text you send to NiosAI (and short recent context for that chat) is transmitted to a third-party AI provider, currently Polza.ai, which routes requests to a language model. Do not send to NiosAI anything you would not want processed by such a provider. NiosAI conversations are not end-to-end encrypted and must not be used in Secret Chats. Short conversation context is kept only temporarily in the Service's memory and is cleared on request or when the Service restarts.
-
-### 6.5. Accuracy
-
-AI output can be wrong, incomplete, outdated or inappropriate. NiosAI is not a source of professional medical, legal, financial or safety advice. You are responsible for how you use its output, and the Administration is not liable for decisions made in reliance on it.
-
-### 6.6. Identity
-
-NiosAI Lite is a NiosMess assistant. It is not a human and does not speak for the Administration.
-
-## 7. BOTS AND THE BOT API
-
-Developers may create bots through the Bot API (commands, inline keyboards, callback and colored buttons, message sending). Bot developers must:
-
-- clearly identify bots as bots and not impersonate people, NiosMess staff or other services;
-- not use bots for spam, scraping, credential collection, phishing, malware distribution or any activity prohibited in Section 3;
-- respect rate limits and not overload the Service;
-- protect their bot tokens and are responsible for any use of a leaked token;
-- collect and use User data only as needed for the bot's function and in accordance with applicable law.
-
-The Administration may limit, suspend or remove any bot, and may restrict its developer's account, for violations. Bots created by third parties are not operated or endorsed by NiosMess.
-
-### 7.1. Mini Apps
-
-Bots may provide **Mini Apps** — interactive web experiences delivered over an end-to-end encrypted tunnel and executed inside a strict client-side sandbox. In addition to the general bot rules above, Mini App developers must:
-
-- not attempt to bypass, weaken or probe the Mini App sandbox, Content Security Policy, or the `NiosApp` bridge, and must not exfiltrate user IP addresses or device identifiers;
-- open external links only through the built-in NiosMess proxy with explicit user confirmation, and never disguise external pages or phishing forms as official NiosMess or NiosID screens;
-- not collect passwords, verification/authenticator codes, payment credentials, or personal data beyond what is strictly necessary and clearly disclosed to the User;
-- not distribute malware, deceptive monetization, illegal content, or automated spam through a Mini App.
-
-Third-party Mini Apps are provided by their respective developers and are not endorsed by NiosMess. Users can report any Mini App directly from its menu; the Administration may immediately disable, delist or block any Mini App and restrict its developer's account upon receiving reports or detecting violations.
-
-## 8. NIOS+ SUBSCRIPTION AND PAYMENTS
-
-### 8.1. What Nios+ Provides
-
-Nios+ is an optional paid subscription that raises certain limits (currently file size, AI allowance, and the numbers of public groups, public channels and emoji packs you can own) and provides other features shown in the Service. Limits and features may change.
-
-### 8.2. Trial
-
-Each account may activate a one-time trial of Nios+ for 1 day. The trial can be used once per account and cannot be activated while Nios+ is already active.
-
-### 8.3. Payment
-
-Nios+ payments are processed through third-party payment providers, currently YooMoney. The price, duration and payment method are shown before you pay. By paying you confirm you are authorized to use the chosen payment method. The Administration does not store your full card details.
-
-### 8.4. Expiry and Grace Period
-
-When Nios+ expires, your account returns to the regular limits. You then have a **5-day grace period**. If you have not renewed by the end of the grace period, public groups and public channels you own above the regular limit are switched to private, and public emoji packs above the regular limit are made unlisted. **Nothing is deleted** because of a downgrade, and you can restore public status by renewing Nios+ while staying within the limits that then apply.
-
-### 8.5. Refunds
-
-Payments for Nios+ are generally non-refundable once the subscription period has started, except where a refund is required by mandatory law or the Administration decides otherwise in a specific case. Mandatory consumer rights remain unaffected.
-
-### 8.6. Nios+ and Account Deletion
-
-An account with an active Nios+ subscription cannot start deletion; you must first cancel Nios+ (see Section 15).
-
-## 9. MODERATION AND ENFORCEMENT
-
-The Administration may investigate suspected violations and take action where reasonably necessary to protect Users, the Service or third parties. Decisions may consider the severity and frequency of the violation, prior history, available evidence, risk to others, abuse of technical systems and context. Sanctions need not be applied in sequence, and a serious violation may lead to immediate suspension or permanent termination.
-
-Chat administrators may also restrict or ban members within their own groups and channels under the tools the Service provides. Those decisions are made by chat administrators, not by the Administration.
-
-## 10. TYPES OF SANCTIONS
-
-### 10.1. Spamblock
-
-A Spamblock restricts an account's communication abilities, which may include starting new conversations with people who have not added you, sending certain categories of messages, publishing public content or posting in NiosGram. It may be imposed because of spam reports, automated messaging, unsolicited advertising, suspicious patterns or abnormal volumes. It has a stated reason and may be temporary (with an end date), indefinite, expire automatically, or be lifted after review.
-
-### 10.2. Account Freeze
-
-An Account Freeze temporarily suspends access to some or all account functionality; a frozen User may be unable to sign in, read chats, send messages, publish content or change the account. Account data may remain stored during a freeze. Causes include suspected compromise, leaked credentials, abnormal login activity, suspicious automation, repeated moderate violations, exploitation of bugs, or investigation of serious abuse. A freeze may be reversible if the User secures the account, verifies ownership, ends compromised sessions and follows reasonable security instructions.
-
-### 10.3. Permanent Ban
-
-A Permanent Ban ends the User's access to the account indefinitely. The Administration may end sessions, disable authentication, prevent restoration, remove public content and restrict replacement accounts. Reasons include serious or repeated violations, in particular child sexual abuse or exploitation, CSAM, serious fraud, terrorism, unlawful trafficking, distribution of sexual-exploitation material, large-scale malicious activity, deliberate compromise of NiosMess infrastructure, repeated ban evasion and repeated serious violations after earlier sanctions.
-
-Permanent bans are generally final. The Administration may nevertheless review a ban where credible evidence shows a technical error, account compromise, mistaken identity, an administrative error or other exceptional circumstances. A review does not guarantee restoration.
-
-## 11. REPORTS AND EVIDENCE
-
-Users may report conduct they believe violates these Terms, including messages, posts, account information, media, links, screenshots and technical evidence. Intentionally false or manipulated reports are themselves abuse of the Service. The Administration may decline to act on reports without sufficient evidence.
-
-## 12. SERVICE AVAILABILITY, BACKUPS AND DATA LOSS
-
-### 12.1. "As Is"
-
-The Service is provided **"as is"** and **"as available"**. To the maximum extent permitted by law, the Administration does not guarantee uninterrupted or error-free operation, permanent availability of any feature, compatibility with every device, preservation of every message or file, or absence of security incidents or data loss.
-
-### 12.2. Maintenance and Discontinuation
-
-The Administration may suspend or limit parts of the Service for maintenance, security updates, infrastructure changes, emergency repairs, migration, abuse mitigation or testing. It may discontinue the Service or any major part of it and, where reasonably practical, give advance notice.
-
-### 12.3. Backups
-
-NiosMess makes backups, and may use replication and caching, to improve reliability. It does not guarantee that all User content can always be recovered. Backups are not a substitute for keeping your own copies of important files. Secret Chat content cannot be recovered.
-
-## 13. THIRD-PARTY SERVICES
-
-The Service depends on or links to third parties, including payment providers (YooMoney), push-notification providers (Firebase Cloud Messaging), AI providers (Polza.ai and the models it routes to), email delivery providers, and external content and websites. The Administration does not control them and is not responsible for their availability, terms, policies, security or content. Use of third-party services may be governed by their own terms.
-
-## 14. INTELLECTUAL PROPERTY AND SECURITY RESEARCH
-
-### 14.1. NiosMess IP
-
-Unless stated otherwise, NiosMess and related intellectual property belong to the Administration or its licensors, including software, source code, compiled applications, logos, trademarks, visual design, interface components, graphics, documentation, proprietary protocols and service names. You may not copy, resell, sublicense, reverse engineer, distribute or commercially exploit them except where the law expressly permits or the Administration authorizes in writing.
-
-### 14.2. Security Research
-
-You must not exploit vulnerabilities in a way that harms Users, accesses data without authorization, disrupts the Service or causes damage. If NiosMess runs an authorized vulnerability-disclosure program, researchers must follow its rules. The Administration distinguishes good-faith research from malicious exploitation by conduct, intent, scope and impact. Vulnerabilities can be reported to niosmess@gmail.com.
-
-## 15. ACCOUNT DELETION AND TERMINATION
-
-### 15.1. Deletion by the User
-
-You may stop using NiosMess at any time. You may request account deletion in the Service. To start deletion you must first cancel any active Nios+ subscription. After you request deletion your account enters a **31-day grace period**, during which deletion is pending and you can cancel it. When the grace period ends without cancellation, the account is permanently deleted, and this cascades to your account information, messages you sent, media, reactions, posts, comments, sessions, blocks and privacy rules, subscriptions, notification tokens, reports about you and related records, on a best-effort basis. Deletion may result in permanent loss of chats, contacts, public content, media, Secret Chat keys and settings. Certain records, backup copies and technical logs may remain for a limited period where reasonably necessary for technical, security, legal or operational purposes. Details concerning personal data are in the NiosMess Privacy Policy.
-
-### 15.2. Termination by the Administration
-
-The Administration may suspend, restrict or terminate access where reasonably necessary because of violations of these Terms, risk to the security of the platform, legal requirements, account compromise, abuse, repeated enforcement violations or operational necessity. Where appropriate it may apply a less severe restriction instead of full termination.
-
-### 15.3. Effect of Termination
-
-On termination your right to use the Service ends, active sessions may be terminated, access to data may be restricted or removed, public content may be deleted, and Secret Chat access may become permanently unavailable. Provisions that by their nature should survive termination survive, including those on intellectual property, disclaimers, limitation of liability, governing law, dispute resolution and, where technically necessary, licenses.
-
-## 16. DISCLAIMER OF WARRANTIES
-
-To the maximum extent permitted by law, NiosMess is provided without warranties of any kind, express or implied. The Administration does not warrant that the Service will meet every User's requirements, that messages will always be delivered, that files will never be lost, that calls will always connect or be of any particular quality, that AI output will be accurate, that encryption implementations will never contain vulnerabilities, that the Service will stay compatible with future devices or systems, or that third-party integrations will remain available. Nothing in these Terms excludes warranties or protections that cannot legally be excluded.
-
-## 17. LIMITATION OF LIABILITY
-
-To the maximum extent permitted by law, the Administration is not liable for indirect, incidental, special, punitive or consequential damages arising from use of, or inability to use, NiosMess, including lost profits, lost business opportunities, lost data, loss of reputation, device damage caused by third-party content, loss of access to encrypted content, and loss resulting from reliance on AI output. The Administration is not responsible for the independent actions of Users, bot developers, chat administrators or third parties. Nothing in these Terms excludes or limits liability where the law prohibits it, and mandatory consumer rights remain unaffected.
-
-## 18. USER RESPONSIBILITY
-
-Users are responsible for their own actions on NiosMess. The Administration is not responsible merely because another User transmitted unlawful, offensive, inaccurate, harmful or infringing content. This does not limit obligations the Administration may independently have under applicable law.
-
-## 19. PRIVACY
-
-Use of NiosMess involves processing of information about Users. That processing is governed by the separate **NiosMess Privacy Policy**, which these Terms do not replace.
-
-## 20. OTHER SERVICE RULES
-
-The Administration may publish additional rules for particular features, such as Community Guidelines, NiosGram rules, developer and Bot API rules, copyright reporting procedures, moderation policies and security-research rules. Where such rules apply to a feature you use, they form part of the conditions for that feature, and where they conflict with these Terms about that specialized feature, the more specific rule applies to it.
-
-## 21. GENERAL
-
-**No waiver.** Failure to enforce a provision on one occasion does not waive the right to enforce it later, and not sanctioning one violation does not permit similar ones.
-
-**Severability.** If a provision is held invalid or unenforceable, the rest remains in effect, and the invalid provision is interpreted as closely as possible to its original lawful purpose.
-
-**Assignment.** Users may not transfer their rights or obligations under these Terms without the Administration's authorization. The Administration may transfer its rights and obligations as part of a restructuring, acquisition, merger, transfer of the Service, or transfer to an affiliated or successor entity, subject to applicable law.
-
-**Entire agreement.** These Terms, together with the policies expressly incorporated in them, are the entire agreement between you and the Administration about the Service and replace earlier versions on the same subject.
-
-## 22. GOVERNING LAW AND DISPUTES
-
-These Terms are governed by and interpreted under the laws of the **Republic of Cyprus**, except where mandatory provisions of applicable law require otherwise. Nothing in these Terms deprives a consumer of protections granted by the mandatory law of their country of residence.
-
-Before starting formal proceedings, Users are encouraged to contact the Administration and try to resolve the dispute by written correspondence. Disputes are subject to the jurisdiction of the competent courts at the location of the Administration, to the extent permitted by applicable law. Where mandatory consumer law gives a User the right to bring proceedings elsewhere, these Terms do not remove that right.
-
-## 23. LANGUAGE
-
-These Terms may be provided in several languages. Where permitted by applicable law, the English version controls if translations differ.
-
-## 24. CONTACT
-
-Questions about these Terms may be sent to:
-
-**NiosMess Support**
-**Email:** niosmess@gmail.com
+Если применимое право допускает выбор суда, стороны выбирают суды штата Калифорния, США, для споров, связанных с сервисом. Это условие не ограничивает обязательную подсудность, права потребителя обратиться в суд по месту жительства или иные права, от которых нельзя отказаться. До обращения в суд можно связаться с поддержкой; обязательные сроки и право обратиться в суд сохраняются.
