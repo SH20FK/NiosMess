@@ -8,7 +8,7 @@ import 'package:pulse_flutter/models/api/profile_model.dart';
 import 'package:pulse_flutter/providers/auth_provider.dart';
 import 'package:pulse_flutter/providers/backend_chat_provider.dart';
 import 'package:pulse_flutter/widgets/chat/chat_filter_bar.dart';
-import 'package:pulse_flutter/widgets/chat_tile.dart';
+import 'package:pulse_flutter/features/chats/presentation/widgets/chat_tile/chat_tile.dart';
 
 class MockChatsNotifier extends ChatsNotifier {
   MockChatsNotifier(this._initial);

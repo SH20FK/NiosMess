@@ -1,4 +1,5 @@
 export 'package:pulse_flutter/core/motion/m3_spring_constants.dart';
+export 'animated_symbol_icon.dart';
 export 'm3_animated_badge.dart';
 export 'm3_entrance.dart';
 export 'm3_morphing_icon.dart';

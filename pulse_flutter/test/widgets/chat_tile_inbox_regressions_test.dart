@@ -8,7 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pulse_flutter/l10n/app_localizations.dart';
 import 'package:pulse_flutter/models/api/badge_model.dart';
 import 'package:pulse_flutter/widgets/chat/chat_list_header.dart';
-import 'package:pulse_flutter/widgets/chat_tile.dart';
+import 'package:pulse_flutter/features/chats/presentation/widgets/chat_tile/chat_tile.dart';
 import 'package:pulse_flutter/widgets/common/touch_container.dart';
 import 'package:pulse_flutter/widgets/pulse_avatar.dart';
 
@@ -149,12 +149,12 @@ void main() {
   // --- State levels (resting / hover / selected) ---------------------------
 
   testWidgets(
-    'resting unread row is transparent: unread is weight + pill only',
+    'resting unread row uses neutral card surface: unread is weight + pill only',
     (WidgetTester tester) async {
       await tester.pumpWidget(_app(_narrow(_tile(unreadCount: 3))));
       await tester.pumpAndSettle();
 
-      expect(_surface(tester).color, Colors.transparent);
+      expect(_surface(tester).color, _scheme(tester).surfaceContainerLow);
       // The two remaining unread signals: weight and the counter pill.
       expect(find.byKey(const ValueKey<String>('3_false')), findsOneWidget);
     },
@@ -633,8 +633,8 @@ void main() {
 
     final Container dot = tester.widget<Container>(dotFinder);
     final BoxDecoration decoration = dot.decoration! as BoxDecoration;
-    // Resting rows are transparent, so the cutout is the list surface.
-    expect((decoration.border! as Border).top.color, scheme.surface);
+    // Resting rows use surfaceContainerLow, so the cutout matches the card.
+    expect((decoration.border! as Border).top.color, scheme.surfaceContainerLow);
     expect((decoration.border! as Border).top.width, 2);
   });
 

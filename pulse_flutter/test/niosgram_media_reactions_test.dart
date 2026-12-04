@@ -11,7 +11,7 @@ import 'package:pulse_flutter/models/api/profile_model.dart';
 import 'package:pulse_flutter/providers/niosgram_provider.dart';
 import 'package:pulse_flutter/providers/web_socket_provider.dart';
 import 'package:pulse_flutter/core/storage/cache_service.dart';
-import 'package:pulse_flutter/widgets/post_card.dart';
+import 'package:pulse_flutter/features/niosgram/presentation/widgets/post_card/post_card.dart';
 import 'package:universal_io/io.dart';
 
 class _FeedAuthFixture extends AuthNotifier {

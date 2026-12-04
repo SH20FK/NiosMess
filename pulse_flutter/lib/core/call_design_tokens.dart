@@ -23,12 +23,12 @@ class CallTokens {
 
   // Call screens are always dark. These mirror the dark ladder of
   // AppSurfaces; test/unit/call_tokens_test.dart keeps them in sync.
-  static const Color darkSurface = Color(0xFF1A1A1A);
-  static const Color darkSurfaceContainerHigh = Color(0xFF343434);
-  static const Color darkSurfaceContainerHighest = Color(0xFF404040);
+  static const Color darkSurface = Color(0xFF141317);
+  static const Color darkSurfaceContainerHigh = Color(0xFF2B292E);
+  static const Color darkSurfaceContainerHighest = Color(0xFF363439);
 
   /// Text and icons drawn over video or a dark call surface.
-  static const Color onDarkSurface = Color(0xFFE6E6E6);
+  static const Color onDarkSurface = Color(0xFFECE6ED);
 
   // Animation Durations
   static const Duration incomingOverlayAnimationDuration = Duration(

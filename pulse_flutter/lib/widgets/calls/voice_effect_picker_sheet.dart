@@ -65,7 +65,6 @@ class _VoiceEffectPickerSheet extends StatelessWidget {
           const SizedBox(height: 12),
           Flexible(
             child: ListView.separated(
-              shrinkWrap: true,
               itemCount: VoiceFilterPreset.values.length,
               separatorBuilder: (_, _) => const SizedBox(height: 4),
               itemBuilder: (context, index) {

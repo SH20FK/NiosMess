@@ -13,8 +13,8 @@ import 'package:pulse_flutter/providers/web_socket_provider.dart';
 import 'package:pulse_flutter/repositories/chat_repository.dart';
 import 'package:pulse_flutter/widgets/chat/create_sticker_set_dialog.dart';
 import 'package:pulse_flutter/widgets/chat/sticker_picker_view.dart';
-import 'package:pulse_flutter/widgets/chat/sticker_set_modal.dart';
-import 'package:pulse_flutter/widgets/message_bubble.dart';
+import 'package:pulse_flutter/widgets/chat/sticker_set_details_sheet.dart';
+import 'package:pulse_flutter/features/chats/presentation/widgets/message_bubble/message_bubble.dart';
 import 'package:universal_io/io.dart';
 
 class FakeWebSocketClient extends WebSocketClient {

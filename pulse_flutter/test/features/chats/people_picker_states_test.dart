@@ -23,7 +23,7 @@ import 'package:pulse_flutter/providers/backend_chat_provider.dart';
 import 'package:pulse_flutter/providers/ui_settings_provider.dart';
 import 'package:pulse_flutter/repositories/search_repository.dart';
 import 'package:pulse_flutter/screens/contacts_screen.dart';
-import 'package:pulse_flutter/widgets/pulse_skeleton.dart';
+import 'package:pulse_flutter/shared/widgets/pulse_skeleton.dart';
 
 const String _refreshFailed = 'Could not refresh your chats. Try again.';
 const String _searchFailed =

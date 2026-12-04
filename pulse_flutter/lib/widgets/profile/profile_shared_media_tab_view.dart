@@ -24,6 +24,7 @@ import 'package:pulse_flutter/screens/media_viewer_screen.dart';
 import 'package:pulse_flutter/widgets/chat/ws_cached_image.dart';
 import 'package:pulse_flutter/widgets/common/touch_container.dart';
 import 'package:pulse_flutter/widgets/pulse_loading_indicator.dart';
+import 'package:pulse_flutter/shared/widgets/pulse_skeleton.dart';
 import 'package:pulse_flutter/widgets/profile/incremental_media_list.dart';
 import 'package:pulse_flutter/widgets/voice_message_player.dart';
 import 'package:pulse_flutter/widgets/m3_file_preview_bottom_sheet.dart';
@@ -490,11 +491,9 @@ class _ProfileSharedMediaTabViewState
                     padding: EdgeInsets.only(right: colIndex < 2 ? 6.0 : 0.0),
                     child: AspectRatio(
                       aspectRatio: 1.0,
-                      child: Container(
-                        decoration: BoxDecoration(
-                          color: scheme.surfaceContainerHigh.withValues(alpha: 0.7),
-                          borderRadius: BorderRadius.circular(14),
-                        ),
+                      child: PulseSkeletonBox(
+                        color: scheme.surfaceContainerHigh.withValues(alpha: 0.7),
+                        borderRadius: BorderRadius.circular(14),
                       ),
                     ),
                   ),

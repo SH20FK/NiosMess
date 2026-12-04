@@ -713,7 +713,7 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen>
 
   @override
   Widget build(BuildContext context) {
-    ref.watch(encryptedDraftSyncProvider);
+    ref.listen(encryptedDraftSyncProvider, (_, _) {});
     final int? chatId = _chatId;
     if (chatId == null) {
       return Scaffold(

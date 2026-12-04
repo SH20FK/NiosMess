@@ -633,7 +633,7 @@ class _M3AttachmentBottomSheetState extends State<M3AttachmentBottomSheet>
           children: <Widget>[
             // ── Category Pills Row ──────────────────────────────────────
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               child: Row(
                 children: <Widget>[
                   Expanded(
@@ -645,7 +645,7 @@ class _M3AttachmentBottomSheetState extends State<M3AttachmentBottomSheet>
                       onTap: _openFullGallery,
                     ),
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: 6),
                   Expanded(
                     child: _CategoryActionPill(
                       icon: Icons.insert_drive_file_rounded,
@@ -668,7 +668,7 @@ class _M3AttachmentBottomSheetState extends State<M3AttachmentBottomSheet>
                       ),
                     ),
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: 6),
                   Expanded(
                     child: _CategoryActionPill(
                       icon: Icons.music_note_rounded,
@@ -682,7 +682,7 @@ class _M3AttachmentBottomSheetState extends State<M3AttachmentBottomSheet>
                     ),
                   ),
                   if (widget.onOpenInteractive != null) ...[
-                    const SizedBox(width: 8),
+                    const SizedBox(width: 6),
                     Expanded(
                       child: _CategoryActionPill(
                         icon: Icons.poll_rounded,
@@ -1035,26 +1035,28 @@ class _CategoryActionPill extends StatelessWidget {
   Widget build(BuildContext context) {
     return Material(
       color: color,
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(18),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(18),
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
               Icon(icon, color: iconColor, size: 24),
               const SizedBox(height: 6),
-              Text(
-                label,
-                style: TextStyle(
-                  color: iconColor,
-                  fontWeight: FontWeight.w600,
-                  fontSize: 12,
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  label,
+                  style: TextStyle(
+                    color: iconColor,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 12,
+                  ),
+                  maxLines: 1,
                 ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
               ),
             ],
           ),

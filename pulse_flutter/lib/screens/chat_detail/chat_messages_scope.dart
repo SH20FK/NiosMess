@@ -16,7 +16,7 @@ import 'package:pulse_flutter/providers/upload_queue_provider.dart';
 import 'package:pulse_flutter/widgets/chat/chat_empty_state.dart';
 import 'package:pulse_flutter/widgets/chat/chat_message_list.dart';
 import 'package:pulse_flutter/widgets/chat/chat_scroll_coordinator.dart';
-import 'package:pulse_flutter/widgets/pulse_skeleton.dart';
+import 'package:pulse_flutter/shared/widgets/pulse_skeleton.dart';
 
 /// Isolated message-list scope: watches the history, auth and chat metadata,
 /// and receives every callback as a parameter (the screen owns the controllers).
@@ -241,6 +241,7 @@ class _AnimatedMessage extends StatefulWidget {
 class _AnimatedMessageState extends State<_AnimatedMessage>
     with SingleTickerProviderStateMixin {
   AnimationController? _controller;
+  Animation<double>? _sizeFactor;
   Animation<double>? _fade;
   Animation<double>? _scale;
   Animation<double>? _slideY;
@@ -257,22 +258,27 @@ class _AnimatedMessageState extends State<_AnimatedMessage>
         duration: M3Durations.spatialFast,
       );
       _controller = ctrl;
+      // Monotonic [0, 1] curve for SizeTransition so existing messages glide
+      // smoothly upward without teleporting or receiving negative sizeFactor.
+      _sizeFactor = ctrl.drive(
+        CurveTween(curve: M3SpringCurves.expressiveDecel),
+      );
       // Position and scale ride the spatial spring; opacity stays on an
       // effects curve so it never overshoots.
       _fade = ctrl.drive(
         CurveTween(
-          curve: const Interval(0.0, 0.5, curve: M3SpringCurves.effectsDefault),
+          curve: const Interval(0.0, 0.55, curve: M3SpringCurves.effectsDefault),
         ),
       );
       _scale = ctrl.drive(
         Tween<double>(
-          begin: 0.94,
+          begin: 0.95,
           end: 1.0,
         ).chain(CurveTween(curve: M3SpringCurves.spatialFast)),
       );
       _slideY = ctrl.drive(
         Tween<double>(
-          begin: 16.0,
+          begin: 12.0,
           end: 0.0,
         ).chain(CurveTween(curve: M3SpringCurves.spatialFast)),
       );
@@ -308,23 +314,27 @@ class _AnimatedMessageState extends State<_AnimatedMessage>
     if (_controller == null) {
       return widget.child;
     }
-    return FadeTransition(
-      opacity: _fade!,
-      child: AnimatedBuilder(
-        animation: _controller!,
-        builder: (BuildContext context, Widget? child) {
-          return Transform.translate(
-            offset: Offset(0, _slideY!.value),
-            child: Transform.scale(
-              scale: _scale!.value,
-              alignment: widget.isMine
-                  ? Alignment.bottomRight
-                  : Alignment.bottomLeft,
-              child: child,
-            ),
-          );
-        },
-        child: widget.child,
+    return SizeTransition(
+      sizeFactor: _sizeFactor!,
+      axisAlignment: -1.0,
+      child: FadeTransition(
+        opacity: _fade!,
+        child: AnimatedBuilder(
+          animation: _controller!,
+          builder: (BuildContext context, Widget? child) {
+            return Transform.translate(
+              offset: Offset(0, _slideY!.value),
+              child: Transform.scale(
+                scale: _scale!.value,
+                alignment: widget.isMine
+                    ? Alignment.bottomRight
+                    : Alignment.bottomLeft,
+                child: child,
+              ),
+            );
+          },
+          child: widget.child,
+        ),
       ),
     );
   }

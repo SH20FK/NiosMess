@@ -10,7 +10,7 @@ import 'package:pulse_flutter/features/chats/domain/member_candidate.dart';
 import 'package:pulse_flutter/widgets/empty_state_widget.dart';
 import 'package:pulse_flutter/widgets/pulse_avatar.dart';
 import 'package:pulse_flutter/widgets/pulse_loading_indicator.dart';
-import 'package:pulse_flutter/widgets/pulse_skeleton.dart';
+import 'package:pulse_flutter/shared/widgets/pulse_skeleton.dart';
 
 class PeoplePickerScreen extends ConsumerStatefulWidget {
   const PeoplePickerScreen({

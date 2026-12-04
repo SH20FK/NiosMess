@@ -7,7 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pulse_flutter/l10n/app_localizations.dart';
 import 'package:pulse_flutter/models/api/sticker_model.dart';
 import 'package:pulse_flutter/providers/sticker_provider.dart';
-import 'package:pulse_flutter/widgets/chat/chat_input_bar.dart';
+import 'package:pulse_flutter/features/chats/presentation/widgets/chat_input/chat_input_bar.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _FakeStickerSetsNotifier extends StickerSetsNotifier {

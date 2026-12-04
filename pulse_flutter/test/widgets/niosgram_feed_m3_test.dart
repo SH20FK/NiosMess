@@ -13,12 +13,12 @@ import 'package:pulse_flutter/providers/auth_provider.dart';
 import 'package:pulse_flutter/providers/niosgram_provider.dart';
 import 'package:pulse_flutter/providers/notifications_provider.dart';
 import 'package:pulse_flutter/providers/ui_settings_provider.dart';
-import 'package:pulse_flutter/screens/niosgram_screen.dart';
+import 'package:pulse_flutter/features/niosgram/presentation/niosgram_screen.dart';
 import 'package:pulse_flutter/widgets/app_error_banner.dart';
 import 'package:pulse_flutter/widgets/badge_chip.dart';
 import 'package:pulse_flutter/widgets/empty_feed_widget.dart';
-import 'package:pulse_flutter/widgets/post_card.dart';
-import 'package:pulse_flutter/widgets/pulse_skeleton.dart';
+import 'package:pulse_flutter/features/niosgram/presentation/widgets/post_card/post_card.dart';
+import 'package:pulse_flutter/shared/widgets/pulse_skeleton.dart';
 
 // ── Mock Notifiers ─────────────────────────────────────────────────────────
 

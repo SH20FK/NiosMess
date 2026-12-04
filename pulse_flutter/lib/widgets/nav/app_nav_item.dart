@@ -483,33 +483,46 @@ class _TabMorphIconState extends State<TabMorphIcon>
         final double pulse = math.sin(math.pi * _controller.value);
         final double scale = 1.0 + 0.16 * pulse;
 
+        final bool isVariableSymbol =
+            widget.outlineIcon == widget.filledIcon &&
+            widget.outlineIcon.fontFamily == 'MaterialSymbolsRounded';
+
         return Transform.translate(
           offset: Offset(0, -3.5 * pulse),
           child: Transform.scale(
             scale: scale,
             child: SizedBox.square(
               dimension: widget.size,
-              child: Stack(
-                alignment: Alignment.center,
-                children: <Widget>[
-                  Opacity(
-                    opacity: (1.0 - t).clamp(0.0, 1.0),
-                    child: Icon(
+              child: isVariableSymbol
+                  ? Icon(
                       widget.outlineIcon,
                       size: widget.size,
                       color: widget.color,
+                      fill: t.clamp(0.0, 1.0),
+                      weight: lerpDouble(400.0, 600.0, t.clamp(0.0, 1.0)),
+                      opticalSize: widget.size.clamp(20.0, 48.0),
+                    )
+                  : Stack(
+                      alignment: Alignment.center,
+                      children: <Widget>[
+                        Opacity(
+                          opacity: (1.0 - t).clamp(0.0, 1.0),
+                          child: Icon(
+                            widget.outlineIcon,
+                            size: widget.size,
+                            color: widget.color,
+                          ),
+                        ),
+                        Opacity(
+                          opacity: t.clamp(0.0, 1.0),
+                          child: Icon(
+                            widget.filledIcon,
+                            size: widget.size,
+                            color: widget.color,
+                          ),
+                        ),
+                      ],
                     ),
-                  ),
-                  Opacity(
-                    opacity: t.clamp(0.0, 1.0),
-                    child: Icon(
-                      widget.filledIcon,
-                      size: widget.size,
-                      color: widget.color,
-                    ),
-                  ),
-                ],
-              ),
             ),
           ),
         );

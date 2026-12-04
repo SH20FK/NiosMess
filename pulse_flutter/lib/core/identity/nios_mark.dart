@@ -201,12 +201,17 @@ abstract final class NiosMark {
     final rrect = RRect.fromRectAndRadius(rect, Radius.circular(size * 0.32));
     canvas.drawRRect(rrect, paint);
 
+    final Brightness bgBrightness = ThemeData.estimateBrightnessForColor(mark.color);
+    final Color monogramColor = bgBrightness == Brightness.dark
+        ? const Color(0xFFFFFFFF)
+        : const Color(0xFF111111);
+
     // Draw Monogram
     final textPainter = TextPainter(
       text: TextSpan(
         text: mark.monogram,
         style: TextStyle(
-          color: Colors.white,
+          color: monogramColor,
           fontSize: size * 0.38,
           fontWeight: FontWeight.w700,
           fontFamily: 'Onest',

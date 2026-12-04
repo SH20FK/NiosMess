@@ -103,24 +103,31 @@ class _VoiceRecordingPanelState extends State<VoiceRecordingPanel>
               child: child,
             ),
             child: Container(
-              width: 36,
-              height: 36,
+              width: 32,
+              height: 32,
               decoration: BoxDecoration(
-                color: scheme.errorContainer,
-                borderRadius: BorderRadius.circular(14),
+                color: scheme.surfaceContainerHighest,
+                borderRadius: BorderRadius.circular(12),
               ),
               child: Stack(
                 alignment: Alignment.center,
                 children: [
-                  Icon(Icons.mic_rounded, color: scheme.error, size: 20),
+                  Container(
+                    width: 10,
+                    height: 10,
+                    decoration: BoxDecoration(
+                      color: scheme.error,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
                   if (widget.isLocked || widget.dragOffset.dy < -20)
                     Positioned(
-                      right: 0,
-                      bottom: 0,
+                      right: 1,
+                      bottom: 1,
                       child: Icon(
                         Icons.lock_rounded,
                         color: scheme.primary,
-                        size: 12,
+                        size: 11,
                       ),
                     ),
                 ],
@@ -181,17 +188,28 @@ class _VoiceRecordingPanelState extends State<VoiceRecordingPanel>
             onPressed: widget.onCancel,
             icon: const Icon(Icons.delete_outline_rounded),
             style: IconButton.styleFrom(
-              foregroundColor: scheme.error,
-              backgroundColor: scheme.errorContainer,
-              minimumSize: const Size(48, 48),
+              foregroundColor: showCancel
+                  ? scheme.onErrorContainer
+                  : scheme.onSurfaceVariant,
+              backgroundColor: showCancel
+                  ? scheme.errorContainer
+                  : scheme.surfaceContainerHighest,
+              minimumSize: const Size(44, 44),
             ),
           ),
-          const SizedBox(width: 4),
+          const SizedBox(width: 6),
           IconButton.filled(
             tooltip: context.l10n.mediaSendRecording,
             onPressed: widget.onSend,
             icon: const Icon(Icons.send_rounded),
-            style: IconButton.styleFrom(minimumSize: const Size(48, 48)),
+            style: IconButton.styleFrom(
+              backgroundColor: scheme.primary,
+              foregroundColor: scheme.onPrimary,
+              minimumSize: const Size(48, 48),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(18),
+              ),
+            ),
           ),
         ],
       ),

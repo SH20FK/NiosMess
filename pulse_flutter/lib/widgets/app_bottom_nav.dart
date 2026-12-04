@@ -9,17 +9,16 @@ import 'package:pulse_flutter/widgets/nav/app_nav_item.dart';
 
 export 'package:pulse_flutter/widgets/nav/app_nav_item.dart' show TabMorphIcon;
 
-/// M3 Expressive navigation bar: 64 dp, a 56x32 indicator per destination, and
-/// horizontal destinations (icon beside the label) from 600 dp.
-///
-/// It is drawn by hand because the SDK `NavigationBar` hard-codes a 64 dp
-/// indicator and has no horizontal destinations.
+/// M3 Expressive floating pill navigation bar (HorizontalFloatingToolbar spec):
+/// 64 dp tall pill in `surfaceContainerHigh`, paired with an optional
+/// [trailingAction] (`MorphingShellActionButton`) separated by a 10 dp gap.
 class AppBottomNav extends ConsumerStatefulWidget {
   const AppBottomNav({
     required this.currentIndex,
     required this.onTap,
     required this.hapticsEnabled,
     this.onReselect,
+    this.trailingAction,
     super.key,
   });
 
@@ -30,6 +29,9 @@ class AppBottomNav extends ConsumerStatefulWidget {
   /// tap did anything; an idle tap gives no sound and no haptic.
   final bool Function(int index)? onReselect;
   final bool hapticsEnabled;
+
+  /// Optional trailing morphing action button docked beside the floating pill.
+  final Widget? trailingAction;
 
   @override
   ConsumerState<AppBottomNav> createState() => _AppBottomNavState();
@@ -46,25 +48,23 @@ class _AppBottomNavState extends ConsumerState<AppBottomNav> {
         ? (tier.isTierC ? M3Durations.short4 : M3Durations.medium2)
         : Duration.zero;
     final ColorScheme scheme = Theme.of(context).colorScheme;
+    final double barHeight = AppNavMetrics.itemExtentFor(context);
 
-    return DecoratedBox(
+    final Widget pillBar = DecoratedBox(
       key: const ValueKey('main-bottom-navigation'),
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainer,
-        border: Border(
-          top: BorderSide(
-            color: scheme.outlineVariant.withValues(alpha: 0.35),
-            width: 0.7,
+      decoration: ShapeDecoration(
+        color: scheme.surfaceContainerHigh,
+        shape: StadiumBorder(
+          side: BorderSide(
+            color: scheme.outlineVariant.withValues(alpha: 0.45),
+            width: 0.8,
           ),
         ),
       ),
       child: Padding(
-        // The bar owns the system gesture inset below its destinations.
-        padding: EdgeInsets.only(
-          bottom: MediaQuery.viewPaddingOf(context).bottom,
-        ),
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
         child: SizedBox(
-          height: AppNavMetrics.itemExtentFor(context),
+          height: barHeight - 8,
           child: LayoutBuilder(
             builder: (BuildContext context, BoxConstraints constraints) {
               final AppNavItemLayout layout =
@@ -103,6 +103,34 @@ class _AppBottomNavState extends ConsumerState<AppBottomNav> {
             },
           ),
         ),
+      ),
+    );
+
+    if (widget.trailingAction == null) {
+      return Padding(
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.viewPaddingOf(context).bottom,
+        ),
+        child: SizedBox(height: barHeight, child: pillBar),
+      );
+    }
+
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        16,
+        0,
+        16,
+        12 + MediaQuery.viewPaddingOf(context).bottom,
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: <Widget>[
+          Expanded(
+            child: SizedBox(height: barHeight, child: pillBar),
+          ),
+          const SizedBox(width: 10),
+          widget.trailingAction!,
+        ],
       ),
     );
   }

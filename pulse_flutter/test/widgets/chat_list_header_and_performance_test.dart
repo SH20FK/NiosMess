@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pulse_flutter/l10n/app_localizations.dart';
 import 'package:pulse_flutter/providers/backend_chat_provider.dart';
 import 'package:pulse_flutter/widgets/chat/chat_list_header.dart';
-import 'package:pulse_flutter/widgets/chat_tile.dart';
+import 'package:pulse_flutter/features/chats/presentation/widgets/chat_tile/chat_tile.dart';
 
 Widget _buildTestHarness({
   required Widget child,

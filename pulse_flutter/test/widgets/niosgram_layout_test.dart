@@ -11,7 +11,7 @@ import 'package:pulse_flutter/providers/auth_provider.dart';
 import 'package:pulse_flutter/providers/niosgram_provider.dart';
 import 'package:pulse_flutter/providers/notifications_provider.dart';
 import 'package:pulse_flutter/providers/ui_settings_provider.dart';
-import 'package:pulse_flutter/screens/niosgram_screen.dart';
+import 'package:pulse_flutter/features/niosgram/presentation/niosgram_screen.dart';
 
 class _Auth extends AuthNotifier {
   @override

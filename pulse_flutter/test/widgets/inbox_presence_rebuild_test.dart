@@ -15,9 +15,9 @@ import 'package:pulse_flutter/providers/backend_chat_provider.dart';
 import 'package:pulse_flutter/providers/secret_chat_provider.dart';
 import 'package:pulse_flutter/providers/typing_provider.dart';
 import 'package:pulse_flutter/providers/ui_settings_provider.dart';
-import 'package:pulse_flutter/screens/chat_list_screen.dart';
+import 'package:pulse_flutter/features/chats/presentation/chat_list_screen.dart';
 import 'package:pulse_flutter/services/ordinary_e2ee/ordinary_e2ee_service.dart';
-import 'package:pulse_flutter/widgets/chat_tile.dart';
+import 'package:pulse_flutter/features/chats/presentation/widgets/chat_tile/chat_tile.dart';
 
 class _Settings extends UiSettingsNotifier {
   @override

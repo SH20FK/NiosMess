@@ -81,7 +81,6 @@ void main() {
       final Directory libDir = Directory('lib');
       final RegExp backdropPattern = RegExp(r'\bBackdropFilter\s*\(');
       final Set<String> allowlist = <String>{
-        'lib/widgets/adaptive/adaptive_glass.dart',
         'lib/core/theme/app_theme.dart',
         'lib/l10n/app_localizations.dart',
         'lib/l10n/app_localizations_en.dart',

@@ -123,7 +123,6 @@ import 'core/animated_media_budget_test.dart' as animated_media_budget;
 import 'core/e2ee_file_pipeline_test.dart' as e2ee_file_pipeline;
 import 'core/media_file_cache_pipeline_test.dart' as media_file_cache_pipeline;
 import 'core/background_stream_crypto_test.dart' as background_stream_crypto;
-import 'services/blob_upload_resources_test.dart' as blob_upload_resources;
 import 'services/nios_protocol_accounts_test.dart' as protocol_accounts;
 import 'services/nios_protocol_enrollment_test.dart' as protocol_enrollment;
 import 'services/secret_stream_service_test.dart' as secret_stream_service;
@@ -143,7 +142,6 @@ import 'unit/frame_timing_monitor_percentiles_test.dart' as frame_percentiles;
 import 'perf/ui_smoothness_regression_guard_test.dart' as perf_logic_guards;
 import 'perf/chat_performance_benchmarks_test.dart'
     as chat_algorithm_regressions;
-import 'binary_packet_test.dart' as binary_packet;
 import 'bots_inline_query_test.dart' as bots_inline_query;
 import 'calls_gateway_limits_test.dart' as calls_gateway_limits;
 import 'chat_list_m1_test.dart' as chat_list_m1;
@@ -217,8 +215,6 @@ import 'screens/register_screen_test.dart' as screens_register_screen;
 import 'unit/adaptive_performance_engine_test.dart'
     as unit_adaptive_performance_engine;
 import 'unit/app_update_service_test.dart' as unit_app_update_service;
-import 'unit/call_transport_test.dart' as unit_call_transport;
-import 'unit/quic_transport_stub_test.dart' as unit_quic_transport_stub;
 import 'unit/chat_creation_flow_test.dart' as unit_chat_creation_flow;
 import 'unit/chat_media_cache_test.dart' as unit_chat_media_cache;
 import 'unit/chat_message_sorting_test.dart' as unit_chat_message_sorting;
@@ -231,7 +227,6 @@ import 'unit/gallery_optimization_and_caching_test.dart'
 import 'unit/list_virtualization_memory_test.dart'
     as unit_list_virtualization_memory;
 import 'unit/oauth_service_test.dart' as unit_oauth_service;
-import 'unit/pkce_test.dart' as unit_pkce;
 import 'unit/shared_media_classification_test.dart'
     as unit_shared_media_classification;
 import 'unit/smooth_text_streamer_test.dart' as unit_smooth_text_streamer;
@@ -244,7 +239,6 @@ import 'unit/moments_test.dart' as unit_moments;
 import 'unit/tri_sync_test.dart' as unit_tri_sync;
 import 'unit/nios_link_and_blob_store_test.dart'
     as unit_nios_link_and_blob_store;
-import 'widgets/adaptive_glass_test.dart' as widgets_adaptive_glass;
 import 'm3e_design_audit_test.dart' as m3e_design_audit;
 import 'widgets/chat_list_header_and_performance_test.dart'
     as widgets_chat_list_header;
@@ -377,8 +371,6 @@ void main() {
     foreground_state_reporter.main();
     unit_adaptive_performance_engine.main();
     unit_app_update_service.main();
-    unit_call_transport.main();
-    unit_quic_transport_stub.main();
     unit_chat_creation_flow.main();
     group('unit_chat_media_cache', unit_chat_media_cache.main);
     unit_chat_message_sorting.main();
@@ -388,7 +380,6 @@ void main() {
     unit_gallery_optimization_and_caching.main();
     unit_list_virtualization_memory.main();
     unit_oauth_service.main();
-    unit_pkce.main();
     unit_shared_media_classification.main();
     unit_smooth_text_streamer.main();
     unit_sound_service.main();
@@ -430,7 +421,6 @@ void main() {
     group('animated_media_budget', animated_media_budget.main);
     group('e2ee_file_pipeline', e2ee_file_pipeline.main);
     group('media_file_cache_pipeline', media_file_cache_pipeline.main);
-    group('blob_upload_resources', blob_upload_resources.main);
     group('secret_storage_performance', secret_storage_performance.main);
     group('secret_attachment_file_store', secret_attachment_file_store.main);
     group(
@@ -448,7 +438,6 @@ void main() {
     group('Call negotiation regression', call_negotiation.main);
     group('call_history_service', call_history_service.main);
     group('calls_localization_guard', calls_localization_guard.main);
-    binary_packet.main();
     bots_inline_query.main();
     calls_gateway_limits.main();
     double_ratchet.main();
@@ -555,7 +544,6 @@ void main() {
     transport_reliability.main();
     inbox_reliability.main();
     message_previews.main();
-    widgets_adaptive_glass.main();
     m3e_design_audit.main();
     widgets_chat_list_header.main();
     widgets_create_post_screen.main();

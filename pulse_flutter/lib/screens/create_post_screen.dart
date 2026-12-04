@@ -849,10 +849,8 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen>
                       // Text input
                       Container(
                         decoration: BoxDecoration(
-                          color: scheme.surfaceContainerHighest.withValues(
-                            alpha: isDark ? 0.35 : 0.40,
-                          ),
-                          borderRadius: BorderRadius.circular(16),
+                          color: scheme.surfaceContainerLow,
+                          borderRadius: BorderRadius.circular(24),
                         ),
                         padding: const EdgeInsets.symmetric(
                           horizontal: 16,
@@ -980,6 +978,9 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen>
                                       },
                                 avatar: InteractiveIcon(kind),
                                 side: BorderSide.none,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
                                 backgroundColor: scheme.surfaceContainerHigh,
                                 label: Text(
                                   kind == 'quiz'
@@ -1085,6 +1086,10 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen>
                 child: SizedBox(
                   width: double.infinity,
                   child: FilledButton(
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size.fromHeight(52),
+                      shape: const StadiumBorder(),
+                    ),
                     onPressed: _isLoading || _finalizing || _alreadyPublished
                         ? null
                         : _submit,

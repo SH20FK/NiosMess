@@ -8,7 +8,7 @@ import 'package:pulse_flutter/models/api/sticker_model.dart';
 import 'package:pulse_flutter/providers/custom_emoji_provider.dart';
 import 'package:pulse_flutter/providers/sticker_provider.dart';
 import 'package:pulse_flutter/providers/recent_stickers_provider.dart';
-import 'package:pulse_flutter/widgets/chat/chat_input_bar.dart';
+import 'package:pulse_flutter/features/chats/presentation/widgets/chat_input/chat_input_bar.dart';
 import 'package:pulse_flutter/widgets/chat/expression_picker_panel.dart';
 import 'package:pulse_flutter/widgets/chat/expression_picker_components.dart';
 import 'package:pulse_flutter/widgets/chat/custom_emoji.dart';

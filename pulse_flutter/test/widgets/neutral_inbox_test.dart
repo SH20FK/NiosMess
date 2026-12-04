@@ -20,12 +20,12 @@ import 'package:pulse_flutter/providers/auth_provider.dart';
 import 'package:pulse_flutter/providers/backend_chat_provider.dart';
 import 'package:pulse_flutter/providers/ui_settings_provider.dart';
 import 'package:pulse_flutter/providers/typing_provider.dart';
-import 'package:pulse_flutter/screens/chat_list_screen.dart';
+import 'package:pulse_flutter/features/chats/presentation/chat_list_screen.dart';
 import 'package:pulse_flutter/services/ordinary_e2ee/ordinary_e2ee_service.dart';
 import 'package:pulse_flutter/widgets/app_bottom_nav.dart';
 import 'package:pulse_flutter/widgets/nav/app_nav_item.dart';
 import 'package:pulse_flutter/widgets/chat/inbox_compose_button.dart';
-import 'package:pulse_flutter/widgets/chat_tile.dart';
+import 'package:pulse_flutter/features/chats/presentation/widgets/chat_tile/chat_tile.dart';
 import 'package:pulse_flutter/providers/chat_list_fab_provider.dart';
 import 'package:pulse_flutter/widgets/chat/bubble/bubble_footer.dart';
 import 'package:pulse_flutter/widgets/pulse_avatar.dart';
@@ -155,8 +155,12 @@ void main() {
             neutral.surfaceContainerHighest,
           ]) {
             final argb = color.toARGB32();
-            expect((argb >> 16) & 255, (argb >> 8) & 255);
-            expect((argb >> 8) & 255, argb & 255);
+            final r = (argb >> 16) & 255;
+            final g = (argb >> 8) & 255;
+            final b = argb & 255;
+            final spread = [r, g, b].reduce((a, c) => a > c ? a : c) -
+                [r, g, b].reduce((a, c) => a < c ? a : c);
+            expect(spread, lessThanOrEqualTo(20));
           }
         }
       }

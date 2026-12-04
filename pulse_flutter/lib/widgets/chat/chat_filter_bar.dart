@@ -185,9 +185,8 @@ class ChatFilterBar extends ConsumerWidget {
       margin: const EdgeInsets.symmetric(horizontal: 8),
       padding: const EdgeInsets.symmetric(horizontal: 4),
       decoration: ShapeDecoration(
-        // One clear step above the pane backdrop, so the rail reads as a
-        // single control; the selected pill sits on it in `secondaryContainer`.
-        color: scheme.surfaceContainerHigh,
+        // Recessed tonal rail on surface; active pill pops in secondaryContainer.
+        color: scheme.surfaceContainerLow,
         shape: const StadiumBorder(),
       ),
       child: _FilterRail(
@@ -286,43 +285,56 @@ class _FilterRailState extends State<_FilterRail> {
   Widget build(BuildContext context) {
     // Only the alpha matters for dstIn; any opaque tone works.
     final Color mask = Theme.of(context).colorScheme.surface;
-    final TextDirection direction = Directionality.of(context);
 
     return ClipRRect(
       borderRadius: const BorderRadius.all(Radius.circular(999)),
-      child: ValueListenableBuilder<bool>(
-        valueListenable: _moreAhead,
-        builder: (BuildContext context, bool more, Widget? child) => ShaderMask(
-          shaderCallback: (Rect bounds) => LinearGradient(
-            begin: AlignmentDirectional.centerStart,
-            end: AlignmentDirectional.centerEnd,
-            colors: <Color>[
-              mask,
-              mask,
-              more ? mask.withValues(alpha: 0) : mask,
-            ],
-            stops: const <double>[0.0, 0.92, 1.0],
-          ).createShader(bounds, textDirection: direction),
-          blendMode: BlendMode.dstIn,
-          child: child,
-        ),
-        child: Listener(
-          onPointerSignal: _onPointerSignal,
-          child: NotificationListener<ScrollMetricsNotification>(
-            onNotification: (ScrollMetricsNotification n) =>
-                _onMetrics(n.metrics),
-            child: NotificationListener<ScrollNotification>(
-              onNotification: (ScrollNotification n) => _onMetrics(n.metrics),
-              child: SingleChildScrollView(
-                controller: _controller,
-                scrollDirection: Axis.horizontal,
-                // 8 margin + 4 rail + 4 here: pills start on the 16 dp column.
-                padding: const EdgeInsets.symmetric(horizontal: 4),
-                child: widget.child,
+      child: Stack(
+        alignment: AlignmentDirectional.centerStart,
+        children: <Widget>[
+          Listener(
+            onPointerSignal: _onPointerSignal,
+            child: NotificationListener<ScrollMetricsNotification>(
+              onNotification: (ScrollMetricsNotification n) =>
+                  _onMetrics(n.metrics),
+              child: NotificationListener<ScrollNotification>(
+                onNotification: (ScrollNotification n) => _onMetrics(n.metrics),
+                child: SingleChildScrollView(
+                  controller: _controller,
+                  scrollDirection: Axis.horizontal,
+                  // 8 margin + 4 rail + 4 here: pills start on the 16 dp column.
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: widget.child,
+                ),
               ),
             ),
           ),
-        ),
+          PositionedDirectional(
+            top: 0,
+            bottom: 0,
+            end: 0,
+            width: 24,
+            child: IgnorePointer(
+              child: ValueListenableBuilder<bool>(
+                valueListenable: _moreAhead,
+                builder: (BuildContext context, bool more, _) {
+                  if (!more) return const SizedBox.shrink();
+                  return DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: AlignmentDirectional.centerStart,
+                        end: AlignmentDirectional.centerEnd,
+                        colors: <Color>[
+                          mask.withValues(alpha: 0),
+                          mask,
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -533,7 +545,11 @@ class _FilterPillState extends State<_FilterPill>
                 color: selected
                     ? scheme.secondaryContainer
                     : Colors.transparent,
-                shape: const StadiumBorder(),
+                shape: selected
+                    ? const StadiumBorder()
+                    : RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
               ),
               foregroundDecoration: _focusRing
                   ? ShapeDecoration(

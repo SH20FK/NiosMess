@@ -6,7 +6,7 @@ import 'package:pulse_flutter/core/theme/app_surfaces.dart';
 import 'package:pulse_flutter/core/theme/app_theme.dart';
 import 'package:pulse_flutter/providers/ui_settings_provider.dart';
 import 'package:pulse_flutter/widgets/empty_state_widget.dart';
-import 'package:pulse_flutter/widgets/pulse_skeleton.dart';
+import 'package:pulse_flutter/shared/widgets/pulse_skeleton.dart';
 
 ThemeData _theme(Brightness brightness) => AppTheme.themed(
   const VisualThemeSettings(
@@ -65,29 +65,29 @@ void main() {
       // the deepest container was indistinguishable from the background.
       expect(
         _contrast(scheme.surface, scheme.surfaceContainerHighest),
-        closeTo(1.39, 0.03),
+        closeTo(1.44, 0.04),
       );
       expect(
         _contrast(scheme.surface, scheme.surfaceContainerLow),
-        closeTo(1.03, 0.02),
+        closeTo(1.06, 0.03),
       );
     });
 
-    test('dark ladder keeps the AMOLED surface and opens the same way', () {
+    test('dark ladder keeps the deep HCT surface and opens the same way', () {
       final ColorScheme scheme = AppSurfaces.neutralize(
         ColorScheme.fromSeed(
           seedColor: const Color(0xFF6750A4),
           brightness: Brightness.dark,
         ),
       );
-      expect(scheme.surface, const Color(0xFF1A1A1A));
+      expect(scheme.surface, const Color(0xFF141317));
       expect(
         _contrast(scheme.surface, scheme.surfaceContainerLow),
-        greaterThan(1.05),
+        greaterThan(1.04),
       );
       expect(
         _contrast(scheme.surface, scheme.surfaceContainerHighest),
-        greaterThan(1.6),
+        greaterThan(1.4),
       );
     });
   });

@@ -7,7 +7,7 @@ import 'package:pulse_flutter/core/theme/app_colors.dart';
 import 'package:pulse_flutter/screens/settings_language_region_screen.dart';
 import 'package:pulse_flutter/widgets/chat/chat_detail_app_bar.dart';
 import 'package:pulse_flutter/widgets/chat_productivity.dart';
-import 'package:pulse_flutter/widgets/chat_tile.dart';
+import 'package:pulse_flutter/features/chats/presentation/widgets/chat_tile/chat_tile.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 Widget _app(

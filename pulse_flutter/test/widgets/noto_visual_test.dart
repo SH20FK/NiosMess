@@ -11,7 +11,7 @@ import 'package:pulse_flutter/core/utils/app_toast.dart';
 import 'package:pulse_flutter/l10n/app_localizations.dart';
 import 'package:pulse_flutter/providers/ui_settings_provider.dart';
 import 'package:pulse_flutter/widgets/chat/noto_message_emoji.dart';
-import 'package:pulse_flutter/widgets/message_bubble.dart';
+import 'package:pulse_flutter/features/chats/presentation/widgets/message_bubble/message_bubble.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:universal_io/io.dart';
 

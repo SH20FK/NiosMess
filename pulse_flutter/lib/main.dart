@@ -369,9 +369,6 @@ class _PulseAppState extends ConsumerState<PulseApp> {
       uiSettingsProvider.select((s) => s.visualTheme),
     );
     final GoRouter router = ref.watch(appRouterProvider);
-    ref.watch(callPushHandlerProvider);
-    ref.watch(notificationsProvider);
-    ref.watch(secretChatCoordinatorProvider);
     final String systemLanguageCode =
         WidgetsBinding.instance.platformDispatcher.locale.languageCode;
     final String normalized = (localeCode ?? '').trim().toLowerCase();
@@ -435,6 +432,29 @@ class _PulseAppState extends ConsumerState<PulseApp> {
             return CircularThemeSwitcher(
               child: Builder(
                 builder: (BuildContext innerContext) {
+                  final Widget appTree = AppLockGate(
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        const _RuntimeCoordinatorsKeepAlive(),
+                        SizedBox.expand(
+                          child: SettingsSaveFailureListener(
+                            child: child ?? const SizedBox.shrink(),
+                          ),
+                        ),
+                        Consumer(
+                          builder: (BuildContext context, WidgetRef ref, _) =>
+                              ref.watch(incomingCallProvider) == null
+                              ? const SizedBox.shrink()
+                              : const IncomingCallOverlay(),
+                        ),
+                        const CallOverlay(),
+                      ],
+                    ),
+                  );
+                  if ((fontScale.scale - 1.0).abs() < 0.001) {
+                    return appTree;
+                  }
                   final mediaQuery = MediaQuery.of(innerContext).copyWith(
                     // The system text size is honoured and multiplied by the
                     // in-app setting, within the range layouts are tested in.
@@ -443,28 +463,7 @@ class _PulseAppState extends ConsumerState<PulseApp> {
                       appScale: fontScale.scale,
                     ),
                   );
-                  return MediaQuery(
-                    data: mediaQuery,
-                    child: AppLockGate(
-                      child: Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          SizedBox.expand(
-                            child: SettingsSaveFailureListener(
-                              child: child ?? const SizedBox.shrink(),
-                            ),
-                          ),
-                          Consumer(
-                            builder: (BuildContext context, WidgetRef ref, _) =>
-                                ref.watch(incomingCallProvider) == null
-                                ? const SizedBox.shrink()
-                                : const IncomingCallOverlay(),
-                          ),
-                          const CallOverlay(),
-                        ],
-                      ),
-                    ),
-                  );
+                  return MediaQuery(data: mediaQuery, child: appTree);
                 },
               ),
             );
@@ -472,6 +471,18 @@ class _PulseAppState extends ConsumerState<PulseApp> {
         );
       },
     );
+  }
+}
+
+class _RuntimeCoordinatorsKeepAlive extends ConsumerWidget {
+  const _RuntimeCoordinatorsKeepAlive();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(callPushHandlerProvider);
+    ref.watch(notificationsProvider);
+    ref.watch(secretChatCoordinatorProvider);
+    return const SizedBox.shrink();
   }
 }
 

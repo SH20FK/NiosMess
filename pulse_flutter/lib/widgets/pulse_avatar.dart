@@ -9,6 +9,7 @@ import 'package:pulse_flutter/core/network/api_constants.dart';
 import 'package:pulse_flutter/core/identity/nios_mark.dart';
 import 'package:pulse_flutter/providers/token_provider.dart';
 import 'package:pulse_flutter/providers/ui_settings_provider.dart';
+import 'package:pulse_flutter/shared/widgets/pulse_skeleton.dart';
 import 'package:pulse_flutter/widgets/chat/bubble/bubble_sticker_player.dart';
 
 class PulseAvatar extends ConsumerWidget {
@@ -231,15 +232,11 @@ class _ShimmerPlaceholder extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final double size = radius * 2;
-    return SizedBox(
+    return PulseSkeletonBox(
       width: size,
       height: size,
-      child: DecoratedBox(
-        decoration: ShapeDecoration(
-          color: background.withValues(alpha: 0.65),
-          shape: shape.borderFor(size),
-        ),
-      ),
+      color: background.withValues(alpha: 0.65),
+      shape: shape.borderFor(size),
     );
   }
 }

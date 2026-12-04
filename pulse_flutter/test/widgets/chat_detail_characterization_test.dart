@@ -35,7 +35,7 @@ import 'package:pulse_flutter/screens/chat_detail_screen.dart';
 import 'package:pulse_flutter/services/ordinary_e2ee/ordinary_e2ee_service.dart';
 import 'package:pulse_flutter/widgets/chat/chat_detail_app_bar.dart';
 import 'package:pulse_flutter/widgets/chat/chat_empty_state.dart';
-import 'package:pulse_flutter/widgets/chat/chat_input_bar.dart';
+import 'package:pulse_flutter/features/chats/presentation/widgets/chat_input/chat_input_bar.dart';
 
 const int _chatId = 9001;
 const int _myUserId = 1;

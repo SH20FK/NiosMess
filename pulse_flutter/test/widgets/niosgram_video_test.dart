@@ -9,7 +9,7 @@ import 'package:pulse_flutter/models/api/post_model.dart';
 import 'package:pulse_flutter/models/api/profile_model.dart';
 import 'package:pulse_flutter/providers/auth_provider.dart';
 import 'package:pulse_flutter/screens/niosgram_video_screen.dart';
-import 'package:pulse_flutter/widgets/post_card.dart';
+import 'package:pulse_flutter/features/niosgram/presentation/widgets/post_card/post_card.dart';
 import 'package:pulse_flutter/core/services/app_url_launcher.dart';
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
 import 'package:video_player/video_player.dart';

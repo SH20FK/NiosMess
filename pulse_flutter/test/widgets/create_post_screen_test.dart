@@ -12,7 +12,7 @@ import 'package:pulse_flutter/providers/niosgram_draft_provider.dart';
 import 'package:pulse_flutter/core/storage/niosgram_draft_store.dart';
 import 'package:pulse_flutter/providers/notifications_provider.dart';
 import 'package:pulse_flutter/screens/create_post_screen.dart';
-import 'package:pulse_flutter/screens/niosgram_screen.dart';
+import 'package:pulse_flutter/features/niosgram/presentation/niosgram_screen.dart';
 
 class _MockAuthNotifier extends AuthNotifier {
   @override

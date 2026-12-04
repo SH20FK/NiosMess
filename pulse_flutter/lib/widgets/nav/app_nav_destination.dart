@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:pulse_flutter/core/localization/l10n.dart';
+import 'package:pulse_flutter/core/theme/app_symbols.dart';
 
 /// Top-level destinations of the shell.
 ///
@@ -8,12 +9,12 @@ import 'package:pulse_flutter/core/localization/l10n.dart';
 enum AppNavDestination {
   chats(
     'chats',
-    Icons.chat_bubble_outline_rounded,
-    Icons.chat_bubble_rounded,
+    AppSymbols.chatBubble,
+    AppSymbols.chatBubble,
     showsUnread: true,
   ),
-  niosgram('niosgram', Icons.grid_view_outlined, Icons.grid_view_rounded),
-  settings('settings', Icons.settings_outlined, Icons.settings_rounded);
+  niosgram('niosgram', AppSymbols.gridView, AppSymbols.gridView),
+  settings('settings', AppSymbols.settings, AppSymbols.settings);
 
   const AppNavDestination(
     this.route,

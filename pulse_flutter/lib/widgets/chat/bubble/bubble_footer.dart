@@ -93,6 +93,7 @@ class MessageBubbleFooter extends StatelessWidget {
           style: textTheme.labelSmall?.copyWith(
             fontSize: 11,
             color: footerTextColor,
+            fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
           ),
         ),
         if (isMine && !isDeleted) ...<Widget>[
@@ -140,8 +141,21 @@ class MessageBubbleFooter extends StatelessWidget {
                     duration: context.reduceMotion
                         ? Duration.zero
                         : M3Durations.short3,
-                    switchInCurve: M3SpringCurves.expressiveDecel,
-                    switchOutCurve: M3SpringCurves.expressiveDecel,
+                    switchInCurve: M3SpringCurves.effectsDefault,
+                    switchOutCurve: M3SpringCurves.effectsDefault,
+                    transitionBuilder:
+                        (Widget child, Animation<double> anim) {
+                          return FadeTransition(
+                            opacity: anim,
+                            child: ScaleTransition(
+                              scale: Tween<double>(
+                                begin: 0.72,
+                                end: 1.0,
+                              ).animate(anim),
+                              child: child,
+                            ),
+                          );
+                        },
                     child: Icon(
                       isSending
                           ? Icons.access_time_rounded

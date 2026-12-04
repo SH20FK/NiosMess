@@ -86,7 +86,7 @@ void main() {
     test(
       'Anti-pattern guard: Chat list screen must NOT perform O(n) indexWhere in findChildIndexCallback',
       () {
-        final file = File('lib/screens/chat_list_screen.dart');
+        final file = File('lib/features/chats/presentation/chat_list_screen.dart');
         expect(file.existsSync(), isTrue);
         final content = file.readAsStringSync();
 
@@ -107,7 +107,7 @@ void main() {
     );
 
     test('ChatTile avatar Hero shares its tag with the chat header avatar', () {
-      final tile = File('lib/widgets/chat_tile.dart').readAsStringSync();
+      final tile = File('lib/features/chats/presentation/widgets/chat_tile/chat_tile.dart').readAsStringSync();
       final header = File(
         'lib/widgets/chat/chat_detail_app_bar.dart',
       ).readAsStringSync();

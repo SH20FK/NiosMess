@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pulse_flutter/l10n/app_localizations.dart';
 import 'package:pulse_flutter/models/api/sticker_model.dart';
 import 'package:pulse_flutter/providers/ui_settings_provider.dart';
-import 'package:pulse_flutter/widgets/message_bubble.dart';
+import 'package:pulse_flutter/features/chats/presentation/widgets/message_bubble/message_bubble.dart';
 
 /// UI settings with a fixed double-tap reaction emoji and every feedback
 /// channel off, so the test observes nothing but the callback.

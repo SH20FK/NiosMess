@@ -8,7 +8,7 @@ import 'package:pulse_flutter/models/api/sticker_model.dart';
 import 'package:pulse_flutter/providers/backend_chat_provider.dart';
 import 'package:pulse_flutter/providers/chat_muted_provider.dart';
 import 'package:pulse_flutter/providers/inline_query_provider.dart';
-import 'package:pulse_flutter/widgets/chat/chat_input_bar.dart';
+import 'package:pulse_flutter/features/chats/presentation/widgets/chat_input/chat_input_bar.dart';
 import 'package:pulse_flutter/widgets/chat/inline_query_overlay.dart';
 import 'package:pulse_flutter/widgets/chat/spamblock_banner.dart';
 

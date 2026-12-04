@@ -218,7 +218,6 @@ group('M3 Expressive Guardrails: forbidden patterns', () {
     }
     final bool onlyAllowed = offenders.every((String p) =>
         p.endsWith('pulse_scaffold_body.dart') ||
-        p.endsWith('adaptive_glass.dart') ||
         p.endsWith('m3_organic_background.dart'));
     expect(onlyAllowed, isTrue, reason: 'unexpected blur usage: $offenders');
   });

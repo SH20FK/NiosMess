@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pulse_flutter/models/api/post_model.dart';
 import 'package:pulse_flutter/models/api/profile_model.dart';
 import 'package:pulse_flutter/providers/upload_queue_provider.dart';
-import 'package:pulse_flutter/widgets/post_card.dart';
+import 'package:pulse_flutter/features/niosgram/presentation/widgets/post_card/post_card.dart';
 
 class _TestUploadQueueNotifier extends UploadQueueNotifier {
   @override

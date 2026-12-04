@@ -13,7 +13,7 @@ import 'package:pulse_flutter/providers/auth_provider.dart';
 import 'package:pulse_flutter/providers/ui_settings_provider.dart';
 import 'package:pulse_flutter/providers/web_socket_provider.dart';
 import 'package:pulse_flutter/screens/feed_post_screen.dart';
-import 'package:pulse_flutter/widgets/post_card.dart';
+import 'package:pulse_flutter/features/niosgram/presentation/widgets/post_card/post_card.dart';
 
 class _Auth extends AuthNotifier {
   @override

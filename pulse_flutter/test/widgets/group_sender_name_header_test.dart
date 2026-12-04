@@ -5,7 +5,7 @@ import 'package:pulse_flutter/core/localization/l10n.dart';
 import 'package:pulse_flutter/core/performance/adaptive_performance_provider.dart';
 import 'package:pulse_flutter/models/api/badge_model.dart';
 import 'package:pulse_flutter/widgets/badge_chip.dart';
-import 'package:pulse_flutter/widgets/message_bubble.dart';
+import 'package:pulse_flutter/features/chats/presentation/widgets/message_bubble/message_bubble.dart';
 
 const String _sasha = 'Саша Петров';
 const List<ApiBadge> _verified = <ApiBadge>[

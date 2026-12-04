@@ -12,7 +12,7 @@ import 'package:pulse_flutter/providers/ui_settings_provider.dart';
 import 'package:pulse_flutter/providers/settings_navigation_provider.dart';
 import 'package:pulse_flutter/features/settings/application/settings_health_controller.dart';
 import 'package:pulse_flutter/features/settings/application/settings_anchor_controller.dart';
-import 'package:pulse_flutter/screens/profile_screen.dart';
+import 'package:pulse_flutter/features/settings/presentation/profile_screen.dart';
 import 'package:pulse_flutter/screens/settings_appearance_screen.dart';
 import 'package:pulse_flutter/screens/settings_chats_screen.dart';
 import 'package:pulse_flutter/widgets/chat/pasted_images_dialog.dart';

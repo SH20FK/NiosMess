@@ -17,7 +17,7 @@ import 'package:pulse_flutter/models/api/auth_models.dart';
 import 'package:pulse_flutter/models/api/profile_model.dart';
 import 'package:pulse_flutter/providers/auth_provider.dart';
 import 'package:pulse_flutter/providers/ui_settings_provider.dart';
-import 'package:pulse_flutter/screens/profile_screen.dart';
+import 'package:pulse_flutter/features/settings/presentation/profile_screen.dart';
 import 'package:pulse_flutter/features/sessions/data/sessions_repository.dart';
 import 'package:pulse_flutter/features/sessions/domain/session_model.dart';
 import 'package:pulse_flutter/widgets/motion/m3_reveal.dart';

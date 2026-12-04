@@ -237,39 +237,44 @@ class _CreateGroupDetailsScreenState
                   color: scheme.outlineVariant.withValues(alpha: 0.2),
                 ),
               ),
-              child: ListView.separated(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                itemCount: draft.selectedMembers.length,
-                separatorBuilder: (context, index) =>
-                    const Divider(height: 1, indent: 64),
-                itemBuilder: (BuildContext context, int index) {
-                  final member = draft.selectedMembers[index];
-                  return ListTile(
-                    dense: true,
-                    leading: PulseAvatar(
-                      avatarUrl: member.avatarUrl,
-                      name: member.displayName,
-                      radius: 18,
-                    ),
-                    title: Text(
-                      member.displayName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: textTheme.bodyMedium?.copyWith(
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    subtitle: member.username.isNotEmpty
-                        ? Text(
-                            '@${member.username}',
-                            style: textTheme.bodySmall?.copyWith(
-                              color: scheme.onSurfaceVariant,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  for (int index = 0;
+                      index < draft.selectedMembers.length;
+                      index++) ...<Widget>[
+                    if (index > 0) const Divider(height: 1, indent: 64),
+                    Builder(
+                      builder: (BuildContext context) {
+                        final member = draft.selectedMembers[index];
+                        return ListTile(
+                          dense: true,
+                          leading: PulseAvatar(
+                            avatarUrl: member.avatarUrl,
+                            name: member.displayName,
+                            radius: 18,
+                          ),
+                          title: Text(
+                            member.displayName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: textTheme.bodyMedium?.copyWith(
+                              fontWeight: FontWeight.w600,
                             ),
-                          )
-                        : null,
-                  );
-                },
+                          ),
+                          subtitle: member.username.isNotEmpty
+                              ? Text(
+                                  '@${member.username}',
+                                  style: textTheme.bodySmall?.copyWith(
+                                    color: scheme.onSurfaceVariant,
+                                  ),
+                                )
+                              : null,
+                        );
+                      },
+                    ),
+                  ],
+                ],
               ),
             )
           else

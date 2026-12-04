@@ -581,7 +581,7 @@ class _MiniAppScreenState extends ConsumerState<MiniAppScreen> {
     );
     if (!isDesktopWindow) return scaffold;
     return Material(
-      color: Colors.black54,
+      color: scheme.scrim.withValues(alpha: 0.54),
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 420, maxHeight: 680),

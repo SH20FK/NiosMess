@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pulse_flutter/core/localization/l10n.dart';
 import 'package:pulse_flutter/widgets/chat/voice_recording_panel.dart';
-import 'package:pulse_flutter/widgets/message_bubble.dart';
+import 'package:pulse_flutter/features/chats/presentation/widgets/message_bubble/message_bubble.dart';
 import 'package:pulse_flutter/widgets/voice_message_player.dart';
 
 void main() {
@@ -98,7 +98,7 @@ void main() {
           await tester.pumpWidget(app('nios-stream://fixture', 8));
           await tester.pump();
           expect(tester.takeException(), isNull);
-          final frame = tester.widget<Container>(
+          final frame = tester.widget<AnimatedContainer>(
             find.byKey(const ValueKey('voice-message-unframed')),
           );
           expect((frame.decoration! as BoxDecoration).color, isNull);

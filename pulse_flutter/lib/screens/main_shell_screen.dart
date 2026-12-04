@@ -6,6 +6,7 @@ import 'package:pulse_flutter/features/chats/application/inbox_selection_control
 import 'package:pulse_flutter/widgets/nav/app_nav_destination.dart';
 import 'package:pulse_flutter/widgets/nav/app_nav_item.dart';
 import 'package:pulse_flutter/widgets/nav/app_nav_rail.dart';
+import 'package:pulse_flutter/widgets/nav/morphing_shell_action_button.dart';
 import 'package:pulse_flutter/widgets/nav/shell_window_title.dart';
 import 'dart:async';
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -25,10 +26,10 @@ import 'package:go_router/go_router.dart';
 import 'package:pulse_flutter/core/localization/l10n.dart';
 import 'package:pulse_flutter/providers/ui_settings_provider.dart';
 import 'package:pulse_flutter/providers/desktop_chat_provider.dart';
-import 'package:pulse_flutter/screens/chat_list_screen.dart';
+import 'package:pulse_flutter/features/chats/presentation/chat_list_screen.dart';
 import 'package:pulse_flutter/screens/chat_detail_screen.dart';
-import 'package:pulse_flutter/screens/niosgram_screen.dart';
-import 'package:pulse_flutter/screens/profile_screen.dart';
+import 'package:pulse_flutter/features/niosgram/presentation/niosgram_screen.dart';
+import 'package:pulse_flutter/features/settings/presentation/profile_screen.dart';
 import 'package:pulse_flutter/widgets/app_bottom_nav.dart';
 import 'package:pulse_flutter/widgets/alpha_test_dialog.dart';
 import 'package:pulse_flutter/widgets/app_dialogs.dart';
@@ -469,13 +470,6 @@ class _MainShellScreenState extends ConsumerState<MainShellScreen>
         ? widget.selectedChatId
         : ref.watch(desktopSelectedChatProvider);
     final int currentIndex = _tabIndex(widget.tab);
-    final bool isOffline = !(ref.watch(connectivityProvider).value ?? true);
-
-    ref.listen<AsyncValue<bool>>(connectivityProvider, (previous, next) {
-      if (next.value == true && previous?.value == false) {
-        ref.read(webSocketClientProvider).reconnectNow();
-      }
-    });
 
     return PopScope(
       canPop: capabilities.browserWorkspace,
@@ -707,9 +701,6 @@ class _MainShellScreenState extends ConsumerState<MainShellScreen>
                       : null,
                 ),
               ];
-              final PerformanceTier tier = ref.watch(
-                adaptivePerformanceProvider.select((s) => s.tier),
-              );
               final bool tabMotion = !context.reduceMotion;
 
               final Widget body = NotificationListener<ScrollNotification>(
@@ -717,43 +708,47 @@ class _MainShellScreenState extends ConsumerState<MainShellScreen>
                   if (notification is ScrollStartNotification) {
                     _mainScrolling = true;
                   }
-                  // No parked-at-the-end hide here: the chat list's trailing
-                  // clearance sliver already keeps the composer strip free
-                  // and gives the list real scroll extent, so the button
-                  // never covers the last row — and the extra mechanism
-                  // misfired on lists shorter than the viewport and after
-                  // pull-to-refresh (both end with extentAfter == 0).
                   if (notification is ScrollEndNotification) {
                     _mainScrolling = false;
                   }
                   _syncInteraction();
                   return false;
                 },
-                child: M3RouteTabSwitcher(
-                  onTransitionStateChanged: (_) => _syncInteraction(),
-                  index: currentIndex,
-                  controller: _tabTransition,
-                  animate: tabMotion,
-                  // Same duration as the navigation bar indicator.
-                  duration: tier.isTierC
-                      ? M3Durations.short4
-                      : M3Durations.medium2,
-                  children: List<Widget>.generate(pages.length, (int index) {
-                    if (!_activatedTabs.contains(index)) {
-                      return const SizedBox.shrink();
-                    }
-                    final bool isActive = index == currentIndex;
-                    return TickerMode(
-                      enabled: isActive,
-                      // Chat tiles of a hidden tab must not start Hero flights.
-                      child: HeroMode(
-                        enabled: isActive,
-                        child: RepaintBoundary(child: pages[index]),
-                      ),
+                child: Consumer(
+                  builder: (BuildContext context, WidgetRef ref, _) {
+                    final PerformanceTier tier = ref.watch(
+                      adaptivePerformanceProvider.select((s) => s.tier),
                     );
-                  }),
+                    return M3RouteTabSwitcher(
+                      onTransitionStateChanged: (_) => _syncInteraction(),
+                      index: currentIndex,
+                      controller: _tabTransition,
+                      animate: tabMotion,
+                      // Same duration as the navigation bar indicator.
+                      duration: tier.isTierC
+                          ? M3Durations.short4
+                          : M3Durations.medium2,
+                      children: List<Widget>.generate(pages.length, (int index) {
+                        if (!_activatedTabs.contains(index)) {
+                          return const SizedBox.shrink();
+                        }
+                        final bool isActive = index == currentIndex;
+                        return TickerMode(
+                          enabled: isActive,
+                          // Chat tiles of a hidden tab must not start Hero flights.
+                          child: HeroMode(
+                            enabled: isActive,
+                            child: RepaintBoundary(child: pages[index]),
+                          ),
+                        );
+                      }),
+                    );
+                  },
                 ),
               );
+
+              final bool showFloatingBar =
+                  !rail && !(capabilities.browserWorkspace && desktopChatId != null);
 
               return ShellWindowTitle(
                 settingsOpen: currentIndex == AppNavDestination.settings.index,
@@ -768,10 +763,10 @@ class _MainShellScreenState extends ConsumerState<MainShellScreen>
                     ? SettingsSectionId.fromString(widget.settingsSection)
                     : null,
                 child: Scaffold(
-                extendBody: false,
+                extendBody: showFloatingBar,
                 body: Column(
                   children: [
-                    OfflineBanner(isOffline: isOffline),
+                    const _ShellOfflineBanner(),
                     Expanded(
                       child: Row(
                         children: [
@@ -799,22 +794,19 @@ class _MainShellScreenState extends ConsumerState<MainShellScreen>
                     ),
                   ],
                 ),
-                bottomNavigationBar: rail
-                    ? null
-                    : RepaintBoundary(
+                bottomNavigationBar: showFloatingBar
+                    ? RepaintBoundary(
                         child: AppBottomNav(
                           currentIndex: currentIndex,
                           onTap: _onTapTab,
                           onReselect: _onReselectTab,
                           hapticsEnabled: haptics,
+                          trailingAction: MorphingShellActionButton(
+                            currentIndex: currentIndex,
+                            hapticsEnabled: haptics,
+                          ),
                         ),
-                      ),
-                floatingActionButton:
-                    !isWide &&
-                        currentIndex == 0 &&
-                        !(capabilities.browserWorkspace &&
-                            desktopChatId != null)
-                    ? const InboxComposeButton()
+                      )
                     : null,
                 ),
               );
@@ -911,6 +903,21 @@ class _MainShellScreenState extends ConsumerState<MainShellScreen>
         ),
       ),
     );
+  }
+}
+
+class _ShellOfflineBanner extends ConsumerWidget {
+  const _ShellOfflineBanner();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final bool isOffline = !(ref.watch(connectivityProvider).value ?? true);
+    ref.listen<AsyncValue<bool>>(connectivityProvider, (previous, next) {
+      if (next.value == true && previous?.value == false) {
+        ref.read(webSocketClientProvider).reconnectNow();
+      }
+    });
+    return OfflineBanner(isOffline: isOffline);
   }
 }
 

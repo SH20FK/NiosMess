@@ -139,28 +139,30 @@ class _InteractiveMessageCardState
         context: context,
         maxWidth: 520,
         title: 'Ответственный за пункт',
-        builder: (context) => ListView(
-          shrinkWrap: true,
-          children: [
-            ListTile(
-              title: const Text('Не назначен'),
-              onTap: () => Navigator.pop(context, 0),
-            ),
-            for (final member in members.where((m) => !m.isBanned))
+        builder: (context) => SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
               ListTile(
-                leading: PulseAvatar(
-                  name: member.displayName,
-                  avatarUrl: member.avatarUrl,
-                  radius: 18,
-                ),
-                title: Text(
-                  member.displayName.isEmpty
-                      ? member.username
-                      : member.displayName,
-                ),
-                onTap: () => Navigator.pop(context, member.userId),
+                title: const Text('Не назначен'),
+                onTap: () => Navigator.pop(context, 0),
               ),
-          ],
+              for (final member in members.where((m) => !m.isBanned))
+                ListTile(
+                  leading: PulseAvatar(
+                    name: member.displayName,
+                    avatarUrl: member.avatarUrl,
+                    radius: 18,
+                  ),
+                  title: Text(
+                    member.displayName.isEmpty
+                        ? member.username
+                        : member.displayName,
+                  ),
+                  onTap: () => Navigator.pop(context, member.userId),
+                ),
+            ],
+          ),
         ),
       );
       if (selected != null && mounted) {
@@ -249,7 +251,6 @@ class _InteractiveMessageCardState
             const SizedBox(height: 16),
             Flexible(
               child: ListView(
-                shrinkWrap: true,
                 children: [
                   for (final entry in state.votes.entries.where(
                     (e) => e.value.isNotEmpty,

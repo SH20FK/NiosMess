@@ -20,11 +20,12 @@ import 'package:pulse_flutter/providers/connectivity_provider.dart';
 import 'package:pulse_flutter/providers/secret_chat_provider.dart';
 import 'package:pulse_flutter/providers/ui_settings_provider.dart';
 import 'package:pulse_flutter/providers/web_socket_provider.dart';
-import 'package:pulse_flutter/screens/chat_list_screen.dart';
+import 'package:pulse_flutter/features/chats/presentation/chat_list_screen.dart';
 import 'package:pulse_flutter/screens/main_shell_screen.dart';
 import 'package:pulse_flutter/services/ordinary_e2ee/ordinary_e2ee_service.dart';
 import 'package:pulse_flutter/widgets/app_bottom_nav.dart';
 import 'package:pulse_flutter/widgets/nav/app_nav_rail.dart';
+import 'package:pulse_flutter/widgets/nav/morphing_shell_action_button.dart';
 import 'package:pulse_flutter/widgets/pulse_scaffold_body.dart';
 
 class _Settings extends UiSettingsNotifier {
@@ -161,13 +162,18 @@ void main() {
     expect(fab.right, lessThanOrEqualTo(list.right - kInboxComposerMargin));
   });
 
-  testWidgets('shell body is present and unpadded above the bar', (
+  testWidgets('shell body sits cleanly with floating pill nav and morphing FAB', (
     tester,
   ) async {
     await pumpShell(tester, const Size(390, 844));
     expect(find.byType(PulseScaffoldBody), findsOneWidget);
-    final Rect fab = tester.getRect(find.byType(FloatingActionButton));
-    final Rect nav = tester.getRect(find.byType(AppBottomNav));
-    expect(fab.bottom, lessThanOrEqualTo(nav.top - kInboxComposerMargin));
+    final Rect navPill = tester.getRect(
+      find.byKey(const ValueKey<String>('main-bottom-navigation')),
+    );
+    final Rect morphBtn = tester.getRect(
+      find.byType(MorphingShellActionButton),
+    );
+    expect(morphBtn.size, const Size(56, 56));
+    expect(morphBtn.left, greaterThanOrEqualTo(navPill.right + 8));
   });
 }

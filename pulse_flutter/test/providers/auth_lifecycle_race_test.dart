@@ -1,6 +1,5 @@
 import 'package:pulse_flutter/services/protocol/nios_protocol_accounts.dart';
 import 'package:universal_io/io.dart';
-import 'package:pulse_flutter/providers/api_provider.dart';
 import 'package:pulse_flutter/providers/call_session_provider.dart';
 import 'package:pulse_flutter/providers/web_socket_provider.dart';
 import 'package:pulse_flutter/core/network/web_socket_client.dart';
@@ -384,20 +383,18 @@ void main() {
     },
   );
   test(
-    'HTTP and socket unauthorized callbacks contain logout cleanup errors',
+    'Socket unauthorized callback contains logout cleanup errors',
     () async {
       final container = ProviderContainer(
         overrides: [authProvider.overrideWith(_FailedAutomaticLogout.new)],
       );
       addTearDown(container.dispose);
-      final api = container.read(apiClientProvider),
-          socket = container.read(webSocketClientProvider);
-      api.onUnauthorized!();
+      final socket = container.read(webSocketClientProvider);
       socket.onUnauthorized!();
       await Future<void>.delayed(Duration.zero);
       expect(
         (container.read(authProvider.notifier) as _FailedAutomaticLogout).calls,
-        2,
+        1,
       );
     },
   );

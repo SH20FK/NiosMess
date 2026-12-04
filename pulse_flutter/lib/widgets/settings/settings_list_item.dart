@@ -27,6 +27,7 @@ class SettingsListItem extends ConsumerWidget {
     this.onChanged,
     this.trailing,
     this.iconColor,
+    this.iconContainerColor,
     this.enabled = true,
     this.isSelected = false,
     this.isSection = false,
@@ -50,6 +51,7 @@ class SettingsListItem extends ConsumerWidget {
     Widget? trailing,
     Widget? leading,
     Color? iconColor,
+    Color? iconContainerColor,
     bool enabled = true,
     bool isSelected = false,
     bool isSection = false,
@@ -67,6 +69,7 @@ class SettingsListItem extends ConsumerWidget {
          trailing: trailing,
          leading: leading,
          iconColor: iconColor,
+         iconContainerColor: iconContainerColor,
          enabled: enabled,
          isSelected: isSelected,
          isSection: isSection,
@@ -149,6 +152,7 @@ class SettingsListItem extends ConsumerWidget {
   final ValueChanged<bool>? onChanged;
   final Widget? trailing;
   final Color? iconColor;
+  final Color? iconContainerColor;
   final bool enabled;
   final bool isSelected;
   final bool isSection;
@@ -207,9 +211,10 @@ class SettingsListItem extends ConsumerWidget {
         ? scheme.errorContainer.withValues(alpha: .45)
         : isSelected
         ? scheme.secondaryContainer
-        : isSection
-        ? scheme.primaryContainer
-        : scheme.surfaceContainerHighest.withValues(alpha: .55);
+        : iconContainerColor ??
+              (isSection
+                  ? scheme.primaryContainer
+                  : scheme.surfaceContainerHighest.withValues(alpha: .55));
     final toggle = type == SettingsListItemType.toggle;
     final String? hint = !enabled && disabledReason?.trim().isNotEmpty == true
         ? disabledReason

@@ -40,20 +40,39 @@ class SettingsProfileCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(
           SettingsSection.outerRadius(context),
         ),
-        color: scheme.surfaceContainerLow,
+        color: scheme.surfaceContainerHigh,
         padding: EdgeInsets.all(dense ? AppSpacing.md : AppSpacing.lg),
         child: Semantics(
           label: username.isEmpty ? displayName : '$displayName, @$username',
           excludeSemantics: true,
           child: Row(
             children: <Widget>[
-              PulseAvatar(
-                name: displayName,
-                avatarUrl: avatarUrl,
-                radius: dense ? 16 : 28,
-                fallbackColor: scheme.primaryContainer,
-                textColor: scheme.onPrimaryContainer,
-              ),
+              if (dense)
+                PulseAvatar(
+                  name: displayName,
+                  avatarUrl: avatarUrl,
+                  radius: 16,
+                  fallbackColor: scheme.primaryContainer,
+                  textColor: scheme.onPrimaryContainer,
+                )
+              else
+                Container(
+                  padding: const EdgeInsets.all(2),
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: scheme.primary.withValues(alpha: 0.28),
+                      width: 2,
+                    ),
+                  ),
+                  child: PulseAvatar(
+                    name: displayName,
+                    avatarUrl: avatarUrl,
+                    radius: 28,
+                    fallbackColor: scheme.primaryContainer,
+                    textColor: scheme.onPrimaryContainer,
+                  ),
+                ),
               SizedBox(width: dense ? AppSpacing.md : AppSpacing.lg),
               Expanded(
                 child: Column(
@@ -85,7 +104,20 @@ class SettingsProfileCard extends StatelessWidget {
               ),
               if (!dense) ...<Widget>[
                 const SizedBox(width: AppSpacing.md),
-                Icon(Icons.chevron_right_rounded, color: secondary, size: 22),
+                SizedBox.square(
+                  dimension: 32,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: scheme.surfaceContainerHighest,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      Icons.chevron_right_rounded,
+                      color: secondary,
+                      size: 20,
+                    ),
+                  ),
+                ),
               ],
             ],
           ),

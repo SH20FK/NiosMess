@@ -10,6 +10,8 @@ import 'package:pulse_flutter/core/motion/m3_spring_constants.dart';
 import 'package:pulse_flutter/core/theme/expressive_tokens.dart';
 import 'package:pulse_flutter/features/chats/application/inbox_search_controller.dart';
 import 'package:pulse_flutter/features/chats/application/inbox_selection_controller.dart';
+import 'package:pulse_flutter/models/api/chat_summary_model.dart';
+import 'package:pulse_flutter/providers/chat_productivity_provider.dart';
 
 /// Whether the inbox list is scrolled past the header scrim threshold.
 ///
@@ -113,14 +115,23 @@ class ChatListHeader extends ConsumerWidget implements PreferredSizeWidget {
           surfaceTintColor: Colors.transparent,
           scrolledUnderElevation: 0,
           elevation: 0,
-          title: Text(
-            l10n.tabChats,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.headlineSmall?.copyWith(
-              color: scheme.onSurface,
-              fontWeight: FontWeight.w700,
-            ),
+          title: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Flexible(
+                child: Text(
+                  l10n.tabChats,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.headlineSmall?.copyWith(
+                    color: scheme.onSurface,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -0.3,
+                  ),
+                ),
+              ),
+              const _InboxTotalUnreadPill(),
+            ],
           ),
           actions: <Widget>[
             IconButton(
@@ -189,6 +200,64 @@ class ChatListHeader extends ConsumerWidget implements PreferredSizeWidget {
           ),
         );
       },
+    );
+  }
+}
+
+/// Isolated leaf unread counter pill next to the "Chats" title.
+class _InboxTotalUnreadPill extends ConsumerWidget {
+  const _InboxTotalUnreadPill();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final int unread = ref.watch(
+      visibleChatsProvider.select((AsyncValue<List<ApiChatSummary>> chats) {
+        final List<ApiChatSummary>? list = chats.asData?.value;
+        if (list == null) return 0;
+        int total = 0;
+        for (final ApiChatSummary chat in list) {
+          if (!chat.isArchived && chat.unreadCount > 0) {
+            total += chat.unreadCount;
+          }
+        }
+        return total;
+      }),
+    );
+
+    final ThemeData theme = Theme.of(context);
+    final ColorScheme scheme = theme.colorScheme;
+    final bool reduceMotion = context.reduceMotion;
+
+    return AnimatedSwitcher(
+      duration: reduceMotion ? Duration.zero : M3Durations.short3,
+      switchInCurve: M3SpringCurves.effectsDefault,
+      switchOutCurve: M3SpringCurves.effectsDefault,
+      child: unread <= 0
+          ? const SizedBox.shrink(key: ValueKey<int>(0))
+          : Padding(
+              key: ValueKey<int>(unread),
+              padding: const EdgeInsetsDirectional.only(start: 8),
+              child: Container(
+                height: 22,
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                alignment: Alignment.center,
+                decoration: ShapeDecoration(
+                  color: scheme.primaryContainer,
+                  shape: const StadiumBorder(),
+                ),
+                child: Text(
+                  unread > 99 ? '99+' : '$unread',
+                  maxLines: 1,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: scheme.onPrimaryContainer,
+                    fontWeight: FontWeight.w700,
+                    fontFeatures: const <FontFeature>[
+                      FontFeature.tabularFigures(),
+                    ],
+                  ),
+                ),
+              ),
+            ),
     );
   }
 }

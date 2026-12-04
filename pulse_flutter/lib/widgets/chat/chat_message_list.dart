@@ -21,9 +21,8 @@ import 'package:pulse_flutter/providers/upload_queue_provider.dart';
 import 'package:pulse_flutter/widgets/chat/sticker_set_details_sheet.dart';
 import 'package:go_router/go_router.dart';
 import 'package:pulse_flutter/core/utils/app_toast.dart';
-import 'package:pulse_flutter/widgets/message_bubble.dart';
+import 'package:pulse_flutter/features/chats/presentation/widgets/message_bubble/message_bubble.dart';
 import 'package:pulse_flutter/widgets/pulse_avatar.dart';
-import 'package:pulse_flutter/widgets/pulse_loading_indicator.dart';
 
 class ChatMessageList extends ConsumerStatefulWidget {
   const ChatMessageList({
@@ -380,7 +379,9 @@ class _ChatMessageListState extends ConsumerState<ChatMessageList>
     }
     // Rebase the coordinate system before layout. Unlike jumpTo, correctBy lets
     // ScrollPosition rebase its current ballistic activity with the new bounds.
-    position.correctBy(-position.pixels);
+    if (position.pixels.abs() >= 0.5) {
+      position.correctBy(-position.pixels);
+    }
   }
 
   final MessageLayoutStore _store = MessageLayoutStore();
@@ -533,8 +534,35 @@ class _ChatMessageListState extends ConsumerState<ChatMessageList>
       });
     }
     if (!identical(widget.messages, oldWidget.messages)) {
+      final int oldLen = oldWidget.messages.length;
+      final int? oldTailRowId = oldWidget.messages.isEmpty
+          ? null
+          : _rowId(oldWidget.messages.last);
+      final int? oldCenterRowId = _centerMessageId == null
+          ? null
+          : _rowIds[_centerMessageId];
       _syncRowIds(widget.messages);
-      _rebaseAnchor(widget.messages);
+      final int? newTailRowId = widget.messages.isEmpty
+          ? null
+          : _rowId(widget.messages.last);
+      final bool sameWindowAndTail =
+          oldLen == widget.messages.length && oldTailRowId == newTailRowId;
+      if (sameWindowAndTail) {
+        if (_centerMessageId != null &&
+            !_rowIds.containsKey(_centerMessageId) &&
+            oldCenterRowId != null &&
+            widget.messages.isNotEmpty) {
+          for (int i = widget.messages.length - 1; i >= 0; i--) {
+            final ApiMessage msg = widget.messages[i];
+            if (_rowId(msg) == oldCenterRowId) {
+              _centerMessageId = msg.id;
+              break;
+            }
+          }
+        }
+      } else {
+        _rebaseAnchor(widget.messages);
+      }
       _store.sync(widget.messages);
       _animatedMessageIds.retainAll(_rowIdSet);
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -895,19 +923,6 @@ class _ChatMessageListState extends ConsumerState<ChatMessageList>
                 mainAxisAlignment: MainAxisAlignment.end,
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: <Widget>[
-                  if (message.isSending &&
-                      !hasMedia &&
-                      !isVoice &&
-                      !isCircleVideo &&
-                      !isSticker)
-                    const Padding(
-                      padding: EdgeInsets.only(right: 8, bottom: 12),
-                      child: SizedBox(
-                        width: 14,
-                        height: 14,
-                        child: AppLoadingIndicator(size: 14),
-                      ),
-                    ),
                   if (message.isFailed)
                     Padding(
                       padding: const EdgeInsets.only(right: 4, bottom: 4),

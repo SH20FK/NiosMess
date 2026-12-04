@@ -22,7 +22,7 @@ import 'package:pulse_flutter/screens/settings_language_region_screen.dart';
 import 'package:pulse_flutter/screens/settings_about_screen.dart';
 import 'package:pulse_flutter/screens/e2ee_settings_screen.dart';
 import 'package:pulse_flutter/screens/sessions_screen.dart';
-import 'package:pulse_flutter/screens/profile_screen.dart';
+import 'package:pulse_flutter/features/settings/presentation/profile_screen.dart';
 import 'package:pulse_flutter/features/sessions/data/sessions_repository.dart';
 import 'package:pulse_flutter/features/sessions/domain/session_model.dart';
 import 'package:pulse_flutter/widgets/settings_ui.dart';

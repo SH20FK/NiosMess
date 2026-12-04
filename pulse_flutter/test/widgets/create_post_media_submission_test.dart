@@ -1,4 +1,4 @@
-import 'package:pulse_flutter/screens/niosgram_screen.dart';
+import 'package:pulse_flutter/features/niosgram/presentation/niosgram_screen.dart';
 import 'package:pulse_flutter/providers/notifications_provider.dart';
 import 'dart:async';
 import 'dart:typed_data';
