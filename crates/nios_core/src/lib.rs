@@ -8,3 +8,4 @@ pub mod crypto;
 pub mod hal;
 pub mod media;
 pub mod preview;
+pub mod storage;

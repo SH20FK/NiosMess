@@ -1,15 +1,34 @@
 part of 'encrypted_message_cache.dart';
 
-/// Persistent backing for ordinary history windows. LazyBox keeps ciphertext on
-/// disk. Its sorted keyAt index provides range lookup without a second in-memory
-/// list of messages or IDs. Only identity/order metadata is present in keys.
+/// Persistent backing for ordinary history windows.
+///
+/// Uses unified `nios_core` storage (Native SQLite WAL + blind-index search /
+/// Web-2 IndexedDB `rexie`) when active, with legacy Hive `LazyBox` fallback
+/// preserved for unmigrated environments and white-box tests.
 class EncryptedHistoryArchive {
-  EncryptedHistoryArchive._(this.accountId, this.chatId, this.generation);
+  EncryptedHistoryArchive._(
+    this.accountId,
+    this.chatId,
+    this.generation, {
+    required bool niosBacked,
+    required int niosGeneration,
+    NiosWindowBounds bounds = const NiosWindowBounds(),
+  })  : _niosBacked = niosBacked,
+        _niosGeneration = niosGeneration,
+        _bounds = bounds;
+
+  @visibleForTesting
+  static bool debugSimulateDiskFailure = false;
+
   static const _boxName = 'enc_history_archive_v1';
   static final Map<int, Future<void>> _tails = {};
   final int accountId;
   final int chatId;
   final int generation;
+  final bool _niosBacked;
+  final int _niosGeneration;
+  NiosWindowBounds _bounds;
+
   String get _prefix => 'm:$accountId:$chatId:';
   String _identity(int id) => 'i:$accountId:$chatId:$id';
   String? _clientId(ApiMessage row) =>
@@ -17,20 +36,44 @@ class EncryptedHistoryArchive {
       (row.id < 0 ? 'normal:$accountId:$chatId:${row.id}' : null);
   String _clientPointer(String id) => 'c:$accountId:$chatId:$id';
   LazyBox<String> get _box => Hive.lazyBox<String>(_boxName);
+
   bool get valid =>
-      generation == EncryptedMessageCache.accountGeneration(accountId);
+      generation == EncryptedMessageCache.accountGeneration(accountId) &&
+      (!_niosBacked ||
+          (NiosStorage.isOpen &&
+              _niosGeneration == NiosStorage.accountGeneration(accountId)));
 
   static Future<EncryptedHistoryArchive> open(
     int accountId,
     int chatId, {
     int? generation,
   }) async {
+    final resolvedGen =
+        generation ?? EncryptedMessageCache.accountGeneration(accountId);
+    if (NiosStorage.isOpen) {
+      final rustGen = NiosStorage.accountGeneration(accountId);
+      final bounds = await NiosStorage.windowBounds(
+        accountId: accountId,
+        chatId: chatId,
+      );
+      return EncryptedHistoryArchive._(
+        accountId,
+        chatId,
+        resolvedGen,
+        niosBacked: true,
+        niosGeneration: rustGen,
+        bounds: bounds,
+      );
+    }
+
     await HiveBootstrap.ensureInitialized();
     await Hive.openLazyBox<String>(_boxName);
     return EncryptedHistoryArchive._(
       accountId,
       chatId,
-      generation ?? EncryptedMessageCache.accountGeneration(accountId),
+      resolvedGen,
+      niosBacked: false,
+      niosGeneration: 0,
     );
   }
 
@@ -63,10 +106,38 @@ class EncryptedHistoryArchive {
 
   int get _start => _lowerBound(_prefix);
   int get _end => _lowerBound('$_prefix\uffff');
-  int get storedCount => _end - _start;
-  bool hasBefore(ApiMessage first) => _lowerBound(orderKey(first)) > _start;
-  bool hasAfter(ApiMessage last) =>
-      _lowerBound('${orderKey(last)}\u0000') < _end;
+
+  int get storedCount =>
+      _niosBacked ? _bounds.storedCount : (_end - _start);
+
+  bool hasBefore(ApiMessage first) {
+    if (_niosBacked) {
+      final minKey = _bounds.firstOrderKey;
+      return minKey != null && minKey.compareTo(orderKey(first)) < 0;
+    }
+    return _lowerBound(orderKey(first)) > _start;
+  }
+
+  bool hasAfter(ApiMessage last) {
+    if (_niosBacked) {
+      final maxKey = _bounds.lastOrderKey;
+      return maxKey != null && maxKey.compareTo(orderKey(last)) > 0;
+    }
+    return _lowerBound('${orderKey(last)}\u0000') < _end;
+  }
+
+  void _checkDiskFailure() {
+    if (debugSimulateDiskFailure) {
+      throw StateError('history_archive_disk_closed');
+    }
+  }
+
+  Never _rethrowNiosError(Object error, StackTrace stack) {
+    if (error is NiosCoreError && error.code == NiosCoreErrorCode.accountErased) {
+      throw StateError('history_account_erased');
+    }
+    Error.throwWithStackTrace(error, stack);
+  }
 
   Future<T> _serialized<T>(Future<T> Function() operation) {
     final result = Completer<T>();
@@ -196,6 +267,32 @@ class EncryptedHistoryArchive {
 
   Future<ChatHistoryAnchor?> readScrollAnchor() async {
     if (!valid) throw StateError('history_account_erased');
+    if (_niosBacked) {
+      try {
+        final anchor = await NiosStorage.readScrollAnchor(
+          accountId: accountId,
+          chatId: chatId,
+          expectedAccountGen: _niosGeneration,
+        );
+        if (!valid) throw StateError('history_account_erased');
+        if (anchor == null) return null;
+        return ChatHistoryAnchor.fromJson({
+          'version': 1,
+          'message_id': anchor.messageId,
+          'fraction': anchor.fraction,
+          'following_latest': anchor.followingLatest,
+        });
+      } catch (e, s) {
+        if (e is NiosCoreError &&
+            e.code == NiosCoreErrorCode.accountErased) {
+          Error.throwWithStackTrace(StateError('history_account_erased'), s);
+        }
+        if (!valid) throw StateError('history_account_erased');
+        debugPrint('[EncryptedHistoryArchive] readScrollAnchor failed: $e');
+        return null;
+      }
+    }
+
     final value = await _box.get(_anchorKey);
     if (value == null) return null;
     ChatHistoryAnchor? anchor;
@@ -212,6 +309,27 @@ class EncryptedHistoryArchive {
 
   Future<void> writeScrollAnchor(ChatHistoryAnchor? anchor) =>
       _serialized(() async {
+        _checkDiskFailure();
+        if (_niosBacked) {
+          try {
+            await NiosStorage.writeScrollAnchor(
+              accountId: accountId,
+              chatId: chatId,
+              anchor: anchor == null
+                  ? null
+                  : NiosScrollAnchor(
+                      messageId: anchor.messageId,
+                      fraction: anchor.fraction,
+                      followingLatest: anchor.followingLatest,
+                    ),
+              expectedAccountGen: _niosGeneration,
+            );
+            return;
+          } catch (e, s) {
+            _rethrowNiosError(e, s);
+          }
+        }
+
         if (anchor == null) {
           await _box.delete(_anchorKey);
         } else {
@@ -229,8 +347,15 @@ class EncryptedHistoryArchive {
   }) => _serialized(() => _writeRows(messages, remove: remove, flush: flush));
 
   Future<void> flush() {
-    if (!valid || !Hive.isBoxOpen(_boxName)) return Future<void>.value();
+    if (!valid) return Future<void>.value();
+    if (_niosBacked) {
+      return _serialized(() async {
+        _checkDiskFailure();
+      });
+    }
+    if (!Hive.isBoxOpen(_boxName)) return Future<void>.value();
     return _serialized(() async {
+      _checkDiskFailure();
       if (Hive.isBoxOpen(_boxName)) await _box.flush();
     });
   }
@@ -241,6 +366,42 @@ class EncryptedHistoryArchive {
     bool flush = true,
   }) async {
     if (messages.isEmpty && remove.isEmpty) return;
+    _checkDiskFailure();
+    if (_niosBacked) {
+      try {
+        final records = <NiosMessageRecordInput>[
+          for (final message in messages)
+            NiosMessageRecordInput(
+              msgId: message.id,
+              clientMsgId: _clientId(message),
+              senderId: message.senderId,
+              sentMicros: message.resolvedSentAt.toUtc().microsecondsSinceEpoch,
+              isPending: message.id < 0 || message.isSending,
+              isDeleted: message.isDeleted,
+              expiresAtMs: message.expiresAt?.toUtc().millisecondsSinceEpoch,
+              searchText: HiveToNiosMigrator.buildMessageSearchText(message),
+              payloadJson: jsonEncode({
+                ...message.toJson(),
+                'sent_at': message.sentAt.toUtc().toIso8601String(),
+                if (_clientId(message) != null)
+                  'client_message_id': _clientId(message),
+              }),
+            ),
+        ];
+        _bounds = await NiosStorage.writeMessages(
+          accountId: accountId,
+          chatId: chatId,
+          messages: records,
+          removeIds: remove,
+          expectedAccountGen: _niosGeneration,
+        );
+        if (!valid) throw StateError('history_account_erased');
+        return;
+      } catch (e, s) {
+        _rethrowNiosError(e, s);
+      }
+    }
+
     final rows = <String, Map<String, dynamic>>{
       for (final message in messages)
         orderKey(message): {
@@ -282,11 +443,44 @@ class EncryptedHistoryArchive {
     if (flush) await _box.flush();
   }
 
-  bool contains(int id) => _box.containsKey(_identity(id));
-  Future<int> get highestServerId async =>
-      int.tryParse(await _box.get('h:$accountId:$chatId') ?? '') ?? 0;
+  bool contains(int id) {
+    if (!valid) return false;
+    if (_niosBacked) {
+      try {
+        return NiosStorage.containsMessageSync(
+          accountId: accountId,
+          chatId: chatId,
+          msgId: id,
+          expectedAccountGen: _niosGeneration,
+        );
+      } catch (_) {
+        return false;
+      }
+    }
+    return _box.containsKey(_identity(id));
+  }
+
+  Future<int> get highestServerId async => _niosBacked
+      ? (await NiosStorage.windowBounds(accountId: accountId, chatId: chatId))
+          .highestServerId
+      : (int.tryParse(await _box.get('h:$accountId:$chatId') ?? '') ?? 0);
 
   Future<void> markReadBy(int readerId) => _serialized(() async {
+    _checkDiskFailure();
+    if (_niosBacked) {
+      try {
+        await NiosStorage.markReadBy(
+          accountId: accountId,
+          chatId: chatId,
+          readerId: readerId,
+          expectedAccountGen: _niosGeneration,
+        );
+        return;
+      } catch (e, s) {
+        _rethrowNiosError(e, s);
+      }
+    }
+
     final key = 'r:$accountId:$chatId';
     final previous = await _box.get(key);
     final read = previous == null
@@ -314,12 +508,39 @@ class EncryptedHistoryArchive {
     }).toList();
   }
 
+  static ApiMessage _materializeNiosRow(NiosMessageRow row) {
+    final parsed = ApiMessage.fromJson(
+      Map<String, dynamic>.from(jsonDecode(row.payloadJson) as Map),
+    );
+    return row.readByWatermark && !parsed.isRead
+        ? parsed.copyWith(isRead: true)
+        : parsed;
+  }
+
   Future<List<ApiMessage>> read({
     int limit = 300,
     ApiMessage? before,
     ApiMessage? after,
   }) async {
     if (!valid) throw StateError('history_account_erased');
+    if (_niosBacked) {
+      try {
+        final page = await NiosStorage.readHistory(
+          accountId: accountId,
+          chatId: chatId,
+          limit: limit,
+          beforeOrderKey: before == null ? null : orderKey(before),
+          afterOrderKey: after == null ? null : orderKey(after),
+          expectedAccountGen: _niosGeneration,
+        );
+        if (!valid) throw StateError('history_account_erased');
+        _bounds = page.bounds;
+        return page.messages.map(_materializeNiosRow).toList(growable: false);
+      } catch (e, s) {
+        _rethrowNiosError(e, s);
+      }
+    }
+
     final start = after == null
         ? _start
         : _lowerBound('${orderKey(after)}\u0000');
@@ -342,8 +563,6 @@ class EncryptedHistoryArchive {
       final validRows = <String, String>{};
       for (final key in keys) {
         final id = int.parse(key.substring(key.lastIndexOf(':') + 1));
-        // putAll may be interrupted between frames. Only committed identity
-        // pointers expose a row; old ciphertext left by a move is an orphan.
         if (await _box.get(_identity(id)) != key) continue;
         final value = await _box.get(key);
         if (value != null) validRows[key] = value;
@@ -375,6 +594,21 @@ class EncryptedHistoryArchive {
 
   Future<ApiMessage?> message(int id) async {
     if (!valid) throw StateError('history_account_erased');
+    if (_niosBacked) {
+      try {
+        final row = await NiosStorage.getMessage(
+          accountId: accountId,
+          chatId: chatId,
+          msgId: id,
+          expectedAccountGen: _niosGeneration,
+        );
+        if (!valid) throw StateError('history_account_erased');
+        return row == null ? null : _materializeNiosRow(row);
+      } catch (e, s) {
+        _rethrowNiosError(e, s);
+      }
+    }
+
     final key = await _box.get(_identity(id));
     if (key == null) return null;
     final encoded = await _box.get(key);
@@ -398,9 +632,44 @@ class EncryptedHistoryArchive {
         if (row != null) await _writeRows([update(row)]);
       });
 
+  /// Searches this chat's persistent history via `nios_core` blind-index search.
+  Future<List<ApiMessage>> searchLocal(String query, {int limit = 30}) async {
+    if (!valid || !_niosBacked || query.trim().isEmpty) {
+      return const <ApiMessage>[];
+    }
+    final hits = await NiosStorage.searchMessages(
+      accountId: accountId,
+      query: query,
+      chatIdFilter: chatId,
+      limit: limit,
+      expectedAccountGen: _niosGeneration,
+    );
+    return hits
+        .map(
+          (h) => ApiMessage.fromJson(
+            Map<String, dynamic>.from(jsonDecode(h.payloadJson) as Map),
+          ),
+        )
+        .toList(growable: false);
+  }
+
   static Future<void> eraseAccount(int accountId) async {
     await (_tails[accountId] ?? Future<void>.value());
-    await HiveBootstrap.ensureInitialized();
+    if (NiosStorage.isOpen) {
+      await NiosStorage.eraseAccount(accountId);
+      if (!Hive.isBoxOpen(_boxName)) {
+        if (kIsWeb) return;
+        try {
+          await HiveBootstrap.ensureInitialized();
+          if (!await Hive.boxExists(_boxName)) return;
+        } catch (_) {
+          // Pure-Rust environments without a legacy Hive/path_provider setup have no archive box to purge.
+          return;
+        }
+      }
+    } else {
+      await HiveBootstrap.ensureInitialized();
+    }
     final box = await Hive.openLazyBox<String>(_boxName);
     await box.deleteAll(
       box.keys

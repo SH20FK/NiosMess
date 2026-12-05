@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'package:pulse_flutter/services/ordinary_e2ee/ordinary_e2ee_codec.dart';
 import 'package:pulse_flutter/services/ordinary_e2ee/ordinary_e2ee_service.dart';
 import 'dart:async';
+import 'dart:typed_data';
 import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:pulse_flutter/core/storage/chat_history_anchor.dart';
@@ -17,6 +18,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:pulse_flutter/core/storage/encrypted_message_cache.dart';
+import 'package:pulse_flutter/core/storage/nios_core_storage_service.dart';
 import 'package:pulse_flutter/core/storage/chat_history_retention.dart';
 import 'package:pulse_flutter/core/storage/cache_service.dart';
 import 'package:pulse_flutter/core/storage/chat_media_cache.dart';
@@ -233,10 +235,18 @@ void main() {
       temporaryDirectory = await Directory.systemTemp.createTemp(
         'ordinary_realtime_',
       );
+      await NiosCoreStorageService.ensureInitialized(
+        dbPathOverride: '${temporaryDirectory.path}/nios_realtime.db',
+        keyOverride: Uint8List.fromList(
+          List<int>.generate(32, (index) => (index + 1) * 7 & 0xff),
+        ),
+      );
       Hive.init(temporaryDirectory.path);
       await ChatMediaCache.ensureInitialized();
     });
     tearDownAll(() async {
+      EncryptedHistoryArchive.debugSimulateDiskFailure = false;
+      await NiosCoreStorageService.resetForTesting();
       await Hive.close();
       await temporaryDirectory.delete(recursive: true);
     });
@@ -244,6 +254,7 @@ void main() {
         container.read(chatMessagesProvider(9142001)).requireValue;
 
     setUp(() async {
+      EncryptedHistoryArchive.debugSimulateDiskFailure = false;
       SharedPreferences.setMockInitialValues({});
       await EncryptedMessageCache.clearAll();
       await EncryptedMessageCache.clearAccount(1, []);
@@ -274,6 +285,7 @@ void main() {
           .flushHistoryArchive();
     });
     tearDown(() async {
+      EncryptedHistoryArchive.debugSimulateDiskFailure = false;
       if (container.exists(chatMessagesProvider(9142001))) {
         await container
             .read(chatMessagesProvider(9142001).notifier)
@@ -322,7 +334,7 @@ void main() {
     test(
       'disk failure keeps own text pending and never starts a network send',
       () async {
-        await Hive.lazyBox<String>('enc_history_archive_v1').close();
+        EncryptedHistoryArchive.debugSimulateDiskFailure = true;
         var localSaved = false;
         final notifier = container.read(chatMessagesProvider(9142001).notifier);
         try {
@@ -340,7 +352,7 @@ void main() {
             isTrue,
           );
         } finally {
-          await Hive.openLazyBox<String>('enc_history_archive_v1');
+          EncryptedHistoryArchive.debugSimulateDiskFailure = false;
           await notifier.flushHistoryArchive();
         }
       },
@@ -355,7 +367,7 @@ void main() {
         await first;
         await notifier.flushHistoryArchive();
         final original = messages().singleWhere((m) => m.id < 0);
-        await Hive.lazyBox<String>('enc_history_archive_v1').close();
+        EncryptedHistoryArchive.debugSimulateDiskFailure = true;
         try {
           await expectLater(
             notifier.send(original.content, localId: '${original.id}'),
@@ -370,7 +382,7 @@ void main() {
           );
           expect(socket.sentMessages, hasLength(1));
         } finally {
-          await Hive.openLazyBox<String>('enc_history_archive_v1');
+          EncryptedHistoryArchive.debugSimulateDiskFailure = false;
           await notifier.flushHistoryArchive();
         }
         final archive = await EncryptedHistoryArchive.open(1, 9142001);
@@ -1009,17 +1021,17 @@ void main() {
         }
         await notifier.flushHistoryArchive();
         expect(messages().length, 300);
-        await Hive.lazyBox<String>('enc_history_archive_v1').close();
+        EncryptedHistoryArchive.debugSimulateDiskFailure = true;
         notifier.addOptimisticLocalMessage(
           _message(305, text: 'keep on failed disk'),
         );
         await expectLater(
           notifier.flushHistoryArchive(),
-          throwsA(isA<HiveError>()),
+          throwsA(isA<StateError>()),
         );
         expect(messages().length, 301);
         expect(messages().last.content, 'keep on failed disk');
-        await Hive.openLazyBox<String>('enc_history_archive_v1');
+        EncryptedHistoryArchive.debugSimulateDiskFailure = false;
         await notifier.flushHistoryArchive();
         expect(messages().length, 300);
         expect((await archive.message(305))?.content, 'keep on failed disk');

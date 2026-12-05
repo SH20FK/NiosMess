@@ -4,6 +4,7 @@
 // ignore_for_file: unused_import, unused_element, unnecessary_import, duplicate_ignore, invalid_use_of_internal_member, annotate_overrides, non_constant_identifier_names, curly_braces_in_flow_control_structures, prefer_const_literals_to_create_immutables, unused_field
 
 import 'api/core.dart';
+import 'api/storage.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'frb_generated.dart';
@@ -64,7 +65,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => 1032633375;
+  int get rustContentHash => -1763504660;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -124,6 +125,201 @@ abstract class RustLibApi extends BaseApi {
   Future<String> crateApiCoreSha256File({required String path});
 
   String crateApiCoreSha256Hex({required List<int> data});
+
+  PlatformInt64 crateApiStorageStorageAccountGeneration({
+    required PlatformInt64 accountId,
+  });
+
+  Future<void> crateApiStorageStorageClearChatMediaCache();
+
+  PlatformInt64 crateApiStorageStorageClearEpoch();
+
+  Future<void> crateApiStorageStorageClearLegacyMessagesCache();
+
+  Future<PlatformInt64> crateApiStorageStorageClearPublicCaches();
+
+  Future<void> crateApiStorageStorageClose();
+
+  Future<bool> crateApiStorageStorageCompareAndSetDraft({
+    required PlatformInt64 accountId,
+    required PlatformInt64 chatId,
+    required String expected,
+    required String replacement,
+    required PlatformInt64 updatedMs,
+    PlatformInt64? expectedAccountGen,
+  });
+
+  bool crateApiStorageStorageContainsMessageSync({
+    required PlatformInt64 accountId,
+    required PlatformInt64 chatId,
+    required PlatformInt64 msgId,
+    required PlatformInt64 nowMs,
+    PlatformInt64? expectedAccountGen,
+  });
+
+  Future<void> crateApiStorageStorageDeleteKv({
+    required PlatformInt64 accountId,
+    required ApiCacheKind kind,
+    required String entryKey,
+  });
+
+  Future<PlatformInt64> crateApiStorageStorageEraseAccount({
+    required PlatformInt64 accountId,
+  });
+
+  Future<List<String>> crateApiStorageStorageGetChats({
+    required PlatformInt64 accountId,
+    int? limit,
+  });
+
+  List<String> crateApiStorageStorageGetChatsSync({
+    required PlatformInt64 accountId,
+    int? limit,
+  });
+
+  Future<String?> crateApiStorageStorageGetDraft({
+    required PlatformInt64 accountId,
+    required PlatformInt64 chatId,
+  });
+
+  Future<String?> crateApiStorageStorageGetKv({
+    required PlatformInt64 accountId,
+    required ApiCacheKind kind,
+    required String entryKey,
+  });
+
+  String? crateApiStorageStorageGetKvSync({
+    required PlatformInt64 accountId,
+    required ApiCacheKind kind,
+    required String entryKey,
+  });
+
+  Future<ApiMessageRow?> crateApiStorageStorageGetMessage({
+    required PlatformInt64 accountId,
+    required PlatformInt64 chatId,
+    required PlatformInt64 msgId,
+    required PlatformInt64 nowMs,
+    PlatformInt64? expectedAccountGen,
+  });
+
+  Future<bool> crateApiStorageStorageGetMetaFlag({required String key});
+
+  bool crateApiStorageStorageIsOpen();
+
+  Future<List<ApiDraftEntry>> crateApiStorageStorageListDrafts({
+    required PlatformInt64 accountId,
+  });
+
+  Future<List<ApiKvEntry>> crateApiStorageStorageListKvPrefix({
+    required PlatformInt64 accountId,
+    required ApiCacheKind kind,
+    required String prefix,
+  });
+
+  Future<void> crateApiStorageStorageMarkReadBy({
+    required PlatformInt64 accountId,
+    required PlatformInt64 chatId,
+    required PlatformInt64 readerId,
+    PlatformInt64? upToMsgId,
+    PlatformInt64? expectedAccountGen,
+  });
+
+  Future<ApiStorageStats> crateApiStorageStorageOpen({
+    required String dbPath,
+    required List<int> keyBytes,
+  });
+
+  String crateApiStorageStorageOrderKey({
+    required PlatformInt64 accountId,
+    required PlatformInt64 chatId,
+    required PlatformInt64 sentMicros,
+    required bool isPending,
+    required PlatformInt64 msgId,
+  });
+
+  Future<void> crateApiStorageStoragePurgeChat({
+    required PlatformInt64 accountId,
+    required PlatformInt64 chatId,
+  });
+
+  Future<void> crateApiStorageStoragePutKv({
+    required PlatformInt64 accountId,
+    required ApiCacheKind kind,
+    required String entryKey,
+    required String value,
+    required PlatformInt64 updatedMs,
+    PlatformInt64? expectedAccountGen,
+    PlatformInt64? expectedClearEpoch,
+  });
+
+  Future<ApiHistoryPage> crateApiStorageStorageReadHistory({
+    required PlatformInt64 accountId,
+    required PlatformInt64 chatId,
+    required int limit,
+    String? beforeOrderKey,
+    String? afterOrderKey,
+    required PlatformInt64 nowMs,
+    PlatformInt64? expectedAccountGen,
+  });
+
+  Future<ApiScrollAnchor?> crateApiStorageStorageReadScrollAnchor({
+    required PlatformInt64 accountId,
+    required PlatformInt64 chatId,
+    PlatformInt64? expectedAccountGen,
+  });
+
+  Future<void> crateApiStorageStorageSaveChats({
+    required PlatformInt64 accountId,
+    required List<ApiChatRowInput> rows,
+    PlatformInt64? expectedAccountGen,
+    PlatformInt64? expectedClearEpoch,
+  });
+
+  Future<List<ApiSearchHit>> crateApiStorageStorageSearchMessages({
+    required PlatformInt64 accountId,
+    required String query,
+    PlatformInt64? chatIdFilter,
+    required int limit,
+    required PlatformInt64 nowMs,
+    PlatformInt64? expectedAccountGen,
+  });
+
+  Future<void> crateApiStorageStorageSetDraft({
+    required PlatformInt64 accountId,
+    required PlatformInt64 chatId,
+    required String text,
+    required PlatformInt64 updatedMs,
+    PlatformInt64? expectedAccountGen,
+  });
+
+  Future<void> crateApiStorageStorageSetMetaFlag({
+    required String key,
+    required bool value,
+  });
+
+  Future<ApiStorageStats> crateApiStorageStorageStats();
+
+  Future<ApiWindowBounds> crateApiStorageStorageWindowBounds({
+    required PlatformInt64 accountId,
+    required PlatformInt64 chatId,
+    required PlatformInt64 nowMs,
+  });
+
+  Future<ApiWindowBounds> crateApiStorageStorageWriteMessages({
+    required PlatformInt64 accountId,
+    required PlatformInt64 chatId,
+    required List<ApiMessageRecordInput> messages,
+    required Int64List removeIds,
+    required PlatformInt64 nowMs,
+    PlatformInt64? expectedAccountGen,
+  });
+
+  Future<void> crateApiStorageStorageWriteScrollAnchor({
+    required PlatformInt64 accountId,
+    required PlatformInt64 chatId,
+    ApiScrollAnchor? anchor,
+    PlatformInt64? expectedAccountGen,
+  });
 }
 
 class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
@@ -522,10 +718,1521 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   TaskConstMeta get kCrateApiCoreSha256HexConstMeta =>
       const TaskConstMeta(debugName: "sha256_hex", argNames: ["data"]);
 
+  @override
+  PlatformInt64 crateApiStorageStorageAccountGeneration({
+    required PlatformInt64 accountId,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_i_64(accountId, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 14)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_i_64,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiStorageStorageAccountGenerationConstMeta,
+        argValues: [accountId],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiStorageStorageAccountGenerationConstMeta =>
+      const TaskConstMeta(
+        debugName: "storage_account_generation",
+        argNames: ["accountId"],
+      );
+
+  @override
+  Future<void> crateApiStorageStorageClearChatMediaCache() {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 15,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: sse_decode_nios_core_error,
+        ),
+        constMeta: kCrateApiStorageStorageClearChatMediaCacheConstMeta,
+        argValues: [],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiStorageStorageClearChatMediaCacheConstMeta =>
+      const TaskConstMeta(
+        debugName: "storage_clear_chat_media_cache",
+        argNames: [],
+      );
+
+  @override
+  PlatformInt64 crateApiStorageStorageClearEpoch() {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 16)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_i_64,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiStorageStorageClearEpochConstMeta,
+        argValues: [],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiStorageStorageClearEpochConstMeta =>
+      const TaskConstMeta(debugName: "storage_clear_epoch", argNames: []);
+
+  @override
+  Future<void> crateApiStorageStorageClearLegacyMessagesCache() {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 17,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: sse_decode_nios_core_error,
+        ),
+        constMeta: kCrateApiStorageStorageClearLegacyMessagesCacheConstMeta,
+        argValues: [],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiStorageStorageClearLegacyMessagesCacheConstMeta =>
+      const TaskConstMeta(
+        debugName: "storage_clear_legacy_messages_cache",
+        argNames: [],
+      );
+
+  @override
+  Future<PlatformInt64> crateApiStorageStorageClearPublicCaches() {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 18,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_i_64,
+          decodeErrorData: sse_decode_nios_core_error,
+        ),
+        constMeta: kCrateApiStorageStorageClearPublicCachesConstMeta,
+        argValues: [],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiStorageStorageClearPublicCachesConstMeta =>
+      const TaskConstMeta(
+        debugName: "storage_clear_public_caches",
+        argNames: [],
+      );
+
+  @override
+  Future<void> crateApiStorageStorageClose() {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 19,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: sse_decode_nios_core_error,
+        ),
+        constMeta: kCrateApiStorageStorageCloseConstMeta,
+        argValues: [],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiStorageStorageCloseConstMeta =>
+      const TaskConstMeta(debugName: "storage_close", argNames: []);
+
+  @override
+  Future<bool> crateApiStorageStorageCompareAndSetDraft({
+    required PlatformInt64 accountId,
+    required PlatformInt64 chatId,
+    required String expected,
+    required String replacement,
+    required PlatformInt64 updatedMs,
+    PlatformInt64? expectedAccountGen,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_i_64(accountId, serializer);
+          sse_encode_i_64(chatId, serializer);
+          sse_encode_String(expected, serializer);
+          sse_encode_String(replacement, serializer);
+          sse_encode_i_64(updatedMs, serializer);
+          sse_encode_opt_box_autoadd_i_64(expectedAccountGen, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 20,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_bool,
+          decodeErrorData: sse_decode_nios_core_error,
+        ),
+        constMeta: kCrateApiStorageStorageCompareAndSetDraftConstMeta,
+        argValues: [
+          accountId,
+          chatId,
+          expected,
+          replacement,
+          updatedMs,
+          expectedAccountGen,
+        ],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiStorageStorageCompareAndSetDraftConstMeta =>
+      const TaskConstMeta(
+        debugName: "storage_compare_and_set_draft",
+        argNames: [
+          "accountId",
+          "chatId",
+          "expected",
+          "replacement",
+          "updatedMs",
+          "expectedAccountGen",
+        ],
+      );
+
+  @override
+  bool crateApiStorageStorageContainsMessageSync({
+    required PlatformInt64 accountId,
+    required PlatformInt64 chatId,
+    required PlatformInt64 msgId,
+    required PlatformInt64 nowMs,
+    PlatformInt64? expectedAccountGen,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_i_64(accountId, serializer);
+          sse_encode_i_64(chatId, serializer);
+          sse_encode_i_64(msgId, serializer);
+          sse_encode_i_64(nowMs, serializer);
+          sse_encode_opt_box_autoadd_i_64(expectedAccountGen, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 21)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_bool,
+          decodeErrorData: sse_decode_nios_core_error,
+        ),
+        constMeta: kCrateApiStorageStorageContainsMessageSyncConstMeta,
+        argValues: [accountId, chatId, msgId, nowMs, expectedAccountGen],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiStorageStorageContainsMessageSyncConstMeta =>
+      const TaskConstMeta(
+        debugName: "storage_contains_message_sync",
+        argNames: [
+          "accountId",
+          "chatId",
+          "msgId",
+          "nowMs",
+          "expectedAccountGen",
+        ],
+      );
+
+  @override
+  Future<void> crateApiStorageStorageDeleteKv({
+    required PlatformInt64 accountId,
+    required ApiCacheKind kind,
+    required String entryKey,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_i_64(accountId, serializer);
+          sse_encode_api_cache_kind(kind, serializer);
+          sse_encode_String(entryKey, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 22,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: sse_decode_nios_core_error,
+        ),
+        constMeta: kCrateApiStorageStorageDeleteKvConstMeta,
+        argValues: [accountId, kind, entryKey],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiStorageStorageDeleteKvConstMeta =>
+      const TaskConstMeta(
+        debugName: "storage_delete_kv",
+        argNames: ["accountId", "kind", "entryKey"],
+      );
+
+  @override
+  Future<PlatformInt64> crateApiStorageStorageEraseAccount({
+    required PlatformInt64 accountId,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_i_64(accountId, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 23,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_i_64,
+          decodeErrorData: sse_decode_nios_core_error,
+        ),
+        constMeta: kCrateApiStorageStorageEraseAccountConstMeta,
+        argValues: [accountId],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiStorageStorageEraseAccountConstMeta =>
+      const TaskConstMeta(
+        debugName: "storage_erase_account",
+        argNames: ["accountId"],
+      );
+
+  @override
+  Future<List<String>> crateApiStorageStorageGetChats({
+    required PlatformInt64 accountId,
+    int? limit,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_i_64(accountId, serializer);
+          sse_encode_opt_box_autoadd_u_32(limit, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 24,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_list_String,
+          decodeErrorData: sse_decode_nios_core_error,
+        ),
+        constMeta: kCrateApiStorageStorageGetChatsConstMeta,
+        argValues: [accountId, limit],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiStorageStorageGetChatsConstMeta =>
+      const TaskConstMeta(
+        debugName: "storage_get_chats",
+        argNames: ["accountId", "limit"],
+      );
+
+  @override
+  List<String> crateApiStorageStorageGetChatsSync({
+    required PlatformInt64 accountId,
+    int? limit,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_i_64(accountId, serializer);
+          sse_encode_opt_box_autoadd_u_32(limit, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 25)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_list_String,
+          decodeErrorData: sse_decode_nios_core_error,
+        ),
+        constMeta: kCrateApiStorageStorageGetChatsSyncConstMeta,
+        argValues: [accountId, limit],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiStorageStorageGetChatsSyncConstMeta =>
+      const TaskConstMeta(
+        debugName: "storage_get_chats_sync",
+        argNames: ["accountId", "limit"],
+      );
+
+  @override
+  Future<String?> crateApiStorageStorageGetDraft({
+    required PlatformInt64 accountId,
+    required PlatformInt64 chatId,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_i_64(accountId, serializer);
+          sse_encode_i_64(chatId, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 26,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_opt_String,
+          decodeErrorData: sse_decode_nios_core_error,
+        ),
+        constMeta: kCrateApiStorageStorageGetDraftConstMeta,
+        argValues: [accountId, chatId],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiStorageStorageGetDraftConstMeta =>
+      const TaskConstMeta(
+        debugName: "storage_get_draft",
+        argNames: ["accountId", "chatId"],
+      );
+
+  @override
+  Future<String?> crateApiStorageStorageGetKv({
+    required PlatformInt64 accountId,
+    required ApiCacheKind kind,
+    required String entryKey,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_i_64(accountId, serializer);
+          sse_encode_api_cache_kind(kind, serializer);
+          sse_encode_String(entryKey, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 27,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_opt_String,
+          decodeErrorData: sse_decode_nios_core_error,
+        ),
+        constMeta: kCrateApiStorageStorageGetKvConstMeta,
+        argValues: [accountId, kind, entryKey],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiStorageStorageGetKvConstMeta =>
+      const TaskConstMeta(
+        debugName: "storage_get_kv",
+        argNames: ["accountId", "kind", "entryKey"],
+      );
+
+  @override
+  String? crateApiStorageStorageGetKvSync({
+    required PlatformInt64 accountId,
+    required ApiCacheKind kind,
+    required String entryKey,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_i_64(accountId, serializer);
+          sse_encode_api_cache_kind(kind, serializer);
+          sse_encode_String(entryKey, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 28)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_opt_String,
+          decodeErrorData: sse_decode_nios_core_error,
+        ),
+        constMeta: kCrateApiStorageStorageGetKvSyncConstMeta,
+        argValues: [accountId, kind, entryKey],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiStorageStorageGetKvSyncConstMeta =>
+      const TaskConstMeta(
+        debugName: "storage_get_kv_sync",
+        argNames: ["accountId", "kind", "entryKey"],
+      );
+
+  @override
+  Future<ApiMessageRow?> crateApiStorageStorageGetMessage({
+    required PlatformInt64 accountId,
+    required PlatformInt64 chatId,
+    required PlatformInt64 msgId,
+    required PlatformInt64 nowMs,
+    PlatformInt64? expectedAccountGen,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_i_64(accountId, serializer);
+          sse_encode_i_64(chatId, serializer);
+          sse_encode_i_64(msgId, serializer);
+          sse_encode_i_64(nowMs, serializer);
+          sse_encode_opt_box_autoadd_i_64(expectedAccountGen, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 29,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_opt_box_autoadd_api_message_row,
+          decodeErrorData: sse_decode_nios_core_error,
+        ),
+        constMeta: kCrateApiStorageStorageGetMessageConstMeta,
+        argValues: [accountId, chatId, msgId, nowMs, expectedAccountGen],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiStorageStorageGetMessageConstMeta =>
+      const TaskConstMeta(
+        debugName: "storage_get_message",
+        argNames: [
+          "accountId",
+          "chatId",
+          "msgId",
+          "nowMs",
+          "expectedAccountGen",
+        ],
+      );
+
+  @override
+  Future<bool> crateApiStorageStorageGetMetaFlag({required String key}) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(key, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 30,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_bool,
+          decodeErrorData: sse_decode_nios_core_error,
+        ),
+        constMeta: kCrateApiStorageStorageGetMetaFlagConstMeta,
+        argValues: [key],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiStorageStorageGetMetaFlagConstMeta =>
+      const TaskConstMeta(
+        debugName: "storage_get_meta_flag",
+        argNames: ["key"],
+      );
+
+  @override
+  bool crateApiStorageStorageIsOpen() {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 31)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_bool,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiStorageStorageIsOpenConstMeta,
+        argValues: [],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiStorageStorageIsOpenConstMeta =>
+      const TaskConstMeta(debugName: "storage_is_open", argNames: []);
+
+  @override
+  Future<List<ApiDraftEntry>> crateApiStorageStorageListDrafts({
+    required PlatformInt64 accountId,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_i_64(accountId, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 32,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_list_api_draft_entry,
+          decodeErrorData: sse_decode_nios_core_error,
+        ),
+        constMeta: kCrateApiStorageStorageListDraftsConstMeta,
+        argValues: [accountId],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiStorageStorageListDraftsConstMeta =>
+      const TaskConstMeta(
+        debugName: "storage_list_drafts",
+        argNames: ["accountId"],
+      );
+
+  @override
+  Future<List<ApiKvEntry>> crateApiStorageStorageListKvPrefix({
+    required PlatformInt64 accountId,
+    required ApiCacheKind kind,
+    required String prefix,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_i_64(accountId, serializer);
+          sse_encode_api_cache_kind(kind, serializer);
+          sse_encode_String(prefix, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 33,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_list_api_kv_entry,
+          decodeErrorData: sse_decode_nios_core_error,
+        ),
+        constMeta: kCrateApiStorageStorageListKvPrefixConstMeta,
+        argValues: [accountId, kind, prefix],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiStorageStorageListKvPrefixConstMeta =>
+      const TaskConstMeta(
+        debugName: "storage_list_kv_prefix",
+        argNames: ["accountId", "kind", "prefix"],
+      );
+
+  @override
+  Future<void> crateApiStorageStorageMarkReadBy({
+    required PlatformInt64 accountId,
+    required PlatformInt64 chatId,
+    required PlatformInt64 readerId,
+    PlatformInt64? upToMsgId,
+    PlatformInt64? expectedAccountGen,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_i_64(accountId, serializer);
+          sse_encode_i_64(chatId, serializer);
+          sse_encode_i_64(readerId, serializer);
+          sse_encode_opt_box_autoadd_i_64(upToMsgId, serializer);
+          sse_encode_opt_box_autoadd_i_64(expectedAccountGen, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 34,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: sse_decode_nios_core_error,
+        ),
+        constMeta: kCrateApiStorageStorageMarkReadByConstMeta,
+        argValues: [accountId, chatId, readerId, upToMsgId, expectedAccountGen],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiStorageStorageMarkReadByConstMeta =>
+      const TaskConstMeta(
+        debugName: "storage_mark_read_by",
+        argNames: [
+          "accountId",
+          "chatId",
+          "readerId",
+          "upToMsgId",
+          "expectedAccountGen",
+        ],
+      );
+
+  @override
+  Future<ApiStorageStats> crateApiStorageStorageOpen({
+    required String dbPath,
+    required List<int> keyBytes,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(dbPath, serializer);
+          sse_encode_list_prim_u_8_loose(keyBytes, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 35,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_api_storage_stats,
+          decodeErrorData: sse_decode_nios_core_error,
+        ),
+        constMeta: kCrateApiStorageStorageOpenConstMeta,
+        argValues: [dbPath, keyBytes],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiStorageStorageOpenConstMeta => const TaskConstMeta(
+    debugName: "storage_open",
+    argNames: ["dbPath", "keyBytes"],
+  );
+
+  @override
+  String crateApiStorageStorageOrderKey({
+    required PlatformInt64 accountId,
+    required PlatformInt64 chatId,
+    required PlatformInt64 sentMicros,
+    required bool isPending,
+    required PlatformInt64 msgId,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_i_64(accountId, serializer);
+          sse_encode_i_64(chatId, serializer);
+          sse_encode_i_64(sentMicros, serializer);
+          sse_encode_bool(isPending, serializer);
+          sse_encode_i_64(msgId, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 36)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_String,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiStorageStorageOrderKeyConstMeta,
+        argValues: [accountId, chatId, sentMicros, isPending, msgId],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiStorageStorageOrderKeyConstMeta =>
+      const TaskConstMeta(
+        debugName: "storage_order_key",
+        argNames: ["accountId", "chatId", "sentMicros", "isPending", "msgId"],
+      );
+
+  @override
+  Future<void> crateApiStorageStoragePurgeChat({
+    required PlatformInt64 accountId,
+    required PlatformInt64 chatId,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_i_64(accountId, serializer);
+          sse_encode_i_64(chatId, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 37,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: sse_decode_nios_core_error,
+        ),
+        constMeta: kCrateApiStorageStoragePurgeChatConstMeta,
+        argValues: [accountId, chatId],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiStorageStoragePurgeChatConstMeta =>
+      const TaskConstMeta(
+        debugName: "storage_purge_chat",
+        argNames: ["accountId", "chatId"],
+      );
+
+  @override
+  Future<void> crateApiStorageStoragePutKv({
+    required PlatformInt64 accountId,
+    required ApiCacheKind kind,
+    required String entryKey,
+    required String value,
+    required PlatformInt64 updatedMs,
+    PlatformInt64? expectedAccountGen,
+    PlatformInt64? expectedClearEpoch,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_i_64(accountId, serializer);
+          sse_encode_api_cache_kind(kind, serializer);
+          sse_encode_String(entryKey, serializer);
+          sse_encode_String(value, serializer);
+          sse_encode_i_64(updatedMs, serializer);
+          sse_encode_opt_box_autoadd_i_64(expectedAccountGen, serializer);
+          sse_encode_opt_box_autoadd_i_64(expectedClearEpoch, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 38,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: sse_decode_nios_core_error,
+        ),
+        constMeta: kCrateApiStorageStoragePutKvConstMeta,
+        argValues: [
+          accountId,
+          kind,
+          entryKey,
+          value,
+          updatedMs,
+          expectedAccountGen,
+          expectedClearEpoch,
+        ],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiStorageStoragePutKvConstMeta =>
+      const TaskConstMeta(
+        debugName: "storage_put_kv",
+        argNames: [
+          "accountId",
+          "kind",
+          "entryKey",
+          "value",
+          "updatedMs",
+          "expectedAccountGen",
+          "expectedClearEpoch",
+        ],
+      );
+
+  @override
+  Future<ApiHistoryPage> crateApiStorageStorageReadHistory({
+    required PlatformInt64 accountId,
+    required PlatformInt64 chatId,
+    required int limit,
+    String? beforeOrderKey,
+    String? afterOrderKey,
+    required PlatformInt64 nowMs,
+    PlatformInt64? expectedAccountGen,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_i_64(accountId, serializer);
+          sse_encode_i_64(chatId, serializer);
+          sse_encode_u_32(limit, serializer);
+          sse_encode_opt_String(beforeOrderKey, serializer);
+          sse_encode_opt_String(afterOrderKey, serializer);
+          sse_encode_i_64(nowMs, serializer);
+          sse_encode_opt_box_autoadd_i_64(expectedAccountGen, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 39,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_api_history_page,
+          decodeErrorData: sse_decode_nios_core_error,
+        ),
+        constMeta: kCrateApiStorageStorageReadHistoryConstMeta,
+        argValues: [
+          accountId,
+          chatId,
+          limit,
+          beforeOrderKey,
+          afterOrderKey,
+          nowMs,
+          expectedAccountGen,
+        ],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiStorageStorageReadHistoryConstMeta =>
+      const TaskConstMeta(
+        debugName: "storage_read_history",
+        argNames: [
+          "accountId",
+          "chatId",
+          "limit",
+          "beforeOrderKey",
+          "afterOrderKey",
+          "nowMs",
+          "expectedAccountGen",
+        ],
+      );
+
+  @override
+  Future<ApiScrollAnchor?> crateApiStorageStorageReadScrollAnchor({
+    required PlatformInt64 accountId,
+    required PlatformInt64 chatId,
+    PlatformInt64? expectedAccountGen,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_i_64(accountId, serializer);
+          sse_encode_i_64(chatId, serializer);
+          sse_encode_opt_box_autoadd_i_64(expectedAccountGen, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 40,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_opt_box_autoadd_api_scroll_anchor,
+          decodeErrorData: sse_decode_nios_core_error,
+        ),
+        constMeta: kCrateApiStorageStorageReadScrollAnchorConstMeta,
+        argValues: [accountId, chatId, expectedAccountGen],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiStorageStorageReadScrollAnchorConstMeta =>
+      const TaskConstMeta(
+        debugName: "storage_read_scroll_anchor",
+        argNames: ["accountId", "chatId", "expectedAccountGen"],
+      );
+
+  @override
+  Future<void> crateApiStorageStorageSaveChats({
+    required PlatformInt64 accountId,
+    required List<ApiChatRowInput> rows,
+    PlatformInt64? expectedAccountGen,
+    PlatformInt64? expectedClearEpoch,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_i_64(accountId, serializer);
+          sse_encode_list_api_chat_row_input(rows, serializer);
+          sse_encode_opt_box_autoadd_i_64(expectedAccountGen, serializer);
+          sse_encode_opt_box_autoadd_i_64(expectedClearEpoch, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 41,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: sse_decode_nios_core_error,
+        ),
+        constMeta: kCrateApiStorageStorageSaveChatsConstMeta,
+        argValues: [accountId, rows, expectedAccountGen, expectedClearEpoch],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiStorageStorageSaveChatsConstMeta =>
+      const TaskConstMeta(
+        debugName: "storage_save_chats",
+        argNames: [
+          "accountId",
+          "rows",
+          "expectedAccountGen",
+          "expectedClearEpoch",
+        ],
+      );
+
+  @override
+  Future<List<ApiSearchHit>> crateApiStorageStorageSearchMessages({
+    required PlatformInt64 accountId,
+    required String query,
+    PlatformInt64? chatIdFilter,
+    required int limit,
+    required PlatformInt64 nowMs,
+    PlatformInt64? expectedAccountGen,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_i_64(accountId, serializer);
+          sse_encode_String(query, serializer);
+          sse_encode_opt_box_autoadd_i_64(chatIdFilter, serializer);
+          sse_encode_u_32(limit, serializer);
+          sse_encode_i_64(nowMs, serializer);
+          sse_encode_opt_box_autoadd_i_64(expectedAccountGen, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 42,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_list_api_search_hit,
+          decodeErrorData: sse_decode_nios_core_error,
+        ),
+        constMeta: kCrateApiStorageStorageSearchMessagesConstMeta,
+        argValues: [
+          accountId,
+          query,
+          chatIdFilter,
+          limit,
+          nowMs,
+          expectedAccountGen,
+        ],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiStorageStorageSearchMessagesConstMeta =>
+      const TaskConstMeta(
+        debugName: "storage_search_messages",
+        argNames: [
+          "accountId",
+          "query",
+          "chatIdFilter",
+          "limit",
+          "nowMs",
+          "expectedAccountGen",
+        ],
+      );
+
+  @override
+  Future<void> crateApiStorageStorageSetDraft({
+    required PlatformInt64 accountId,
+    required PlatformInt64 chatId,
+    required String text,
+    required PlatformInt64 updatedMs,
+    PlatformInt64? expectedAccountGen,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_i_64(accountId, serializer);
+          sse_encode_i_64(chatId, serializer);
+          sse_encode_String(text, serializer);
+          sse_encode_i_64(updatedMs, serializer);
+          sse_encode_opt_box_autoadd_i_64(expectedAccountGen, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 43,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: sse_decode_nios_core_error,
+        ),
+        constMeta: kCrateApiStorageStorageSetDraftConstMeta,
+        argValues: [accountId, chatId, text, updatedMs, expectedAccountGen],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiStorageStorageSetDraftConstMeta =>
+      const TaskConstMeta(
+        debugName: "storage_set_draft",
+        argNames: [
+          "accountId",
+          "chatId",
+          "text",
+          "updatedMs",
+          "expectedAccountGen",
+        ],
+      );
+
+  @override
+  Future<void> crateApiStorageStorageSetMetaFlag({
+    required String key,
+    required bool value,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(key, serializer);
+          sse_encode_bool(value, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 44,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: sse_decode_nios_core_error,
+        ),
+        constMeta: kCrateApiStorageStorageSetMetaFlagConstMeta,
+        argValues: [key, value],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiStorageStorageSetMetaFlagConstMeta =>
+      const TaskConstMeta(
+        debugName: "storage_set_meta_flag",
+        argNames: ["key", "value"],
+      );
+
+  @override
+  Future<ApiStorageStats> crateApiStorageStorageStats() {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 45,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_api_storage_stats,
+          decodeErrorData: sse_decode_nios_core_error,
+        ),
+        constMeta: kCrateApiStorageStorageStatsConstMeta,
+        argValues: [],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiStorageStorageStatsConstMeta =>
+      const TaskConstMeta(debugName: "storage_stats", argNames: []);
+
+  @override
+  Future<ApiWindowBounds> crateApiStorageStorageWindowBounds({
+    required PlatformInt64 accountId,
+    required PlatformInt64 chatId,
+    required PlatformInt64 nowMs,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_i_64(accountId, serializer);
+          sse_encode_i_64(chatId, serializer);
+          sse_encode_i_64(nowMs, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 46,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_api_window_bounds,
+          decodeErrorData: sse_decode_nios_core_error,
+        ),
+        constMeta: kCrateApiStorageStorageWindowBoundsConstMeta,
+        argValues: [accountId, chatId, nowMs],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiStorageStorageWindowBoundsConstMeta =>
+      const TaskConstMeta(
+        debugName: "storage_window_bounds",
+        argNames: ["accountId", "chatId", "nowMs"],
+      );
+
+  @override
+  Future<ApiWindowBounds> crateApiStorageStorageWriteMessages({
+    required PlatformInt64 accountId,
+    required PlatformInt64 chatId,
+    required List<ApiMessageRecordInput> messages,
+    required Int64List removeIds,
+    required PlatformInt64 nowMs,
+    PlatformInt64? expectedAccountGen,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_i_64(accountId, serializer);
+          sse_encode_i_64(chatId, serializer);
+          sse_encode_list_api_message_record_input(messages, serializer);
+          sse_encode_list_prim_i_64_strict(removeIds, serializer);
+          sse_encode_i_64(nowMs, serializer);
+          sse_encode_opt_box_autoadd_i_64(expectedAccountGen, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 47,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_api_window_bounds,
+          decodeErrorData: sse_decode_nios_core_error,
+        ),
+        constMeta: kCrateApiStorageStorageWriteMessagesConstMeta,
+        argValues: [
+          accountId,
+          chatId,
+          messages,
+          removeIds,
+          nowMs,
+          expectedAccountGen,
+        ],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiStorageStorageWriteMessagesConstMeta =>
+      const TaskConstMeta(
+        debugName: "storage_write_messages",
+        argNames: [
+          "accountId",
+          "chatId",
+          "messages",
+          "removeIds",
+          "nowMs",
+          "expectedAccountGen",
+        ],
+      );
+
+  @override
+  Future<void> crateApiStorageStorageWriteScrollAnchor({
+    required PlatformInt64 accountId,
+    required PlatformInt64 chatId,
+    ApiScrollAnchor? anchor,
+    PlatformInt64? expectedAccountGen,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_i_64(accountId, serializer);
+          sse_encode_i_64(chatId, serializer);
+          sse_encode_opt_box_autoadd_api_scroll_anchor(anchor, serializer);
+          sse_encode_opt_box_autoadd_i_64(expectedAccountGen, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 48,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: sse_decode_nios_core_error,
+        ),
+        constMeta: kCrateApiStorageStorageWriteScrollAnchorConstMeta,
+        argValues: [accountId, chatId, anchor, expectedAccountGen],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiStorageStorageWriteScrollAnchorConstMeta =>
+      const TaskConstMeta(
+        debugName: "storage_write_scroll_anchor",
+        argNames: ["accountId", "chatId", "anchor", "expectedAccountGen"],
+      );
+
   @protected
   String dco_decode_String(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw as String;
+  }
+
+  @protected
+  ApiCacheKind dco_decode_api_cache_kind(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return ApiCacheKind.values[raw as int];
+  }
+
+  @protected
+  ApiChatRowInput dco_decode_api_chat_row_input(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 6)
+      throw Exception('unexpected arr length: expect 6 but see ${arr.length}');
+    return ApiChatRowInput(
+      chatId: dco_decode_i_64(arr[0]),
+      sortOrder: dco_decode_i_64(arr[1]),
+      isSecret: dco_decode_bool(arr[2]),
+      isPinned: dco_decode_bool(arr[3]),
+      lastActivityMs: dco_decode_i_64(arr[4]),
+      payloadJson: dco_decode_String(arr[5]),
+    );
+  }
+
+  @protected
+  ApiDraftEntry dco_decode_api_draft_entry(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 3)
+      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+    return ApiDraftEntry(
+      chatId: dco_decode_i_64(arr[0]),
+      text: dco_decode_String(arr[1]),
+      updatedMs: dco_decode_i_64(arr[2]),
+    );
+  }
+
+  @protected
+  ApiHistoryPage dco_decode_api_history_page(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 2)
+      throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    return ApiHistoryPage(
+      messages: dco_decode_list_api_message_row(arr[0]),
+      bounds: dco_decode_api_window_bounds(arr[1]),
+    );
+  }
+
+  @protected
+  ApiKvEntry dco_decode_api_kv_entry(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 3)
+      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+    return ApiKvEntry(
+      entryKey: dco_decode_String(arr[0]),
+      value: dco_decode_String(arr[1]),
+      updatedMs: dco_decode_i_64(arr[2]),
+    );
+  }
+
+  @protected
+  ApiMessageRecordInput dco_decode_api_message_record_input(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 9)
+      throw Exception('unexpected arr length: expect 9 but see ${arr.length}');
+    return ApiMessageRecordInput(
+      msgId: dco_decode_i_64(arr[0]),
+      clientMsgId: dco_decode_opt_String(arr[1]),
+      senderId: dco_decode_i_64(arr[2]),
+      sentMicros: dco_decode_i_64(arr[3]),
+      isPending: dco_decode_bool(arr[4]),
+      isDeleted: dco_decode_bool(arr[5]),
+      expiresAtMs: dco_decode_opt_box_autoadd_i_64(arr[6]),
+      searchText: dco_decode_String(arr[7]),
+      payloadJson: dco_decode_String(arr[8]),
+    );
+  }
+
+  @protected
+  ApiMessageRow dco_decode_api_message_row(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 5)
+      throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
+    return ApiMessageRow(
+      msgId: dco_decode_i_64(arr[0]),
+      senderId: dco_decode_i_64(arr[1]),
+      payloadJson: dco_decode_String(arr[2]),
+      readByWatermark: dco_decode_bool(arr[3]),
+      orderKey: dco_decode_String(arr[4]),
+    );
+  }
+
+  @protected
+  ApiScrollAnchor dco_decode_api_scroll_anchor(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 3)
+      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+    return ApiScrollAnchor(
+      messageId: dco_decode_i_64(arr[0]),
+      fraction: dco_decode_f_64(arr[1]),
+      followingLatest: dco_decode_bool(arr[2]),
+    );
+  }
+
+  @protected
+  ApiSearchHit dco_decode_api_search_hit(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 4)
+      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
+    return ApiSearchHit(
+      chatId: dco_decode_i_64(arr[0]),
+      msgId: dco_decode_i_64(arr[1]),
+      sentMicros: dco_decode_i_64(arr[2]),
+      payloadJson: dco_decode_String(arr[3]),
+    );
+  }
+
+  @protected
+  ApiStorageStats dco_decode_api_storage_stats(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 7)
+      throw Exception('unexpected arr length: expect 7 but see ${arr.length}');
+    return ApiStorageStats(
+      backend: dco_decode_String(arr[0]),
+      schemaVersion: dco_decode_u_32(arr[1]),
+      dbPath: dco_decode_String(arr[2]),
+      messageCount: dco_decode_i_64(arr[3]),
+      chatCount: dco_decode_i_64(arr[4]),
+      searchTokenCount: dco_decode_i_64(arr[5]),
+      hiveMigratedV1: dco_decode_bool(arr[6]),
+    );
+  }
+
+  @protected
+  ApiWindowBounds dco_decode_api_window_bounds(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 4)
+      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
+    return ApiWindowBounds(
+      storedCount: dco_decode_i_64(arr[0]),
+      highestServerId: dco_decode_i_64(arr[1]),
+      firstOrderKey: dco_decode_opt_String(arr[2]),
+      lastOrderKey: dco_decode_opt_String(arr[3]),
+    );
+  }
+
+  @protected
+  bool dco_decode_bool(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw as bool;
+  }
+
+  @protected
+  ApiMessageRow dco_decode_box_autoadd_api_message_row(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_api_message_row(raw);
+  }
+
+  @protected
+  ApiScrollAnchor dco_decode_box_autoadd_api_scroll_anchor(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_api_scroll_anchor(raw);
+  }
+
+  @protected
+  PlatformInt64 dco_decode_box_autoadd_i_64(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_i_64(raw);
+  }
+
+  @protected
+  int dco_decode_box_autoadd_u_32(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw as int;
   }
 
   @protected
@@ -541,9 +2248,73 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  double dco_decode_f_64(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw as double;
+  }
+
+  @protected
   int dco_decode_i_32(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw as int;
+  }
+
+  @protected
+  PlatformInt64 dco_decode_i_64(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dcoDecodeI64(raw);
+  }
+
+  @protected
+  List<String> dco_decode_list_String(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_String).toList();
+  }
+
+  @protected
+  List<ApiChatRowInput> dco_decode_list_api_chat_row_input(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_api_chat_row_input).toList();
+  }
+
+  @protected
+  List<ApiDraftEntry> dco_decode_list_api_draft_entry(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_api_draft_entry).toList();
+  }
+
+  @protected
+  List<ApiKvEntry> dco_decode_list_api_kv_entry(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_api_kv_entry).toList();
+  }
+
+  @protected
+  List<ApiMessageRecordInput> dco_decode_list_api_message_record_input(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>)
+        .map(dco_decode_api_message_record_input)
+        .toList();
+  }
+
+  @protected
+  List<ApiMessageRow> dco_decode_list_api_message_row(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_api_message_row).toList();
+  }
+
+  @protected
+  List<ApiSearchHit> dco_decode_list_api_search_hit(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_api_search_hit).toList();
+  }
+
+  @protected
+  Int64List dco_decode_list_prim_i_64_strict(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dcoDecodeInt64List(raw);
   }
 
   @protected
@@ -574,6 +2345,36 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   NiosCoreErrorCode dco_decode_nios_core_error_code(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return NiosCoreErrorCode.values[raw as int];
+  }
+
+  @protected
+  String? dco_decode_opt_String(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_String(raw);
+  }
+
+  @protected
+  ApiMessageRow? dco_decode_opt_box_autoadd_api_message_row(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_box_autoadd_api_message_row(raw);
+  }
+
+  @protected
+  ApiScrollAnchor? dco_decode_opt_box_autoadd_api_scroll_anchor(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_box_autoadd_api_scroll_anchor(raw);
+  }
+
+  @protected
+  PlatformInt64? dco_decode_opt_box_autoadd_i_64(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_box_autoadd_i_64(raw);
+  }
+
+  @protected
+  int? dco_decode_opt_box_autoadd_u_32(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_box_autoadd_u_32(raw);
   }
 
   @protected
@@ -608,6 +2409,208 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  ApiCacheKind sse_decode_api_cache_kind(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var inner = sse_decode_i_32(deserializer);
+    return ApiCacheKind.values[inner];
+  }
+
+  @protected
+  ApiChatRowInput sse_decode_api_chat_row_input(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_chatId = sse_decode_i_64(deserializer);
+    var var_sortOrder = sse_decode_i_64(deserializer);
+    var var_isSecret = sse_decode_bool(deserializer);
+    var var_isPinned = sse_decode_bool(deserializer);
+    var var_lastActivityMs = sse_decode_i_64(deserializer);
+    var var_payloadJson = sse_decode_String(deserializer);
+    return ApiChatRowInput(
+      chatId: var_chatId,
+      sortOrder: var_sortOrder,
+      isSecret: var_isSecret,
+      isPinned: var_isPinned,
+      lastActivityMs: var_lastActivityMs,
+      payloadJson: var_payloadJson,
+    );
+  }
+
+  @protected
+  ApiDraftEntry sse_decode_api_draft_entry(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_chatId = sse_decode_i_64(deserializer);
+    var var_text = sse_decode_String(deserializer);
+    var var_updatedMs = sse_decode_i_64(deserializer);
+    return ApiDraftEntry(
+      chatId: var_chatId,
+      text: var_text,
+      updatedMs: var_updatedMs,
+    );
+  }
+
+  @protected
+  ApiHistoryPage sse_decode_api_history_page(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_messages = sse_decode_list_api_message_row(deserializer);
+    var var_bounds = sse_decode_api_window_bounds(deserializer);
+    return ApiHistoryPage(messages: var_messages, bounds: var_bounds);
+  }
+
+  @protected
+  ApiKvEntry sse_decode_api_kv_entry(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_entryKey = sse_decode_String(deserializer);
+    var var_value = sse_decode_String(deserializer);
+    var var_updatedMs = sse_decode_i_64(deserializer);
+    return ApiKvEntry(
+      entryKey: var_entryKey,
+      value: var_value,
+      updatedMs: var_updatedMs,
+    );
+  }
+
+  @protected
+  ApiMessageRecordInput sse_decode_api_message_record_input(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_msgId = sse_decode_i_64(deserializer);
+    var var_clientMsgId = sse_decode_opt_String(deserializer);
+    var var_senderId = sse_decode_i_64(deserializer);
+    var var_sentMicros = sse_decode_i_64(deserializer);
+    var var_isPending = sse_decode_bool(deserializer);
+    var var_isDeleted = sse_decode_bool(deserializer);
+    var var_expiresAtMs = sse_decode_opt_box_autoadd_i_64(deserializer);
+    var var_searchText = sse_decode_String(deserializer);
+    var var_payloadJson = sse_decode_String(deserializer);
+    return ApiMessageRecordInput(
+      msgId: var_msgId,
+      clientMsgId: var_clientMsgId,
+      senderId: var_senderId,
+      sentMicros: var_sentMicros,
+      isPending: var_isPending,
+      isDeleted: var_isDeleted,
+      expiresAtMs: var_expiresAtMs,
+      searchText: var_searchText,
+      payloadJson: var_payloadJson,
+    );
+  }
+
+  @protected
+  ApiMessageRow sse_decode_api_message_row(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_msgId = sse_decode_i_64(deserializer);
+    var var_senderId = sse_decode_i_64(deserializer);
+    var var_payloadJson = sse_decode_String(deserializer);
+    var var_readByWatermark = sse_decode_bool(deserializer);
+    var var_orderKey = sse_decode_String(deserializer);
+    return ApiMessageRow(
+      msgId: var_msgId,
+      senderId: var_senderId,
+      payloadJson: var_payloadJson,
+      readByWatermark: var_readByWatermark,
+      orderKey: var_orderKey,
+    );
+  }
+
+  @protected
+  ApiScrollAnchor sse_decode_api_scroll_anchor(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_messageId = sse_decode_i_64(deserializer);
+    var var_fraction = sse_decode_f_64(deserializer);
+    var var_followingLatest = sse_decode_bool(deserializer);
+    return ApiScrollAnchor(
+      messageId: var_messageId,
+      fraction: var_fraction,
+      followingLatest: var_followingLatest,
+    );
+  }
+
+  @protected
+  ApiSearchHit sse_decode_api_search_hit(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_chatId = sse_decode_i_64(deserializer);
+    var var_msgId = sse_decode_i_64(deserializer);
+    var var_sentMicros = sse_decode_i_64(deserializer);
+    var var_payloadJson = sse_decode_String(deserializer);
+    return ApiSearchHit(
+      chatId: var_chatId,
+      msgId: var_msgId,
+      sentMicros: var_sentMicros,
+      payloadJson: var_payloadJson,
+    );
+  }
+
+  @protected
+  ApiStorageStats sse_decode_api_storage_stats(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_backend = sse_decode_String(deserializer);
+    var var_schemaVersion = sse_decode_u_32(deserializer);
+    var var_dbPath = sse_decode_String(deserializer);
+    var var_messageCount = sse_decode_i_64(deserializer);
+    var var_chatCount = sse_decode_i_64(deserializer);
+    var var_searchTokenCount = sse_decode_i_64(deserializer);
+    var var_hiveMigratedV1 = sse_decode_bool(deserializer);
+    return ApiStorageStats(
+      backend: var_backend,
+      schemaVersion: var_schemaVersion,
+      dbPath: var_dbPath,
+      messageCount: var_messageCount,
+      chatCount: var_chatCount,
+      searchTokenCount: var_searchTokenCount,
+      hiveMigratedV1: var_hiveMigratedV1,
+    );
+  }
+
+  @protected
+  ApiWindowBounds sse_decode_api_window_bounds(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_storedCount = sse_decode_i_64(deserializer);
+    var var_highestServerId = sse_decode_i_64(deserializer);
+    var var_firstOrderKey = sse_decode_opt_String(deserializer);
+    var var_lastOrderKey = sse_decode_opt_String(deserializer);
+    return ApiWindowBounds(
+      storedCount: var_storedCount,
+      highestServerId: var_highestServerId,
+      firstOrderKey: var_firstOrderKey,
+      lastOrderKey: var_lastOrderKey,
+    );
+  }
+
+  @protected
+  bool sse_decode_bool(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return deserializer.buffer.getUint8() != 0;
+  }
+
+  @protected
+  ApiMessageRow sse_decode_box_autoadd_api_message_row(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_api_message_row(deserializer));
+  }
+
+  @protected
+  ApiScrollAnchor sse_decode_box_autoadd_api_scroll_anchor(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_api_scroll_anchor(deserializer));
+  }
+
+  @protected
+  PlatformInt64 sse_decode_box_autoadd_i_64(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_i_64(deserializer));
+  }
+
+  @protected
+  int sse_decode_box_autoadd_u_32(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_u_32(deserializer));
+  }
+
+  @protected
   CoreRuntimeInfo sse_decode_core_runtime_info(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_crateVersion = sse_decode_String(deserializer);
@@ -616,9 +2619,122 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  double sse_decode_f_64(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return deserializer.buffer.getFloat64();
+  }
+
+  @protected
   int sse_decode_i_32(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return deserializer.buffer.getInt32();
+  }
+
+  @protected
+  PlatformInt64 sse_decode_i_64(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return deserializer.buffer.getPlatformInt64();
+  }
+
+  @protected
+  List<String> sse_decode_list_String(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <String>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_String(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<ApiChatRowInput> sse_decode_list_api_chat_row_input(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <ApiChatRowInput>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_api_chat_row_input(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<ApiDraftEntry> sse_decode_list_api_draft_entry(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <ApiDraftEntry>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_api_draft_entry(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<ApiKvEntry> sse_decode_list_api_kv_entry(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <ApiKvEntry>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_api_kv_entry(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<ApiMessageRecordInput> sse_decode_list_api_message_record_input(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <ApiMessageRecordInput>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_api_message_record_input(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<ApiMessageRow> sse_decode_list_api_message_row(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <ApiMessageRow>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_api_message_row(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<ApiSearchHit> sse_decode_list_api_search_hit(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <ApiSearchHit>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_api_search_hit(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  Int64List sse_decode_list_prim_i_64_strict(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var len_ = sse_decode_i_32(deserializer);
+    return deserializer.buffer.getInt64List(len_);
   }
 
   @protected
@@ -653,6 +2769,65 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  String? sse_decode_opt_String(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_String(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
+  ApiMessageRow? sse_decode_opt_box_autoadd_api_message_row(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_api_message_row(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
+  ApiScrollAnchor? sse_decode_opt_box_autoadd_api_scroll_anchor(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_api_scroll_anchor(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
+  PlatformInt64? sse_decode_opt_box_autoadd_i_64(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_i_64(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
+  int? sse_decode_opt_box_autoadd_u_32(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_u_32(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
   Uint8List? sse_decode_opt_list_prim_u_8_strict(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
 
@@ -681,15 +2856,174 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
-  bool sse_decode_bool(SseDeserializer deserializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    return deserializer.buffer.getUint8() != 0;
-  }
-
-  @protected
   void sse_encode_String(String self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_list_prim_u_8_strict(utf8.encoder.convert(self), serializer);
+  }
+
+  @protected
+  void sse_encode_api_cache_kind(ApiCacheKind self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.index, serializer);
+  }
+
+  @protected
+  void sse_encode_api_chat_row_input(
+    ApiChatRowInput self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_64(self.chatId, serializer);
+    sse_encode_i_64(self.sortOrder, serializer);
+    sse_encode_bool(self.isSecret, serializer);
+    sse_encode_bool(self.isPinned, serializer);
+    sse_encode_i_64(self.lastActivityMs, serializer);
+    sse_encode_String(self.payloadJson, serializer);
+  }
+
+  @protected
+  void sse_encode_api_draft_entry(
+    ApiDraftEntry self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_64(self.chatId, serializer);
+    sse_encode_String(self.text, serializer);
+    sse_encode_i_64(self.updatedMs, serializer);
+  }
+
+  @protected
+  void sse_encode_api_history_page(
+    ApiHistoryPage self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_list_api_message_row(self.messages, serializer);
+    sse_encode_api_window_bounds(self.bounds, serializer);
+  }
+
+  @protected
+  void sse_encode_api_kv_entry(ApiKvEntry self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.entryKey, serializer);
+    sse_encode_String(self.value, serializer);
+    sse_encode_i_64(self.updatedMs, serializer);
+  }
+
+  @protected
+  void sse_encode_api_message_record_input(
+    ApiMessageRecordInput self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_64(self.msgId, serializer);
+    sse_encode_opt_String(self.clientMsgId, serializer);
+    sse_encode_i_64(self.senderId, serializer);
+    sse_encode_i_64(self.sentMicros, serializer);
+    sse_encode_bool(self.isPending, serializer);
+    sse_encode_bool(self.isDeleted, serializer);
+    sse_encode_opt_box_autoadd_i_64(self.expiresAtMs, serializer);
+    sse_encode_String(self.searchText, serializer);
+    sse_encode_String(self.payloadJson, serializer);
+  }
+
+  @protected
+  void sse_encode_api_message_row(
+    ApiMessageRow self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_64(self.msgId, serializer);
+    sse_encode_i_64(self.senderId, serializer);
+    sse_encode_String(self.payloadJson, serializer);
+    sse_encode_bool(self.readByWatermark, serializer);
+    sse_encode_String(self.orderKey, serializer);
+  }
+
+  @protected
+  void sse_encode_api_scroll_anchor(
+    ApiScrollAnchor self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_64(self.messageId, serializer);
+    sse_encode_f_64(self.fraction, serializer);
+    sse_encode_bool(self.followingLatest, serializer);
+  }
+
+  @protected
+  void sse_encode_api_search_hit(ApiSearchHit self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_64(self.chatId, serializer);
+    sse_encode_i_64(self.msgId, serializer);
+    sse_encode_i_64(self.sentMicros, serializer);
+    sse_encode_String(self.payloadJson, serializer);
+  }
+
+  @protected
+  void sse_encode_api_storage_stats(
+    ApiStorageStats self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.backend, serializer);
+    sse_encode_u_32(self.schemaVersion, serializer);
+    sse_encode_String(self.dbPath, serializer);
+    sse_encode_i_64(self.messageCount, serializer);
+    sse_encode_i_64(self.chatCount, serializer);
+    sse_encode_i_64(self.searchTokenCount, serializer);
+    sse_encode_bool(self.hiveMigratedV1, serializer);
+  }
+
+  @protected
+  void sse_encode_api_window_bounds(
+    ApiWindowBounds self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_64(self.storedCount, serializer);
+    sse_encode_i_64(self.highestServerId, serializer);
+    sse_encode_opt_String(self.firstOrderKey, serializer);
+    sse_encode_opt_String(self.lastOrderKey, serializer);
+  }
+
+  @protected
+  void sse_encode_bool(bool self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    serializer.buffer.putUint8(self ? 1 : 0);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_api_message_row(
+    ApiMessageRow self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_api_message_row(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_api_scroll_anchor(
+    ApiScrollAnchor self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_api_scroll_anchor(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_i_64(
+    PlatformInt64 self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_64(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_u_32(int self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_u_32(self, serializer);
   }
 
   @protected
@@ -703,9 +3037,112 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_f_64(double self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    serializer.buffer.putFloat64(self);
+  }
+
+  @protected
   void sse_encode_i_32(int self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     serializer.buffer.putInt32(self);
+  }
+
+  @protected
+  void sse_encode_i_64(PlatformInt64 self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    serializer.buffer.putPlatformInt64(self);
+  }
+
+  @protected
+  void sse_encode_list_String(List<String> self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_String(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_api_chat_row_input(
+    List<ApiChatRowInput> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_api_chat_row_input(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_api_draft_entry(
+    List<ApiDraftEntry> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_api_draft_entry(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_api_kv_entry(
+    List<ApiKvEntry> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_api_kv_entry(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_api_message_record_input(
+    List<ApiMessageRecordInput> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_api_message_record_input(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_api_message_row(
+    List<ApiMessageRow> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_api_message_row(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_api_search_hit(
+    List<ApiSearchHit> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_api_search_hit(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_prim_i_64_strict(
+    Int64List self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    serializer.buffer.putInt64List(self);
   }
 
   @protected
@@ -750,6 +3187,65 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_opt_String(String? self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_String(self, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_opt_box_autoadd_api_message_row(
+    ApiMessageRow? self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_api_message_row(self, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_opt_box_autoadd_api_scroll_anchor(
+    ApiScrollAnchor? self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_api_scroll_anchor(self, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_opt_box_autoadd_i_64(
+    PlatformInt64? self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_i_64(self, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_opt_box_autoadd_u_32(int? self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_u_32(self, serializer);
+    }
+  }
+
+  @protected
   void sse_encode_opt_list_prim_u_8_strict(
     Uint8List? self,
     SseSerializer serializer,
@@ -777,11 +3273,5 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   @protected
   void sse_encode_unit(void self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
-  }
-
-  @protected
-  void sse_encode_bool(bool self, SseSerializer serializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    serializer.buffer.putUint8(self ? 1 : 0);
   }
 }

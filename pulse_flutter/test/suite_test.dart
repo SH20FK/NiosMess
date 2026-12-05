@@ -78,6 +78,7 @@ import 'widgets/message_surface_test.dart' as message_surfaces;
 import 'providers/inbox_reliability_test.dart' as inbox_reliability;
 import 'unit/message_preview_text_test.dart' as message_previews;
 import 'unit/nios_core_parity_test.dart' as nios_core_parity;
+import 'unit/nios_core_storage_test.dart' as nios_core_storage;
 import 'services/mesh_preferences_test.dart' as mesh_preferences;
 import 'widgets/neutral_inbox_test.dart' as neutral_inbox;
 import 'unit/interactive_message_test.dart' as interactive_messages;
@@ -446,6 +447,7 @@ void main() {
     double_ratchet.main();
     e2ee_file_crypto.main();
     nios_core_parity.main();
+    nios_core_storage.main();
     e2ee_safety_words.main();
     secret_chat_delivery.main();
     secret_chat_e2ee.main();

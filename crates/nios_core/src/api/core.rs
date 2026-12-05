@@ -11,6 +11,9 @@ pub enum NiosCoreErrorCode {
     MediaFailed,
     IoError,
     UnsupportedPlatform,
+    NotInitialized,
+    AccountErased,
+    Cleared,
 }
 
 /// Structured error returned from `nios_core` operations without `freezed` codegen deps.
@@ -21,7 +24,7 @@ pub struct NiosCoreError {
 }
 
 impl NiosCoreError {
-    fn new(code: NiosCoreErrorCode, message: impl Into<String>) -> Self {
+    pub(crate) fn new(code: NiosCoreErrorCode, message: impl Into<String>) -> Self {
         Self {
             code,
             message: message.into(),

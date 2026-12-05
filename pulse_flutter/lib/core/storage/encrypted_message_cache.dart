@@ -1,12 +1,15 @@
 import 'dart:async';
-import 'package:pulse_flutter/core/storage/chat_history_anchor.dart';
 import 'dart:convert';
 import 'dart:isolate';
+
 import 'package:cryptography/cryptography.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:hive_flutter/hive_flutter.dart';
+import 'package:nios_core_ffi/nios_core_ffi.dart';
+import 'package:pulse_flutter/core/storage/chat_history_anchor.dart';
 import 'package:pulse_flutter/core/storage/hive_bootstrap.dart';
+import 'package:pulse_flutter/core/storage/hive_to_nios_migrator.dart';
 import 'package:pulse_flutter/models/api/message_model.dart';
 
 part 'encrypted_history_archive.dart';
@@ -49,6 +52,7 @@ class EncryptedMessageCache {
     _cachedKey = null;
     _keyFuture = null;
     _memorySenderPlaintexts.clear();
+    EncryptedHistoryArchive.debugSimulateDiskFailure = false;
   }
 
   static String _chatKey(int chatId, int? userId) =>
@@ -79,10 +83,12 @@ class EncryptedMessageCache {
     return _cachedKey = key;
   }
 
-  static Future<void> ensureInitialized() =>
-      _initialization ??= _initialize().whenComplete(() {
-        _initialization = null;
-      });
+  static Future<void> ensureInitialized() {
+    if (NiosStorage.isOpen) return Future<void>.value();
+    return _initialization ??= _initialize().whenComplete(() {
+      _initialization = null;
+    });
+  }
 
   static Future<void> _initialize() async {
     await HiveBootstrap.ensureInitialized();
@@ -157,11 +163,6 @@ class EncryptedMessageCache {
   static const int _webDecodeBatch = 128;
 
   /// Decrypts a cached payload and materializes every [ApiMessage].
-  ///
-  /// This runs inside the isolate (see [loadMessages]) so the ~2000
-  /// `ApiMessage.fromJson` calls never touch the UI thread. On web the same
-  /// function runs on the UI thread, so it yields between [_webDecodeBatch]
-  /// sized batches and no single frame performs the whole decode.
   static Future<List<ApiMessage>?> _decodeMessages(
     String encoded,
     List<int> keyBytes,
@@ -224,6 +225,23 @@ class EncryptedMessageCache {
         generation = accountGeneration(userId ?? 0),
         clearEpoch = _clearEpoch;
     try {
+      if (NiosStorage.isOpen) {
+        final rustGen = NiosStorage.accountGeneration(owner);
+        final rustEpoch = NiosStorage.clearEpoch();
+        await NiosStorage.putKv(
+          accountId: owner,
+          kind: NiosCacheKind.senderPlaintexts,
+          entryKey: key,
+          value: plaintext,
+          expectedAccountGen: rustGen,
+          expectedClearEpoch: rustEpoch,
+        );
+        if (generation == accountGeneration(owner) && clearEpoch == _clearEpoch) {
+          _rememberSender(key, plaintext);
+        }
+        return;
+      }
+
       final encoded = await _encodeSender(key, plaintext);
       if (generation != accountGeneration(owner) || clearEpoch != _clearEpoch) {
         return;
@@ -255,6 +273,22 @@ class EncryptedMessageCache {
       return cached;
     }
     try {
+      if (NiosStorage.isOpen) {
+        final text = await NiosStorage.getKv(
+          accountId: owner,
+          kind: NiosCacheKind.senderPlaintexts,
+          entryKey: key,
+        );
+        if (text != null) {
+          if (generation != accountGeneration(owner) ||
+              clearEpoch != _clearEpoch) {
+            return null;
+          }
+          _rememberSender(key, text);
+          return text;
+        }
+      }
+
       if (Hive.isBoxOpen(_senderPlaintextBoxName)) {
         final encoded = Hive.box<String>(_senderPlaintextBoxName).get(key);
         if (encoded != null) {
@@ -285,20 +319,39 @@ class EncryptedMessageCache {
     bool isSecretChat = false,
     int? expectedAccountGeneration,
   }) async {
-    if (!Hive.isBoxOpen(_boxName)) return;
     final owner = userId ?? 0;
     final generation = expectedAccountGeneration ?? accountGeneration(owner);
     final clearEpoch = _clearEpoch;
     if (generation != accountGeneration(owner)) return;
+
+    final int maxLimit = isSecretChat ? 2000 : 100;
+    final List<Map<String, dynamic>> messagesJson = messages.length > maxLimit
+        ? messages
+              .sublist(messages.length - maxLimit)
+              .map((m) => m.toJson())
+              .toList()
+        : messages.map((m) => m.toJson()).toList();
+
+    if (NiosStorage.isOpen) {
+      try {
+        await NiosStorage.putKv(
+          accountId: owner,
+          kind: NiosCacheKind.legacyMessages,
+          entryKey: _chatKey(chatId, userId),
+          value: jsonEncode(messagesJson),
+          expectedAccountGen:
+              userId != null ? NiosStorage.accountGeneration(owner) : null,
+          expectedClearEpoch: NiosStorage.clearEpoch(),
+        );
+      } catch (e) {
+        debugPrint('[EncryptedMessageCache] Save error: $e');
+      }
+      return;
+    }
+
+    if (!Hive.isBoxOpen(_boxName)) return;
     try {
       final SecretKey key = await _getOrCreateKey();
-      final int maxLimit = isSecretChat ? 2000 : 100;
-      final List<Map<String, dynamic>> messagesJson = messages.length > maxLimit
-          ? messages
-                .sublist(messages.length - maxLimit)
-                .map((m) => m.toJson())
-                .toList()
-          : messages.map((m) => m.toJson()).toList();
 
       final String encoded;
       if (messagesJson.length <= 8) {
@@ -363,6 +416,41 @@ class EncryptedMessageCache {
     int? legacyOwnerUserId,
     bool strict = false,
   }) async {
+    if (NiosStorage.isOpen) {
+      try {
+        final owner = userId ?? 0;
+        var raw = await NiosStorage.getKv(
+          accountId: owner,
+          kind: NiosCacheKind.legacyMessages,
+          entryKey: _chatKey(chatId, userId),
+        );
+        if (raw == null && userId != null && legacyOwnerUserId == userId) {
+          raw = await NiosStorage.getKv(
+            accountId: 0,
+            kind: NiosCacheKind.legacyMessages,
+            entryKey: chatId.toString(),
+          );
+        }
+        if (raw != null) {
+          final decoded = jsonDecode(raw);
+          if (decoded is! List) {
+            if (strict) {
+              throw const FormatException('Legacy cache authentication failed');
+            }
+            return [];
+          }
+          return decoded
+              .whereType<Map>()
+              .map((m) => ApiMessage.fromJson(Map<String, dynamic>.from(m)))
+              .toList(growable: false);
+        }
+      } catch (e) {
+        if (strict) rethrow;
+        debugPrint('[EncryptedMessageCache] Load error: $e');
+        return [];
+      }
+    }
+
     if (!Hive.isBoxOpen(_boxName)) return [];
     try {
       final Box<String> hiveBox = Hive.box<String>(_boxName);
@@ -401,29 +489,41 @@ class EncryptedMessageCache {
     int? legacyOwnerUserId,
   }) async {
     try {
-      final Box<String> box = Hive.box<String>(_boxName);
-      await box.delete(_chatKey(chatId, userId));
-      if (userId != null && legacyOwnerUserId == userId) {
-        await box.delete(chatId.toString());
+      if (NiosStorage.isOpen) {
+        await NiosStorage.deleteKv(
+          accountId: userId ?? 0,
+          kind: NiosCacheKind.legacyMessages,
+          entryKey: _chatKey(chatId, userId),
+        );
+        if (userId != null && legacyOwnerUserId == userId) {
+          await NiosStorage.deleteKv(
+            accountId: 0,
+            kind: NiosCacheKind.legacyMessages,
+            entryKey: chatId.toString(),
+          );
+        }
+      }
+      if (Hive.isBoxOpen(_boxName)) {
+        final Box<String> box = Hive.box<String>(_boxName);
+        await box.delete(_chatKey(chatId, userId));
+        if (userId != null && legacyOwnerUserId == userId) {
+          await box.delete(chatId.toString());
+        }
       }
     } catch (e) {
       debugPrint('[EncryptedMessageCache] Clear error: $e');
     }
   }
 
-  /// Erases every local copy of a chat this account has left: the encrypted
-  /// window, the unscoped legacy row, and the plaintext kept for messages the
-  /// account sent itself (the double ratchet cannot decrypt its own chain).
-  ///
-  /// Only for a chat that is gone on the server. [clearChat] stays narrower
-  /// because the secret-chat migration keeps unverified legacy plaintexts.
+  /// Erases every local copy of a chat this account has left.
   static Future<void> purgeChat(int chatId, {int? userId}) async {
     await clearChat(chatId, userId: userId, legacyOwnerUserId: userId);
     if (userId == null) return;
+    if (NiosStorage.isOpen) {
+      await NiosStorage.purgeChat(userId, chatId);
+    }
     bool owned(String key) =>
         key.startsWith('${userId}_${chatId}_') ||
-        // Written before the account scope existed; this account leaves the
-        // chat, so the unscoped rows belong to it.
         key.startsWith('0_${chatId}_');
     _memorySenderPlaintexts.removeWhere((key, _) => owned(key));
     for (final name in [_senderPlaintextBoxName, _legacySenderBoxName]) {
@@ -439,6 +539,9 @@ class EncryptedMessageCache {
     _senderMigrationEpoch++;
     try {
       _memorySenderPlaintexts.clear();
+      if (NiosStorage.isOpen) {
+        await NiosStorage.clearLegacyMessagesCache();
+      }
       if (Hive.isBoxOpen(_boxName)) {
         await Hive.box<String>(_boxName).clear();
       }
@@ -454,6 +557,15 @@ class EncryptedMessageCache {
     _senderMigrationEpoch++;
     _accountGenerations[userId] = ++_generationCounter;
     await EncryptedHistoryArchive.eraseAccount(userId);
+    if (NiosStorage.isOpen) {
+      for (final id in secretChatIds) {
+        await NiosStorage.deleteKv(
+          accountId: 0,
+          kind: NiosCacheKind.legacyMessages,
+          entryKey: '$id',
+        );
+      }
+    }
     if (Hive.isBoxOpen(_boxName)) {
       final box = Hive.box<String>(_boxName);
       await box.deleteAll(
@@ -493,6 +605,37 @@ class EncryptedMessageCache {
             key.startsWith('0_${chatId}_') &&
             legacyMessageIds.contains(int.tryParse(key.split('_').last)));
     _memorySenderPlaintexts.removeWhere((key, _) => matches(key));
+    if (NiosStorage.isOpen) {
+      final entries = await NiosStorage.listKvPrefix(
+        accountId: userId,
+        kind: NiosCacheKind.senderPlaintexts,
+        prefix: '${userId}_${chatId}_',
+      );
+      for (final entry in entries) {
+        await NiosStorage.deleteKv(
+          accountId: userId,
+          kind: NiosCacheKind.senderPlaintexts,
+          entryKey: entry.entryKey,
+        );
+      }
+      if (legacyOwnerUserId == userId) {
+        final legacyEntries = await NiosStorage.listKvPrefix(
+          accountId: 0,
+          kind: NiosCacheKind.senderPlaintexts,
+          prefix: '0_${chatId}_',
+        );
+        for (final entry in legacyEntries) {
+          final id = int.tryParse(entry.entryKey.split('_').last);
+          if (id != null && legacyMessageIds.contains(id)) {
+            await NiosStorage.deleteKv(
+              accountId: 0,
+              kind: NiosCacheKind.senderPlaintexts,
+              entryKey: entry.entryKey,
+            );
+          }
+        }
+      }
+    }
     for (final name in [_senderPlaintextBoxName, _legacySenderBoxName]) {
       if (!Hive.isBoxOpen(name)) continue;
       final box = Hive.box<String>(name);
@@ -509,6 +652,28 @@ class EncryptedMessageCache {
     Set<int> legacyMessageIds = const {},
   }) async {
     final ids = <int>{};
+    if (NiosStorage.isOpen) {
+      final entries = await NiosStorage.listKvPrefix(
+        accountId: userId,
+        kind: NiosCacheKind.senderPlaintexts,
+        prefix: '${userId}_${chatId}_',
+      );
+      for (final entry in entries) {
+        final id = int.tryParse(entry.entryKey.split('_').last);
+        if (id != null) ids.add(id);
+      }
+      if (legacyOwnerUserId == userId) {
+        final legacyEntries = await NiosStorage.listKvPrefix(
+          accountId: 0,
+          kind: NiosCacheKind.senderPlaintexts,
+          prefix: '0_${chatId}_',
+        );
+        for (final entry in legacyEntries) {
+          final id = int.tryParse(entry.entryKey.split('_').last);
+          if (id != null && legacyMessageIds.contains(id)) ids.add(id);
+        }
+      }
+    }
     for (final name in [_senderPlaintextBoxName, _legacySenderBoxName]) {
       if (!Hive.isBoxOpen(name)) continue;
       for (final raw in Hive.box<String>(name).keys) {

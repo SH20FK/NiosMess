@@ -23,8 +23,10 @@ import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:pulse_flutter/core/storage/cache_service.dart';
 import 'package:pulse_flutter/core/storage/hive_bootstrap.dart';
+import 'package:pulse_flutter/core/storage/hive_to_nios_migrator.dart';
 import 'package:pulse_flutter/core/storage/encrypted_message_cache.dart';
 import 'package:pulse_flutter/core/storage/chat_media_cache.dart';
+import 'package:pulse_flutter/core/storage/nios_core_storage_service.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:pulse_flutter/core/services/foreground_state_reporter.dart';
 import 'package:pulse_flutter/core/services/push_notification_service.dart';
@@ -96,10 +98,35 @@ Future<void> _initializeLocalState() async {
     PushNotificationService.registerBackgroundHandler();
   }
   late final SharedPreferences sharedPrefs;
+  final Future<void> hiveInitFuture = HiveBootstrap.ensureInitialized().catchError(
+    (Object error, StackTrace stack) {
+      logger.error(error, stack, source: 'bootstrap.hive');
+    },
+  );
   logger.info('Local storage initialization started', source: 'bootstrap');
   await Future.wait(<Future<void>>[
+    hiveInitFuture,
     (() async {
-      await HiveBootstrap.ensureInitialized();
+      final storageReady = await NiosCoreStorageService.ensureInitialized();
+      logger.info(
+        NiosCore.isInitialized
+            ? 'nios_core (${NiosCore.runtimeInfo?.target ?? 'unknown'}) ready (storage=${storageReady ? 'rust' : 'fallback'})'
+            : 'nios_core unavailable; using Dart fallback',
+        source: 'bootstrap.nios_core',
+      );
+      if (storageReady) {
+        await hiveInitFuture;
+        final migrated = await HiveToNiosMigrator.migrateIfNeeded();
+        if (migrated) {
+          logger.info(
+            'nios_core storage active (legacy Hive caches skipped)',
+            source: 'bootstrap',
+          );
+          return;
+        }
+      }
+
+      await hiveInitFuture;
       logger.info('Hive initialized', source: 'bootstrap');
       Future<void> safeInit(String name, Future<void> Function() init) async {
         try {
@@ -119,14 +146,6 @@ Future<void> _initializeLocalState() async {
     SharedPreferences.getInstance().then((SharedPreferences p) {
       sharedPrefs = p;
       logger.info('Preferences loaded', source: 'bootstrap');
-    }),
-    NiosCore.init().then((bool ready) {
-      logger.info(
-        ready
-            ? 'nios_core (${NiosCore.runtimeInfo?.target ?? 'unknown'}) ready'
-            : 'nios_core unavailable; using Dart fallback',
-        source: 'bootstrap.nios_core',
-      );
     }),
   ]);
   UiSettingsNotifier.cachedPrefs = sharedPrefs;

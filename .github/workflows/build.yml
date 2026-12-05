@@ -100,8 +100,8 @@ jobs:
         working-directory: .
         run: |
           cargo build --release -p nios_core --locked
-          mkdir -p target/nios_core_web packages/nios_core_ffi/lib/src/wasm pulse_flutter/web/pkg
-          wasm-pack build --release -t no-modules --no-typescript -d target/nios_core_web --out-name nios_core crates/nios_core
+          mkdir -p "${{ github.workspace }}/target/nios_core_web" packages/nios_core_ffi/lib/src/wasm pulse_flutter/web/pkg
+          wasm-pack build --release -t no-modules --no-typescript -d "${{ github.workspace }}/target/nios_core_web" --out-name nios_core crates/nios_core
           printf '0.1.0\n' > target/nios_core_web/.crate-version
           cp target/nios_core_web/nios_core.js target/nios_core_web/nios_core_bg.wasm packages/nios_core_ffi/lib/src/wasm/
           cp target/nios_core_web/nios_core.js target/nios_core_web/nios_core_bg.wasm pulse_flutter/web/pkg/
@@ -564,8 +564,8 @@ jobs:
       - name: Build nios_core Web-2 WASM package
         working-directory: .
         run: |
-          mkdir -p target/nios_core_web packages/nios_core_ffi/lib/src/wasm pulse_flutter/web/pkg
-          wasm-pack build --release -t no-modules --no-typescript -d target/nios_core_web --out-name nios_core crates/nios_core
+          mkdir -p "${{ github.workspace }}/target/nios_core_web" packages/nios_core_ffi/lib/src/wasm pulse_flutter/web/pkg
+          wasm-pack build --release -t no-modules --no-typescript -d "${{ github.workspace }}/target/nios_core_web" --out-name nios_core crates/nios_core
           printf '0.1.0\n' > target/nios_core_web/.crate-version
           cp target/nios_core_web/nios_core.js target/nios_core_web/nios_core_bg.wasm packages/nios_core_ffi/lib/src/wasm/
           cp target/nios_core_web/nios_core.js target/nios_core_web/nios_core_bg.wasm pulse_flutter/web/pkg/

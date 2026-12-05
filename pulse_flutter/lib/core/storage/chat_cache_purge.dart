@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:pulse_flutter/core/storage/chat_media_cache.dart';
 import 'package:pulse_flutter/core/storage/encrypted_message_cache.dart';
+import 'package:pulse_flutter/core/utils/draft_storage.dart';
 
 /// Erasures handed to the storage layer that have not settled yet.
 final Set<Future<void>> _inFlight = <Future<void>>{};
@@ -51,6 +52,9 @@ Future<void> _eraseChat(int chatId, {int? userId}) async {
   try {
     await EncryptedMessageCache.purgeChat(chatId, userId: userId);
     await ChatMediaCache.clearChatMedia(chatId);
+    if (userId != null) {
+      await DraftStorage.forAccount(userId).remove(chatId);
+    }
   } catch (e) {
     debugPrint('[ChatCache] purge failed for chat $chatId: $e');
   }

@@ -1,15 +1,14 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:hive_flutter/hive_flutter.dart';
+import 'package:nios_core_ffi/nios_core_ffi.dart';
 import 'package:pulse_flutter/core/storage/hive_bootstrap.dart';
 import 'package:pulse_flutter/models/api/message_model.dart';
 
 /// Persistent local cache for all shared media in a chat (photos, videos,
 /// voice messages, video notes, documents, and web links).
-///
-/// Ensures that once media is loaded for a chat, it is permanently preserved
-/// locally and displays instantly (0ms) without refetching from scratch.
 class ChatMediaCache {
   const ChatMediaCache._();
 
@@ -71,6 +70,7 @@ class ChatMediaCache {
       mapEquals(a.reactions, b.reactions);
 
   static Future<void> ensureInitialized() async {
+    if (NiosStorage.isOpen) return;
     if (_initialized && Hive.isBoxOpen(_boxName)) return;
     await HiveBootstrap.ensureInitialized();
     await Hive.openBox<List<dynamic>>(_boxName);
@@ -84,12 +84,22 @@ class ChatMediaCache {
     return null;
   }
 
-  /// Synchronously loads cached media messages if the Hive box is open.
+  /// Synchronously loads cached media messages if available.
   static List<ApiMessage> getCachedMediaSync(int chatId) {
     try {
-      final Box<List<dynamic>>? box = _getBox();
-      if (box == null) return const <ApiMessage>[];
-      final List<dynamic>? raw = box.get('chat_$chatId');
+      final List<dynamic>? raw;
+      if (NiosStorage.isOpen) {
+        final encoded = NiosStorage.getKvSync(
+          accountId: 0,
+          kind: NiosCacheKind.chatMedia,
+          entryKey: 'chat_$chatId',
+        );
+        raw = encoded == null ? null : (jsonDecode(encoded) as List<dynamic>?);
+      } else {
+        final Box<List<dynamic>>? box = _getBox();
+        if (box == null) return const <ApiMessage>[];
+        raw = box.get('chat_$chatId');
+      }
       if (raw == null || raw.isEmpty) return const <ApiMessage>[];
 
       return raw
@@ -116,15 +126,12 @@ class ChatMediaCache {
   }
 
   /// Merges new media messages into the permanent cache for [chatId].
-  /// Existing messages are updated, new ones are inserted, order is preserved.
   static Future<void> saveMediaMessages(
     int chatId,
     List<ApiMessage> messages, {
     bool Function()? canWrite,
   }) async {
     if (chatId <= 0 || messages.isEmpty || canWrite?.call() == false) return;
-    // Text-only snapshots never need to open a shared-media box, especially
-    // during provider disposal when the caller is draining storage work.
     final List<ApiMessage> newMedia = messages
         .where((m) => !m.isE2ee && m.e2eeFileKey == null && isMediaMessage(m))
         .toList(growable: false);
@@ -133,10 +140,7 @@ class ChatMediaCache {
     try {
       await ensureInitialized();
       if (canWrite?.call() == false) return;
-      final Box<List<dynamic>>? box = _getBox();
-      if (box == null) return;
 
-      // Load existing cached media
       final List<ApiMessage> existing = getCachedMediaSync(chatId);
       final Map<int, ApiMessage> byId = <int, ApiMessage>{};
 
@@ -167,6 +171,18 @@ class ChatMediaCache {
           .toList(growable: false);
 
       if (canWrite?.call() == false) return;
+      if (NiosStorage.isOpen) {
+        await NiosStorage.putKv(
+          accountId: 0,
+          kind: NiosCacheKind.chatMedia,
+          entryKey: 'chat_$chatId',
+          value: jsonEncode(jsonList),
+        );
+        return;
+      }
+
+      final Box<List<dynamic>>? box = _getBox();
+      if (box == null) return;
       await box.put('chat_$chatId', jsonList);
     } catch (e) {
       debugPrint('[ChatMediaCache] saveMediaMessages error: $e');
@@ -187,9 +203,6 @@ class ChatMediaCache {
     if (chatId <= 0) return;
     try {
       await ensureInitialized();
-      final Box<List<dynamic>>? box = _getBox();
-      if (box == null) return;
-
       final List<ApiMessage> existing = getCachedMediaSync(chatId);
       final List<ApiMessage> updated = existing
           .where((ApiMessage m) => m.id != messageId)
@@ -199,6 +212,17 @@ class ChatMediaCache {
         final List<Map<String, dynamic>> jsonList = updated
             .map((ApiMessage m) => m.toJson())
             .toList(growable: false);
+        if (NiosStorage.isOpen) {
+          await NiosStorage.putKv(
+            accountId: 0,
+            kind: NiosCacheKind.chatMedia,
+            entryKey: 'chat_$chatId',
+            value: jsonEncode(jsonList),
+          );
+          return;
+        }
+        final Box<List<dynamic>>? box = _getBox();
+        if (box == null) return;
         await box.put('chat_$chatId', jsonList);
       }
     } catch (e) {
@@ -209,10 +233,15 @@ class ChatMediaCache {
   /// Clears cached media for a specific chat.
   static Future<void> clearChatMedia(int chatId) async {
     try {
-      await ensureInitialized();
+      if (NiosStorage.isOpen) {
+        await NiosStorage.deleteKv(
+          accountId: 0,
+          kind: NiosCacheKind.chatMedia,
+          entryKey: 'chat_$chatId',
+        );
+      }
       final Box<List<dynamic>>? box = _getBox();
-      if (box == null) return;
-      await box.delete('chat_$chatId');
+      if (box != null) await box.delete('chat_$chatId');
     } catch (e) {
       debugPrint('[ChatMediaCache] clearChatMedia error: $e');
     }
@@ -221,10 +250,11 @@ class ChatMediaCache {
   /// Clears all cached shared-media entries on account logout.
   static Future<void> clearAll() async {
     try {
-      await ensureInitialized();
+      if (NiosStorage.isOpen) {
+        await NiosStorage.clearChatMediaCache();
+      }
       final Box<List<dynamic>>? box = _getBox();
-      if (box == null) return;
-      await box.clear();
+      if (box != null) await box.clear();
     } catch (e) {
       debugPrint('[ChatMediaCache] clearAll error: $e');
     }

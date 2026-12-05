@@ -1,9 +1,12 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:nios_core_ffi/nios_core_ffi.dart';
 import 'package:pulse_flutter/models/api/search_models.dart';
 import 'package:pulse_flutter/models/api/chat_summary_model.dart';
 import 'package:pulse_flutter/models/api/post_model.dart';
+import 'package:pulse_flutter/providers/auth_provider.dart';
 import 'package:pulse_flutter/repositories/search_repository.dart';
 import 'package:pulse_flutter/providers/backend_chat_provider.dart';
 import 'package:pulse_flutter/providers/niosgram_provider.dart';
@@ -97,6 +100,7 @@ class DebouncedSearchNotifier extends AsyncNotifier<ApiSearchResult> {
       }
     }
 
+    final int searchSeq = ++_seq;
     // Update state instantly with local matches so the user sees results immediately
     state = AsyncData<ApiSearchResult>(ApiSearchResult(
       users: localMatchingUsers,
@@ -105,26 +109,109 @@ class DebouncedSearchNotifier extends AsyncNotifier<ApiSearchResult> {
       posts: localMatchingPosts,
     ));
 
+    final int? accountId = ref.read(authProvider).session?.userId;
+    final List<ApiSearchMessage> accumulatedMessages =
+        List<ApiSearchMessage>.of(localMatchingMessages);
+
+    if (NiosStorage.isOpen && accountId != null && trimmed.length >= 2) {
+      unawaited(
+        _augmentWithEncryptedArchiveSearch(
+          seq: searchSeq,
+          accountId: accountId,
+          query: trimmed,
+          localChats: localMatchingChats,
+          localUsers: localMatchingUsers,
+          accumulatedMessages: accumulatedMessages,
+          localPosts: localMatchingPosts,
+        ),
+      );
+    }
+
     // Debounce the backend request
     _debounce = Timer(const Duration(milliseconds: 300), () {
       _executeSearch(
+        searchSeq,
         trimmed,
         localMatchingChats,
         localMatchingUsers,
-        localMatchingMessages,
+        accumulatedMessages,
         localMatchingPosts,
       );
     });
   }
 
+  Future<void> _augmentWithEncryptedArchiveSearch({
+    required int seq,
+    required int accountId,
+    required String query,
+    required List<ApiSearchChat> localChats,
+    required List<ApiSearchUser> localUsers,
+    required List<ApiSearchMessage> accumulatedMessages,
+    required List<NgPost> localPosts,
+  }) async {
+    try {
+      final hits = await NiosStorage.searchMessages(
+        accountId: accountId,
+        query: query,
+        limit: 30,
+      );
+      if (seq != _seq || hits.isEmpty || !ref.mounted) return;
+      final existingAccumulated = <int>{
+        for (final m in accumulatedMessages) m.id,
+      };
+      final newlyFound = <ApiSearchMessage>[];
+      for (final hit in hits) {
+        final decoded = jsonDecode(hit.payloadJson);
+        if (decoded is! Map) continue;
+        final msg = ApiSearchMessage.fromJson(
+          Map<String, dynamic>.from(decoded),
+        );
+        if (msg.content.trim().isEmpty) continue;
+        newlyFound.add(msg);
+        if (!existingAccumulated.contains(msg.id)) {
+          existingAccumulated.add(msg.id);
+          accumulatedMessages.add(msg);
+        }
+      }
+      if (newlyFound.isEmpty || seq != _seq || !ref.mounted) return;
+
+      // Merge into whatever is currently on screen (including remote hits if `_executeSearch` finished first).
+      final current = state.value;
+      final baseUsers = current?.users ?? localUsers;
+      final baseChats = current?.chats ?? localChats;
+      final basePosts = current?.posts ?? localPosts;
+      final baseMessages = current?.messages ?? accumulatedMessages;
+      final seenIds = <int>{for (final m in baseMessages) m.id};
+      final mergedMessages = List<ApiSearchMessage>.of(baseMessages);
+      var changed = current == null;
+      for (final msg in newlyFound) {
+        if (seenIds.add(msg.id)) {
+          mergedMessages.add(msg);
+          changed = true;
+        }
+      }
+      if (!changed || seq != _seq || !ref.mounted) return;
+      state = AsyncData<ApiSearchResult>(
+        ApiSearchResult(
+          users: baseUsers,
+          chats: baseChats,
+          messages: List<ApiSearchMessage>.unmodifiable(mergedMessages),
+          posts: basePosts,
+        ),
+      );
+    } catch (_) {
+      // Encrypted local archive search failure never breaks remote search.
+    }
+  }
+
   Future<void> _executeSearch(
+    int seq,
     String query,
     List<ApiSearchChat> localChats,
     List<ApiSearchUser> localUsers,
     List<ApiSearchMessage> localMessages,
     List<NgPost> localPosts,
   ) async {
-    final int seq = ++_seq;
     try {
       final ApiSearchResult backendResult = await ref
           .read(searchRepositoryProvider)

@@ -144,4 +144,7 @@ enum NiosCoreErrorCode {
   mediaFailed,
   ioError,
   unsupportedPlatform,
+  notInitialized,
+  accountErased,
+  cleared,
 }
