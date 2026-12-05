@@ -9,7 +9,7 @@ class BuildInfo {
   static const String version = '4.1.0';
 
   /// Build number (e.g. "147").
-  static const String buildNumber = '4361';
+  static const String buildNumber = '4362';
 
   /// Version with 'v' prefix (e.g. "v3.63.1").
   static const String versionWithPrefix = 'v$version';

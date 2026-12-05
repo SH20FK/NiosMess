@@ -67,6 +67,8 @@ class _PreviewLease {
 class _VideoMessagePreviewState extends ConsumerState<VideoMessagePreview> {
   _PreviewLease? _lease;
   StreamSubscription<(String, bool)>? _availabilitySub;
+  ProviderSubscription<AdaptivePerformanceState>? _perfSub;
+  ProviderSubscription<bool>? _autoDownloadSub;
   bool _visible = false,
       _attempted = false,
       _loading = false,
@@ -79,6 +81,16 @@ class _VideoMessagePreviewState extends ConsumerState<VideoMessagePreview> {
   void initState() {
     super.initState();
     _unavailable = WsMediaFetcher.isMediaKnownUnavailable(widget.url);
+    AnimatedMediaControllerPool.instance.addListener(_onPoolOrPerfChanged);
+    _perfSub = ref.listenManual(adaptivePerformanceProvider, (prev, next) {
+      if (prev?.tier != next.tier) _onPoolOrPerfChanged();
+    });
+    _autoDownloadSub = ref.listenManual(
+      autoDownloadAllowedProvider(AutoDownloadMediaType.video),
+      (prev, next) {
+        if (next && prev != next) _onPoolOrPerfChanged();
+      },
+    );
     _availabilitySub = WsMediaFetcher.availabilityChanges.listen((event) {
       if (!mounted || event.$1 != WsMediaFetcher.mediaIdentity(widget.url)) {
         return;
@@ -97,6 +109,17 @@ class _VideoMessagePreviewState extends ConsumerState<VideoMessagePreview> {
         });
       }
     });
+  }
+
+  void _onPoolOrPerfChanged() {
+    if (!mounted ||
+        !_visible ||
+        _attempted ||
+        _unavailable ||
+        AnimatedMediaControllerPool.instance.isFastScrolling) {
+      return;
+    }
+    unawaited(_load());
   }
 
   void _visibility(bool visible) {
@@ -123,10 +146,12 @@ class _VideoMessagePreviewState extends ConsumerState<VideoMessagePreview> {
   }
 
   Future<void> _load() async {
+    final pool = AnimatedMediaControllerPool.instance;
     if (!mounted ||
         !_visible ||
         _attempted ||
         _unavailable ||
+        pool.isFastScrolling ||
         !ref.read(autoDownloadAllowedProvider(AutoDownloadMediaType.video))) {
       return;
     }
@@ -139,7 +164,6 @@ class _VideoMessagePreviewState extends ConsumerState<VideoMessagePreview> {
     final generation = _generation;
     final lease = _PreviewLease();
     _lease = lease;
-    final pool = AnimatedMediaControllerPool.instance;
     final tier = ref.read(adaptivePerformanceProvider).tier;
     var granted = false;
     try {
@@ -150,6 +174,22 @@ class _VideoMessagePreviewState extends ConsumerState<VideoMessagePreview> {
       );
       if (!granted) {
         if (identical(_lease, lease)) _lease = null;
+        if (pool.isFastScrolling || tier != PerformanceTier.tierC) {
+          _attempted = false;
+          return;
+        }
+        // Decoder budget is 0 on weak devices, but we still check retention /
+        // warm cache without allocating a VideoPlayerController when allowed.
+        if (!widget.url.startsWith('local://') &&
+            !widget.url.startsWith('nios-stream://')) {
+          await WsMediaFetcher.fetchToLocalFile(
+            filePath: widget.url,
+            wsClient: ref.read(webSocketClientProvider),
+            e2eeFileKey: widget.fileKey == null
+                ? null
+                : base64Decode(widget.fileKey!),
+          );
+        }
         return;
       }
       if (!mounted ||
@@ -194,7 +234,7 @@ class _VideoMessagePreviewState extends ConsumerState<VideoMessagePreview> {
       }
     } catch (e) {
       final bool stillCurrent =
-          mounted && generation == _generation && identical(_lease, lease);
+          mounted && generation == _generation && (!granted || identical(_lease, lease));
       final bool isUnavailable = WsMediaFetcher.isUnavailableHttpError(e) ||
           WsMediaFetcher.isMediaKnownUnavailable(widget.url);
       if (granted) {
@@ -235,6 +275,9 @@ class _VideoMessagePreviewState extends ConsumerState<VideoMessagePreview> {
     _disposing = true;
     _visible = false;
     _generation++;
+    AnimatedMediaControllerPool.instance.removeListener(_onPoolOrPerfChanged);
+    _perfSub?.close();
+    _autoDownloadSub?.close();
     unawaited(_availabilitySub?.cancel());
     final lease = _lease;
     if (lease != null) {

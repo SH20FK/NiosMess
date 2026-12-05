@@ -684,43 +684,54 @@ Widget _buildUnavailableVideoView(BuildContext context, ColorScheme scheme) {
   return Center(
     child: Padding(
       padding: const EdgeInsets.all(24),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          DecoratedBox(
-            decoration: ShapeDecoration(
-              color: scheme.surfaceContainerHigh,
-              shape: RoundedSuperellipseBorder(
-                borderRadius: BorderRadius.circular(20),
+      child: DecoratedBox(
+        decoration: ShapeDecoration(
+          color: scheme.surfaceContainerHigh,
+          shape: RoundedSuperellipseBorder(
+            borderRadius: BorderRadius.circular(24),
+          ),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              DecoratedBox(
+                decoration: ShapeDecoration(
+                  color: scheme.surfaceContainerHighest,
+                  shape: RoundedSuperellipseBorder(
+                    borderRadius: BorderRadius.circular(18),
+                  ),
+                ),
+                child: SizedBox.square(
+                  dimension: 56,
+                  child: Icon(
+                    Icons.cloud_off_rounded,
+                    size: 28,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
               ),
-            ),
-            child: SizedBox.square(
-              dimension: 64,
-              child: Icon(
-                Icons.cloud_off_rounded,
-                size: 32,
-                color: scheme.onSurfaceVariant,
+              const SizedBox(height: 16),
+              Text(
+                context.l10n.chatVideoUnavailable,
+                textAlign: TextAlign.center,
+                style: textTheme.titleMedium?.copyWith(
+                  color: scheme.onSurface,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
-            ),
+              const SizedBox(height: 4),
+              Text(
+                context.l10n.chatMediaRetentionExpired,
+                textAlign: TextAlign.center,
+                style: textTheme.bodyMedium?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 16),
-          Text(
-            context.l10n.chatVideoUnavailable,
-            textAlign: TextAlign.center,
-            style: textTheme.titleMedium?.copyWith(
-              color: scheme.onSurface,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            context.l10n.chatMediaRetentionExpired,
-            textAlign: TextAlign.center,
-            style: textTheme.bodyMedium?.copyWith(
-              color: scheme.onSurfaceVariant,
-            ),
-          ),
-        ],
+        ),
       ),
     ),
   );

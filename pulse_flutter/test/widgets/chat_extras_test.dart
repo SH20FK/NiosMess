@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pulse_flutter/core/media/animated_media_controller_pool.dart';
 import 'package:pulse_flutter/core/network/ws_media_fetcher.dart';
 import 'package:pulse_flutter/core/performance/adaptive_performance_provider.dart';
 import 'package:pulse_flutter/l10n/app_localizations.dart';
@@ -191,6 +192,65 @@ void main() {
       expect(find.text('Видео недоступно'), findsOneWidget);
       expect(find.text('Срок хранения истёк'), findsOneWidget);
       expect(find.text('00:15'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'video preview retries retention check once fast scrolling stops',
+    (tester) async {
+      final pool = AnimatedMediaControllerPool.instance;
+      pool.reset();
+      pool.setFastScrolling(true);
+      addTearDown(pool.reset);
+
+      var attempts = 0;
+      final oldLoader = WsMediaFetcher.secretStreamPlaybackLoader;
+      WsMediaFetcher.secretStreamPlaybackLoader = (path, key) async {
+        attempts++;
+        throw StateError('MEDIA_HTTP_404');
+      };
+      addTearDown(() => WsMediaFetcher.secretStreamPlaybackLoader = oldLoader);
+
+      final String keyB64 = base64Encode(Uint8List(32));
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            adaptivePerformanceProvider.overrideWith(_Perf.new),
+            autoDownloadAllowedProvider.overrideWith((ref, type) => true),
+          ],
+          child: MaterialApp(
+            locale: const Locale('ru'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: Center(
+                child: SizedBox(
+                  width: 280,
+                  child: VideoMessagePreview(
+                    url: 'nios-stream://expired/fastscroll404',
+                    fileKey: keyB64,
+                    onOpen: () {},
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(attempts, 0);
+      expect(find.byIcon(Icons.play_arrow_rounded), findsOneWidget);
+
+      pool.setFastScrolling(false);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+
+      expect(attempts, 1);
+      expect(find.byIcon(Icons.cloud_off_rounded), findsOneWidget);
+      expect(find.byIcon(Icons.play_arrow_rounded), findsNothing);
+      expect(find.text('Видео недоступно'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );
