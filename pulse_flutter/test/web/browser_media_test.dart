@@ -23,7 +23,7 @@ import 'package:pulse_flutter/providers/connectivity_provider.dart';
 import 'package:pulse_flutter/widgets/chat/video_message_preview.dart';
 import '../fixtures/browser_video_fixture.dart';
 import 'package:pulse_flutter/screens/onboarding_screen.dart';
-import 'package:pulse_flutter/widgets/app_logo_mark.dart';
+import 'package:pulse_flutter/widgets/about/morphing_brand_mark.dart';
 import 'package:pulse_flutter/providers/ui_settings_provider.dart';
 
 class _Performance extends AdaptivePerformanceNotifier {
@@ -326,7 +326,7 @@ void main() {
         );
         await tester.pump(const Duration(milliseconds: 600));
         expect(
-          tester.getRect(find.byType(AppLogoMark)).right,
+          tester.getRect(find.byType(MorphingBrandMark)).right,
           lessThan(tester.getRect(find.byType(PageView)).left),
         );
         expect(find.text('Continue'), findsOneWidget);
@@ -334,7 +334,7 @@ void main() {
         tester.view.physicalSize = const Size(390, 844);
         await tester.pump();
         expect(
-          tester.getRect(find.byType(AppLogoMark)).bottom,
+          tester.getRect(find.byType(MorphingBrandMark)).bottom,
           lessThan(tester.getRect(find.byType(PageView)).top),
         );
         expect(tester.takeException(), isNull);
