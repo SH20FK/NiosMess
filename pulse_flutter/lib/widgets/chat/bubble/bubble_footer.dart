@@ -107,39 +107,43 @@ class MessageBubbleFooter extends StatelessWidget {
                     context.l10n.inboxSendFailed,
                     style: textTheme.labelSmall?.copyWith(color: scheme.error),
                   )
-                : Material(
-                    color: scheme.errorContainer,
-                    shape: const StadiumBorder(),
-                    clipBehavior: Clip.antiAlias,
-                    child: InkWell(
-                      onTap: () {
-                        HapticService.tap();
-                        onRetrySend!();
-                      },
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 7,
-                          vertical: 2,
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: <Widget>[
-                            Icon(
-                              Icons.refresh_rounded,
-                              size: 13,
-                              color: scheme.onErrorContainer,
-                            ),
-                            const SizedBox(width: 3),
-                            Text(
-                              context.l10n.secretRetry,
-                              style: textTheme.labelSmall?.copyWith(
-                                color: scheme.onErrorContainer,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ],
-                        ),
+                : TextButton(
+                    onPressed: () {
+                      HapticService.tap();
+                      onRetrySend!();
+                    },
+                    style: TextButton.styleFrom(
+                      tapTargetSize: MaterialTapTargetSize.padded,
+                      minimumSize: const Size(0, 30),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
                       ),
+                      backgroundColor: scheme.errorContainer,
+                      foregroundColor: scheme.onErrorContainer,
+                      shape: const StadiumBorder(),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        Icon(
+                          Icons.refresh_rounded,
+                          size: 14,
+                          color: scheme.onErrorContainer,
+                        ),
+                        const SizedBox(width: 4),
+                        Flexible(
+                          child: Text(
+                            context.l10n.secretRetry,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: textTheme.labelSmall?.copyWith(
+                              color: scheme.onErrorContainer,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   )
           else
