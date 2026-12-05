@@ -5,7 +5,14 @@ build/
 .flutter-plugins-dependencies
 *.lock
 !pubspec.lock
+!Cargo.lock
 .packages
+
+# === Rust / WASM / Native Core ===
+target/
+pulse_flutter/web/pkg/
+packages/*/web/pkg/
+packages/nios_core_ffi/lib/src/wasm/
 .flutter-plugins
 .flutter-plugins-dependencies
 *.iml

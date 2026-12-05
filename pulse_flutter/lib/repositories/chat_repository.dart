@@ -4,6 +4,7 @@ import 'package:universal_io/io.dart';
 
 import 'package:crypto/crypto.dart' as crypto;
 import 'package:flutter/foundation.dart';
+import 'package:nios_core_ffi/nios_core_ffi.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 import 'package:pulse_flutter/core/network/api_constants.dart';
@@ -758,7 +759,9 @@ class ChatRepository {
               ? (fileSize - offset)
               : chunkSize;
           final Uint8List slice = await readSlice(offset, len);
-          final String shaHex = crypto.sha256.convert(slice).toString();
+          final String shaHex = NiosCore.isInitialized
+              ? NiosCore.sha256HexSync(slice)
+              : crypto.sha256.convert(slice).toString();
 
           int attempt = 0;
           while (true) {

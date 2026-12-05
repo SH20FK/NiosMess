@@ -193,10 +193,10 @@ def verify_apk(path, version_name, version_code, expected_abis):
             if actual_abis != set(expected_abis):
                 raise VerificationError(f'ABI contents {sorted(actual_abis)} != expected {sorted(expected_abis)}')
             for abi in expected_abis:
-                for library in ('libapp.so', 'libflutter.so'):
+                for library in ('libapp.so', 'libflutter.so', 'libnios_core.so'):
                     name = f'lib/{abi}/{library}'
                     if name not in names:
-                        raise VerificationError(f'Missing AOT library {name}')
+                        raise VerificationError(f'Missing native library {name}')
             for info in native:
                 parts = info.filename.split('/')
                 if len(parts) != 3 or parts[1] not in ABI_ELF or not parts[2].endswith('.so'):

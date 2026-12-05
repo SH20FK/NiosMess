@@ -1,5 +1,6 @@
 import 'package:pulse_flutter/providers/notifications_provider.dart';
 import 'package:pulse_flutter/providers/secret_chat_provider.dart';
+import 'package:nios_core_ffi/nios_core_ffi.dart';
 import 'package:pulse_flutter/services/protocol/nios_protocol_licenses.dart';
 import 'package:material_ui/material_ui.dart';
 import 'dart:async';
@@ -118,6 +119,14 @@ Future<void> _initializeLocalState() async {
     SharedPreferences.getInstance().then((SharedPreferences p) {
       sharedPrefs = p;
       logger.info('Preferences loaded', source: 'bootstrap');
+    }),
+    NiosCore.init().then((bool ready) {
+      logger.info(
+        ready
+            ? 'nios_core (${NiosCore.runtimeInfo?.target ?? 'unknown'}) ready'
+            : 'nios_core unavailable; using Dart fallback',
+        source: 'bootstrap.nios_core',
+      );
     }),
   ]);
   UiSettingsNotifier.cachedPrefs = sharedPrefs;

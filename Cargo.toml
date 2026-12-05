@@ -1,0 +1,15 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/nios_core",
+]
+
+# Keep release panic unwinding on native targets so `Zeroizing` / `Drop` destructors
+# always scrub sensitive key buffers even if an operation panics mid-flight.
+[profile.release]
+lto = "thin"
+opt-level = "z"
+strip = "symbols"
+
+[profile.release.package.nios_core]
+overflow-checks = true

@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'dart:isolate';
 
 import 'package:cryptography/cryptography.dart';
+import 'package:nios_core_ffi/nios_core_ffi.dart';
 import 'package:pointycastle/api.dart' show InvalidCipherTextException;
 import 'package:universal_io/io.dart';
 import 'package:pulse_flutter/core/utils/e2ee_streaming_file_cipher.dart';
@@ -231,6 +232,19 @@ class E2eeFileCrypto {
   }
 
   static Future<Uint8List> encrypt(Uint8List plain, Uint8List key) async {
+    if (NiosCore.isInitialized) {
+      try {
+        if (plain.length < _workerThreshold) {
+          return NiosCore.encryptE2eeBlobSync(plain, key);
+        }
+        return await NiosCore.encryptE2eeBlob(plain, key);
+      } on NiosCoreError catch (error) {
+        if (error.code == NiosCoreErrorCode.invalidInput) {
+          throw ArgumentError(error.message);
+        }
+        rethrow;
+      }
+    }
     if (_nativeWorkers && plain.length >= _workerThreshold) {
       return _inWorker(() => _encrypt(plain, key));
     }
@@ -260,6 +274,25 @@ class E2eeFileCrypto {
     Uint8List key, {
     Uint8List? iv,
   }) async {
+    if (NiosCore.isInitialized) {
+      try {
+        if (blob.length < _workerThreshold) {
+          return NiosCore.decryptE2eeBlobSync(blob, key, iv: iv);
+        }
+        return await NiosCore.decryptE2eeBlob(blob, key, iv: iv);
+      } on NiosCoreError catch (error) {
+        switch (error.code) {
+          case NiosCoreErrorCode.blobTooShort:
+            throw const FormatException('E2EE file blob too short');
+          case NiosCoreErrorCode.authenticationFailed:
+            throw SecretBoxAuthenticationError();
+          case NiosCoreErrorCode.invalidInput:
+            throw ArgumentError(error.message);
+          default:
+            rethrow;
+        }
+      }
+    }
     if (_nativeWorkers && blob.length >= _workerThreshold) {
       return _inWorker(() => _decrypt(blob, key, iv: iv));
     }

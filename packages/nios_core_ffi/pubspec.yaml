@@ -1,0 +1,19 @@
+name: nios_core_ffi
+description: Unified Rust + WebAssembly (Web-2) core bridge for NiosMess via Dart Build Hooks & flutter_rust_bridge v2.
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ^3.10.7
+
+dependencies:
+  code_assets: ^1.0.0
+  flutter_rust_bridge: ">=2.13.0 <2.13.1"
+  hooks: ^1.0.0
+  path: ^1.9.1
+  web: '>=0.5.0 <2.0.0'
+
+dev_dependencies:
+  ffigen: ^20.1.1
+  lints: ^6.0.0
+  test: ^1.31.0

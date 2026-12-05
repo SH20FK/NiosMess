@@ -38,9 +38,28 @@ jobs:
     permissions:
       contents: read
 
-  # ──────────────────────────────────────────────────────────────────────────
-  # 1. Test & Static Analysis (Runs on PRs and main pushes)
-  # ──────────────────────────────────────────────────────────────────────────
+  rust-core-gate:
+    name: Rust & Web-2 WASM Core Gate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Rust (Native + wasm32-unknown-unknown)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - name: Cache Rust dependencies and target
+        uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: rust-core-gate
+
+      - name: Run Rust unit tests (nios_core)
+        run: cargo test --workspace --locked
+
+      - name: Verify Web-2 WASM target compilation
+        run: cargo check --target wasm32-unknown-unknown -p nios_core --locked
+
   test:
     name: Analyze & Test
     runs-on: ubuntu-latest
@@ -51,13 +70,64 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Set up Rust & Web-2 WASM tools
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - name: Cache Rust build artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: rust-linux-test
+
+      - name: Install verified wasm-pack and wasm-bindgen CLI
+        working-directory: .
+        run: |
+          mkdir -p "$HOME/.cargo/bin"
+          curl -fsSL "https://github.com/wasm-bindgen/wasm-pack/releases/download/v0.15.1/wasm-pack-v0.15.1-x86_64-unknown-linux-musl.tar.gz" -o /tmp/wasm-pack.tar.gz
+          echo "410101009739b9d01c7d5affaaad6e9c9a24b4cba6791a4805db8e89b9bf7af2  /tmp/wasm-pack.tar.gz" | sha256sum -c -
+          tar -xzf /tmp/wasm-pack.tar.gz -C /tmp
+          mv /tmp/wasm-pack-v0.15.1-x86_64-unknown-linux-musl/wasm-pack "$HOME/.cargo/bin/wasm-pack"
+          chmod +x "$HOME/.cargo/bin/wasm-pack"
+          curl -fsSL "https://github.com/wasm-bindgen/wasm-bindgen/releases/download/0.2.130/wasm-bindgen-0.2.130-x86_64-unknown-linux-musl.tar.gz" -o /tmp/wasm-bindgen.tar.gz
+          echo "9687f3bb551b9f66f37ed32a40d7913a00f7962db653054e56857bc306c3227f  /tmp/wasm-bindgen.tar.gz" | sha256sum -c -
+          tar -xzf /tmp/wasm-bindgen.tar.gz -C /tmp
+          mv /tmp/wasm-bindgen-0.2.130-x86_64-unknown-linux-musl/wasm-bindgen "$HOME/.cargo/bin/wasm-bindgen"
+          chmod +x "$HOME/.cargo/bin/wasm-bindgen"
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+
+      - name: Build nios_core native library & Web-2 WASM package
+        working-directory: .
+        run: |
+          cargo build --release -p nios_core --locked
+          mkdir -p target/nios_core_web packages/nios_core_ffi/lib/src/wasm pulse_flutter/web/pkg
+          wasm-pack build --release -t no-modules --no-typescript -d target/nios_core_web --out-name nios_core crates/nios_core
+          printf '0.1.0\n' > target/nios_core_web/.crate-version
+          cp target/nios_core_web/nios_core.js target/nios_core_web/nios_core_bg.wasm packages/nios_core_ffi/lib/src/wasm/
+          cp target/nios_core_web/nios_core.js target/nios_core_web/nios_core_bg.wasm pulse_flutter/web/pkg/
+
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
           flutter-version: 3.50.1
           cache: true
 
+      - name: Analyze and test nios_core_ffi package (VM + Chrome WASM)
+        working-directory: packages/nios_core_ffi
+        env:
+          NIOS_CORE_PREBUILT_DIR: ${{ github.workspace }}/target/release
+          NIOS_CORE_WEB_PREBUILT_DIR: ${{ github.workspace }}/target/nios_core_web
+          NIOS_CORE_REQUIRE_NATIVE: '1'
+          NIOS_CORE_REQUIRE_WASM: '1'
+        run: |
+          dart pub get --enforce-lockfile
+          dart analyze --fatal-infos
+          dart test -p vm -p chrome --timeout 90s
+
       - run: flutter pub get --enforce-lockfile
+        env:
+          NIOS_CORE_PREBUILT_DIR: ${{ github.workspace }}/target/release
+          NIOS_CORE_WEB_PREBUILT_DIR: ${{ github.workspace }}/target/nios_core_web
 
       - name: Configure OpenMLS hook bypass for non-MLS test suite
         run: |
@@ -110,10 +180,17 @@ jobs:
         run: flutter analyze --fatal-infos
 
       - name: Run Test Suite
+        env:
+          NIOS_CORE_PREBUILT_DIR: ${{ github.workspace }}/target/release
+          NIOS_CORE_REQUIRE_NATIVE: '1'
         run: flutter test test/suite_test.dart --timeout 90s
 
-      - name: Test browser layout and real encrypted media playback
+      - name: Test browser layout, nios_core Web-2 WASM, and real encrypted media playback
+        env:
+          NIOS_CORE_WEB_PREBUILT_DIR: ${{ github.workspace }}/target/nios_core_web
+          NIOS_CORE_REQUIRE_WASM: '1'
         run: |
+          flutter test test/web/nios_core_web_test.dart --platform chrome --timeout 90s
           flutter test test/web/browser_media_test.dart --platform chrome --timeout 90s
           flutter test test/widgets/feed_features_test.dart --platform chrome --timeout 90s
 
@@ -145,7 +222,7 @@ jobs:
   # ──────────────────────────────────────────────────────────────────────────
   build-android:
     name: Build Android APK
-    needs: [test, protocol-sdk]
+    needs: [test, protocol-sdk, rust-core-gate]
     if: >-
       github.event_name != 'pull_request' &&
       (startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main' ||
@@ -166,6 +243,43 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
+      - name: Set up Rust Android targets
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
+
+      - name: Cache Rust Android build artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: rust-android
+
+      - name: Install verified cargo-ndk v4.1.2
+        working-directory: .
+        run: |
+          mkdir -p "$HOME/.cargo/bin"
+          curl -fsSL "https://github.com/bbqsrc/cargo-ndk/releases/download/v4.1.2/cargo-ndk-x86_64-unknown-linux-gnu-v4.1.2.tgz" -o /tmp/cargo-ndk.tgz
+          echo "9451622c4567e8abb2c8005001855e32901c0b716ccdd3a173a4375fd03426e1  /tmp/cargo-ndk.tgz" | sha256sum -c -
+          tar -xzf /tmp/cargo-ndk.tgz -C /tmp
+          mv /tmp/cargo-ndk-x86_64-unknown-linux-gnu-v4.1.2/cargo-ndk "$HOME/.cargo/bin/cargo-ndk"
+          chmod +x "$HOME/.cargo/bin/cargo-ndk"
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+
+      - name: Build Android libnios_core.so for all ABIs via cargo-ndk
+        working-directory: .
+        run: |
+          NDK_PATH="${ANDROID_NDK_HOME:-}"
+          if [ -z "$NDK_PATH" ]; then
+            NDK_PATH="$(ls -d "$ANDROID_HOME"/ndk/* 2>/dev/null | sort -V | tail -n 1 || true)"
+          fi
+          if [ -z "$NDK_PATH" ]; then
+            yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;28.0.13004108"
+            NDK_PATH="$ANDROID_HOME/ndk/28.0.13004108"
+          fi
+          export ANDROID_NDK_HOME="$NDK_PATH"
+          export CARGO_NDK_ANDROID_PLATFORM=24
+          cargo ndk -t arm64-v8a -t armeabi-v7a -t x86_64 -o target/nios_core_android build --release --package nios_core --locked
+
       - name: Setup Gradle Cache
         uses: gradle/actions/setup-gradle@v4
         with:
@@ -178,6 +292,9 @@ jobs:
           cache: true
 
       - run: flutter pub get --enforce-lockfile
+        env:
+          NIOS_CORE_PREBUILT_DIR: ${{ github.workspace }}/target/nios_core_android
+          NIOS_CORE_REQUIRE_NATIVE: '1'
 
       - name: Configure OpenMLS hook bypass for APK build
         run: |
@@ -229,6 +346,9 @@ jobs:
           python3 tool/optimize_symbol_fonts.py
 
       - name: Build Android APKs and App Bundle (Release)
+        env:
+          NIOS_CORE_PREBUILT_DIR: ${{ github.workspace }}/target/nios_core_android
+          NIOS_CORE_REQUIRE_NATIVE: '1'
         run: |
           mkdir -p dist/android
           flutter build apk --release --dart-define=NIOSMESS_BUILD_COMMIT=$GITHUB_SHA
@@ -302,7 +422,7 @@ jobs:
   # ──────────────────────────────────────────────────────────────────────────
   build-windows:
     name: Build Windows Installer
-    needs: [test, protocol-sdk]
+    needs: [test, protocol-sdk, rust-core-gate]
     if: (startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main') && github.event_name != 'pull_request'
     runs-on: windows-latest
     defaults:
@@ -311,6 +431,20 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+
+      - name: Set up Rust (Windows MSVC)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - name: Cache Rust Windows build artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: rust-windows
+
+      - name: Build Windows nios_core.dll
+        working-directory: .
+        run: cargo build --release -p nios_core --locked
 
       - name: Install Inno Setup
         shell: pwsh
@@ -324,6 +458,9 @@ jobs:
           cache: true
 
       - run: flutter pub get --enforce-lockfile
+        env:
+          NIOS_CORE_PREBUILT_DIR: ${{ github.workspace }}\target\release
+          NIOS_CORE_REQUIRE_NATIVE: '1'
 
       - name: Configure OpenMLS hook bypass for Windows build
         shell: pwsh
@@ -336,6 +473,8 @@ jobs:
       - name: Build Windows Desktop (Release)
         env:
           CL: "/D_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS"
+          NIOS_CORE_PREBUILT_DIR: ${{ github.workspace }}\target\release
+          NIOS_CORE_REQUIRE_NATIVE: '1'
         run: flutter build windows --release --dart-define=NIOSMESS_BUILD_COMMIT=${{ github.sha }}
 
       - name: Compile Inno Setup Installer (.exe)
@@ -349,6 +488,9 @@ jobs:
             throw "pulse_flutter.exe not found under build/windows!"
           }
           $releaseDir = $exeFile.DirectoryName
+          if (-not (Test-Path (Join-Path $releaseDir "nios_core.dll"))) {
+            throw "nios_core.dll was not bundled next to pulse_flutter.exe in $releaseDir!"
+          }
           Write-Host "Found Release binaries at: $releaseDir"
 
           $rawVersion = (Get-Content pubspec.yaml | Select-String -Pattern '^version:\s*(.+)$').Matches.Groups[1].Value.Trim()
@@ -379,11 +521,11 @@ jobs:
 
   build-web:
     name: Build Web
-    needs: [test, protocol-sdk]
+    needs: [test, protocol-sdk, rust-core-gate]
     # Preserve PR web compilation while its SDK gate runs in the standalone
     # PR workflow. Main/tag/manual artifacts require this run's SDK success.
     if: >-
-      !cancelled() && needs.test.result == 'success' &&
+      !cancelled() && needs.test.result == 'success' && needs.rust-core-gate.result == 'success' &&
       (needs.protocol-sdk.result == 'success' ||
        (github.event_name == 'pull_request' && needs.protocol-sdk.result == 'skipped'))
     runs-on: ubuntu-latest
@@ -392,12 +534,51 @@ jobs:
         working-directory: pulse_flutter
     steps:
       - uses: actions/checkout@v4
+
+      - name: Set up Rust Web-2 WASM target
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - name: Cache Rust WASM build artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: rust-web-wasm
+
+      - name: Install verified wasm-pack and wasm-bindgen CLI
+        working-directory: .
+        run: |
+          mkdir -p "$HOME/.cargo/bin"
+          curl -fsSL "https://github.com/wasm-bindgen/wasm-pack/releases/download/v0.15.1/wasm-pack-v0.15.1-x86_64-unknown-linux-musl.tar.gz" -o /tmp/wasm-pack.tar.gz
+          echo "410101009739b9d01c7d5affaaad6e9c9a24b4cba6791a4805db8e89b9bf7af2  /tmp/wasm-pack.tar.gz" | sha256sum -c -
+          tar -xzf /tmp/wasm-pack.tar.gz -C /tmp
+          mv /tmp/wasm-pack-v0.15.1-x86_64-unknown-linux-musl/wasm-pack "$HOME/.cargo/bin/wasm-pack"
+          chmod +x "$HOME/.cargo/bin/wasm-pack"
+          curl -fsSL "https://github.com/wasm-bindgen/wasm-bindgen/releases/download/0.2.130/wasm-bindgen-0.2.130-x86_64-unknown-linux-musl.tar.gz" -o /tmp/wasm-bindgen.tar.gz
+          echo "9687f3bb551b9f66f37ed32a40d7913a00f7962db653054e56857bc306c3227f  /tmp/wasm-bindgen.tar.gz" | sha256sum -c -
+          tar -xzf /tmp/wasm-bindgen.tar.gz -C /tmp
+          mv /tmp/wasm-bindgen-0.2.130-x86_64-unknown-linux-musl/wasm-bindgen "$HOME/.cargo/bin/wasm-bindgen"
+          chmod +x "$HOME/.cargo/bin/wasm-bindgen"
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+
+      - name: Build nios_core Web-2 WASM package
+        working-directory: .
+        run: |
+          mkdir -p target/nios_core_web packages/nios_core_ffi/lib/src/wasm pulse_flutter/web/pkg
+          wasm-pack build --release -t no-modules --no-typescript -d target/nios_core_web --out-name nios_core crates/nios_core
+          printf '0.1.0\n' > target/nios_core_web/.crate-version
+          cp target/nios_core_web/nios_core.js target/nios_core_web/nios_core_bg.wasm packages/nios_core_ffi/lib/src/wasm/
+          cp target/nios_core_web/nios_core.js target/nios_core_web/nios_core_bg.wasm pulse_flutter/web/pkg/
+
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
           flutter-version: 3.50.1
           cache: true
       - run: flutter pub get --enforce-lockfile
+        env:
+          NIOS_CORE_WEB_PREBUILT_DIR: ${{ github.workspace }}/target/nios_core_web
+          NIOS_CORE_REQUIRE_WASM: '1'
       - name: Configure OpenMLS hook bypass for Web build
         run: |
           for dir in "$HOME/.pub-cache/hosted/pub.dev"/openmls-*; do
@@ -406,7 +587,14 @@ jobs:
               echo "Configured skip marker in $dir"
             fi
           done
-      - run: flutter build web --release --dart-define=NIOSMESS_BUILD_COMMIT=${{ github.sha }}
+      - name: Build Web Release (with Web-2 WASM core)
+        env:
+          NIOS_CORE_WEB_PREBUILT_DIR: ${{ github.workspace }}/target/nios_core_web
+          NIOS_CORE_REQUIRE_WASM: '1'
+        run: |
+          flutter build web --release --dart-define=NIOSMESS_BUILD_COMMIT=${{ github.sha }}
+          test -f build/web/pkg/nios_core.js
+          test -f build/web/pkg/nios_core_bg.wasm
       - uses: actions/upload-artifact@v4
         with:
           name: web-release

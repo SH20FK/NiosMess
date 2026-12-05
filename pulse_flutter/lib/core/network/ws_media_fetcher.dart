@@ -4,6 +4,7 @@ import 'dart:collection';
 import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:crypto/crypto.dart' as crypto;
+import 'package:nios_core_ffi/nios_core_ffi.dart';
 import 'package:universal_io/io.dart';
 import 'package:http/http.dart' as http;
 import 'package:pulse_flutter/core/network/api_constants.dart';
@@ -233,8 +234,9 @@ class WsMediaFetcher {
   static final Map<String, Future<Uint8List>> _inFlightFetches =
       <String, Future<Uint8List>>{};
 
-  static String _hashKeyBytes(Uint8List bytes) =>
-      crypto.sha256.convert(bytes).toString();
+  static String _hashKeyBytes(Uint8List bytes) => NiosCore.isInitialized
+      ? NiosCore.sha256HexSync(bytes)
+      : crypto.sha256.convert(bytes).toString();
 
   static String _buildMemKey(String cleanPath, Uint8List? e2eeFileKey) {
     if (e2eeFileKey == null || e2eeFileKey.isEmpty) {

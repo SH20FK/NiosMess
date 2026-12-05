@@ -71,7 +71,7 @@ def apk(path, abis, *, xml=None, omit=None, extra=None, wrong_elf=None):
     with zipfile.ZipFile(path, 'w') as archive:
         archive.writestr('AndroidManifest.xml', xml or manifest())
         for abi in abis:
-            for library in ('libapp.so', 'libflutter.so'):
+            for library in ('libapp.so', 'libflutter.so', 'libnios_core.so'):
                 if (abi, library) != omit:
                     archive.writestr(f'lib/{abi}/{library}', elf(wrong_elf or abi))
         if extra:
@@ -125,7 +125,8 @@ class VerifyAndroidArtifactsTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             path = Path(temporary) / 'release.apk'
             cases = [
-                ({'omit': ('arm64-v8a', 'libapp.so')}, 'Missing AOT'),
+                ({'omit': ('arm64-v8a', 'libapp.so')}, 'Missing native library'),
+                ({'omit': ('arm64-v8a', 'libnios_core.so')}, 'Missing native library'),
                 ({'wrong_elf': 'x86_64'}, 'ELF architecture'),
                 ({'extra': 'assets/flutter_assets/kernel_blob.bin'}, 'Debug Dart kernel'),
             ]

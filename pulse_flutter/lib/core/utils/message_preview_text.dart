@@ -1,4 +1,5 @@
 import 'package:markdown/markdown.dart' as md;
+import 'package:nios_core_ffi/nios_core_ffi.dart';
 
 final RegExp _previewWhitespace = RegExp(r'\s+');
 final RegExp _previewMarkdownHints = RegExp(
@@ -9,6 +10,10 @@ final RegExp _previewMarkdownHints = RegExp(
 String messagePreviewText(String source) {
   if (!_previewMarkdownHints.hasMatch(source)) {
     return source.replaceAll(_previewWhitespace, ' ').trim();
+  }
+  final nativePreview = NiosCore.tryMessagePreviewText(source);
+  if (nativePreview != null) {
+    return nativePreview;
   }
   final buffer = StringBuffer();
   void write(md.Node node) {

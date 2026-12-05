@@ -1,0 +1,10 @@
+//! Unified Native + WebAssembly core for NiosMess.
+
+#[allow(unsafe_code)]
+mod frb_generated;
+
+pub mod api;
+pub mod crypto;
+pub mod hal;
+pub mod media;
+pub mod preview;
