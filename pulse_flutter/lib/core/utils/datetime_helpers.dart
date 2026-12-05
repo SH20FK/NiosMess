@@ -1,10 +1,27 @@
 import 'package:intl/intl.dart';
 import 'package:pulse_flutter/core/utils/app_time.dart';
 
-final DateFormat _timeFormat = DateFormat('HH:mm');
-final DateFormat _dateFormatShort = DateFormat('dd.MM');
-final DateFormat _dateFormatFull = DateFormat('dd.MM.yyyy');
-final DateFormat _dateTimeFormat = DateFormat('dd.MM.yyyy HH:mm');
+final RegExp _tzOffsetPattern = RegExp(
+  r'(?:[tT ].*)(?:[zZ]|[+-]\d\d(?::?\d\d)?)$',
+);
+
+String _twoDigits(int value) => value < 10 ? '0$value' : '$value';
+
+String _fourDigits(int value) {
+  if (value >= 1000) return '$value';
+  if (value >= 100) return '0$value';
+  if (value >= 10) return '00$value';
+  return '000$value';
+}
+
+String _baseLocale(String raw) {
+  final int underscore = raw.indexOf('_');
+  final int hyphen = raw.indexOf('-');
+  final int splitAt = underscore == -1
+      ? hyphen
+      : (hyphen == -1 ? underscore : (underscore < hyphen ? underscore : hyphen));
+  return splitAt == -1 ? raw : raw.substring(0, splitAt);
+}
 
 DateTime parseApiDateTime(String? iso) {
   if (iso == null || iso.trim().isEmpty) {
@@ -51,9 +68,7 @@ DateTime? parseApiDateTimeNullable(String? iso) {
 }
 
 String formatRelativeTime(DateTime dateTime, {String? localeCode}) {
-  final locale = (localeCode ?? AppTimeSettings.localeCode)
-      .split(RegExp(r"[_-]"))
-      .first;
+  final locale = _baseLocale(localeCode ?? AppTimeSettings.localeCode);
   if (dateTime.millisecondsSinceEpoch <= 0) return '--';
 
   final DateTime resolved = AppTimeSettings.resolve(dateTime);
@@ -70,7 +85,7 @@ String formatRelativeTime(DateTime dateTime, {String? localeCode}) {
       resolved.month == now.month &&
       resolved.day == now.day;
   if (sameDay) {
-    return _timeFormat.format(resolved);
+    return '${_twoDigits(resolved.hour)}:${_twoDigits(resolved.minute)}';
   }
 
   final DateTime yesterday = now.subtract(const Duration(days: 1));
@@ -85,21 +100,22 @@ String formatRelativeTime(DateTime dateTime, {String? localeCode}) {
   }
 
   if (resolved.year == now.year) {
-    return _dateFormatShort.format(resolved);
+    return '${_twoDigits(resolved.day)}.${_twoDigits(resolved.month)}';
   }
-  return _dateFormatFull.format(resolved);
+  return '${_twoDigits(resolved.day)}.${_twoDigits(resolved.month)}.${_fourDigits(resolved.year)}';
 }
 
 String formatMessageTime(DateTime dateTime) {
   if (dateTime.millisecondsSinceEpoch <= 0) return '--:--';
   final DateTime resolved = AppTimeSettings.resolve(dateTime);
-  return _timeFormat.format(resolved);
+  return '${_twoDigits(resolved.hour)}:${_twoDigits(resolved.minute)}';
 }
 
 String formatFullDateTime(DateTime dateTime) {
   if (dateTime.millisecondsSinceEpoch <= 0) return '--';
   final DateTime resolved = AppTimeSettings.resolve(dateTime);
-  return _dateTimeFormat.format(resolved);
+  return '${_twoDigits(resolved.day)}.${_twoDigits(resolved.month)}.${_fourDigits(resolved.year)} '
+      '${_twoDigits(resolved.hour)}:${_twoDigits(resolved.minute)}';
 }
 
 /// A profile date ("registered on") is a calendar day, not an instant.
@@ -108,9 +124,7 @@ String formatFullDateTime(DateTime dateTime) {
 /// zone in settings, so resolve first: `2026-11-29T20:30Z` is 30 November in
 /// Vladivostok and 29 November in UTC, and the day is what the card shows.
 String formatProfileCalendarDate(DateTime dateTime, {String? localeCode}) {
-  final String locale = (localeCode ?? AppTimeSettings.localeCode)
-      .split(RegExp(r"[_-]"))
-      .first;
+  final String locale = _baseLocale(localeCode ?? AppTimeSettings.localeCode);
   return DateFormat.yMMMMd(locale).format(AppTimeSettings.resolve(dateTime));
 }
 
@@ -155,34 +169,13 @@ const _RelativeTimeWords _relativeTimeFallback = _RelativeTimeWords(
 _RelativeTimeWords _wordsFor(String locale) =>
     _relativeTimeWords[locale] ?? _relativeTimeFallback;
 
-String _minutesAgo(int count, String locale) {
-  final unit = _wordsFor(locale).minute;
-  return Intl.plural(
-    count,
-    locale: locale,
-    one: '$count$unit',
-    few: '$count$unit',
-    many: '$count$unit',
-    other: '$count$unit',
-  );
-}
+String _minutesAgo(int count, String locale) =>
+    '$count${_wordsFor(locale).minute}';
 
-String _daysAgo(int count, String locale) {
-  final unit = _wordsFor(locale).day;
-  return Intl.plural(
-    count,
-    locale: locale,
-    one: '$count$unit',
-    few: '$count$unit',
-    many: '$count$unit',
-    other: '$count$unit',
-  );
-}
+String _daysAgo(int count, String locale) => '$count${_wordsFor(locale).day}';
 
 String _wordNow(String locale) => _wordsFor(locale).now;
 
 String _wordYesterday(String locale) => _wordsFor(locale).yesterday;
 
-bool _hasExplicitTimeZone(String value) {
-  return RegExp(r'(?:[tT ].*)(?:[zZ]|[+-]\d\d(?::?\d\d)?)$').hasMatch(value);
-}
+bool _hasExplicitTimeZone(String value) => _tzOffsetPattern.hasMatch(value);

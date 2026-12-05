@@ -572,6 +572,7 @@ class _AddStickerDialogState extends ConsumerState<AddStickerDialog> {
                                             )
                                           : Image.memory(
                                               item.formattedBytes,
+                                              cacheWidth: 256,
                                               fit: BoxFit.contain,
                                             ),
                                     ),

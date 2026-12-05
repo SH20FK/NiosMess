@@ -335,5 +335,28 @@ void main() {
       }
       _expectLayout(store, rows);
     });
+
+    test('sliding window head trim keeps surviving layout entries', () {
+      final rows = [
+        _at(1, DateTime(2026, 10, 15, 12, 0), senderId: 1),
+        _at(2, DateTime(2026, 10, 15, 12, 1), senderId: 1),
+        _at(3, DateTime(2026, 10, 15, 12, 2), senderId: 2),
+        _at(4, DateTime(2026, 10, 15, 12, 3), senderId: 2),
+        _at(5, DateTime(2026, 10, 16, 9, 0), senderId: 2),
+      ];
+      final store = MessageLayoutStore()..reset(rows);
+      final retainedTail = store.layout[3];
+      final trimmedWindow = rows.sublist(1);
+      store.sync(trimmedWindow);
+
+      expect(identical(store.layout[2], retainedTail), isTrue);
+      expect(store.byId.containsKey(1), isFalse);
+      expect(store.idToIndex.containsKey(1), isFalse);
+      expect(store.layout.first.showDateSep, isTrue);
+      expect(store.layout.first.isPrevSame, isFalse);
+      expect(store.idToIndex[5], 0);
+      expect(store.idToIndex[2], 3);
+      _expectLayout(store, trimmedWindow);
+    });
   });
 }

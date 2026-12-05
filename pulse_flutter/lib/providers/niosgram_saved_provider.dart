@@ -8,6 +8,12 @@ final niosgramSavedProvider =
       NiosgramSavedNotifier.new,
     );
 
+final niosgramSavedIdsProvider = Provider<Set<int>>((ref) {
+  final posts = ref.watch(niosgramSavedProvider).value;
+  if (posts == null || posts.isEmpty) return const <int>{};
+  return <int>{for (final NgPost post in posts) post.id};
+});
+
 class NiosgramSavedNotifier extends AsyncNotifier<List<NgPost>> {
   int? _account;
 

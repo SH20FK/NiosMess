@@ -162,10 +162,49 @@ class MessageLayoutStore {
   }
 
   void sync(List<ApiMessage> next) {
-    if (next is MessageHistorySnapshot && _applyKnown(next)) return;
+    if (next is MessageHistorySnapshot) {
+      if (identical(_sourceIdentity, MessageHistorySnapshot.identityOf(next))) {
+        return;
+      }
+      if (_applyKnown(next)) return;
+    }
     final oldLength = messages.length;
-    if (oldLength == 0 || next.isEmpty || next.length < oldLength) {
+    if (oldLength == 0 || next.isEmpty) {
       reset(next);
+      return;
+    }
+    if (next.length < oldLength) {
+      final trimmed = oldLength - next.length;
+      if (next.first.id != messages[trimmed].id) {
+        reset(next);
+        return;
+      }
+      for (var i = 0; i < next.length; i++) {
+        if (next[i].id != messages[trimmed + i].id) {
+          reset(next);
+          return;
+        }
+      }
+      for (var i = 0; i < trimmed; i++) {
+        final dropped = messages[i];
+        byId.remove(dropped.id);
+        _positions.remove(dropped.id);
+      }
+      messages.removeRange(0, trimmed);
+      layout.removeRange(0, trimmed);
+      _origin += trimmed;
+      final dirty = <int>{0};
+      for (var i = 0; i < messages.length; i++) {
+        if (!identical(messages[i], next[i])) {
+          messages[i] = next[i];
+          byId[next[i].id] = next[i];
+          dirty.addAll([i - 1, i, i + 1]);
+        }
+      }
+      for (final i in dirty) {
+        if (i >= 0 && i < messages.length) layout[i] = _computeSingle(i);
+      }
+      _sourceIdentity = MessageHistorySnapshot.identityOf(next);
       return;
     }
     final added = next.length - oldLength;

@@ -191,6 +191,8 @@ class InlineQueryOverlay extends StatelessWidget {
                     imageUrl: thumb,
                     width: 36,
                     height: 36,
+                    memCacheWidth: 72,
+                    memCacheHeight: 72,
                     fit: BoxFit.cover,
                     placeholder: (_, _) => Container(
                       width: 36,

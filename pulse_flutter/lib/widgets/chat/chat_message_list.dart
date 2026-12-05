@@ -14,10 +14,14 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pulse_flutter/core/performance/adaptive_performance_provider.dart';
+import 'package:pulse_flutter/core/network/web_socket_client.dart';
 import 'package:pulse_flutter/core/utils/app_time.dart';
 import 'package:pulse_flutter/core/utils/datetime_helpers.dart';
 import 'package:pulse_flutter/models/api/message_model.dart';
+import 'package:pulse_flutter/providers/ui_settings_provider.dart';
 import 'package:pulse_flutter/providers/upload_queue_provider.dart';
+import 'package:pulse_flutter/providers/web_socket_provider.dart';
+import 'package:pulse_flutter/services/e2ee_service.dart';
 import 'package:pulse_flutter/widgets/chat/sticker_set_details_sheet.dart';
 import 'package:go_router/go_router.dart';
 import 'package:pulse_flutter/core/utils/app_toast.dart';
@@ -662,6 +666,15 @@ class _ChatMessageListState extends ConsumerState<ChatMessageList>
     };
 
     final DateTime now = AppTimeSettings.now();
+    final double messageRadius = ref.watch(
+      uiSettingsProvider.select((UiSettingsState s) => s.messageBubbleRadius),
+    );
+    final double screenWidth = MediaQuery.sizeOf(context).width;
+    final double maxBubbleWidth =
+        screenWidth > 600 ? 520.0 : screenWidth * 0.78;
+    final mesh = ref.read(bluetoothMeshProvider);
+    WebSocketClient? sharedWsClient;
+    E2eeService? sharedE2eeService;
 
     bool isFresh(ApiMessage message) =>
         !_animatedMessageIds.contains(_rowId(message)) &&
@@ -762,6 +775,12 @@ class _ChatMessageListState extends ConsumerState<ChatMessageList>
         int? queuePosition,
         required bool animateHighlight,
       }) {
+        final WebSocketClient? bubbleWsClient = hasMedia || isCircleVideo
+            ? (sharedWsClient ??= ref.watch(webSocketClientProvider))
+            : null;
+        final E2eeService? bubbleE2ee = hasMedia || isCircleVideo
+            ? (sharedE2eeService ??= ref.watch(e2eeServiceProvider))
+            : null;
         return MessageBubble(
           key: ValueKey<int>(_rowId(message)),
           chatId: message.chatId,
@@ -769,9 +788,7 @@ class _ChatMessageListState extends ConsumerState<ChatMessageList>
           messageData: message,
           isMine: isMine,
           meshDeliveryStatus: isMine
-              ? ref
-                    .read(bluetoothMeshProvider)
-                    ?.deliveryStatus(message.clientMessageId)
+              ? mesh?.deliveryStatus(message.clientMessageId)
               : null,
           isE2ee: message.isE2ee,
           showEncryptionSettings: needsOrdinaryEncryptionSettings(message),
@@ -858,6 +875,10 @@ class _ChatMessageListState extends ConsumerState<ChatMessageList>
           onCallbackQuery: (String data) =>
               widget.onCallbackQuery(message, data),
           animateHighlight: animateHighlight,
+          messageRadius: messageRadius,
+          maxBubbleWidth: maxBubbleWidth,
+          wsClient: bubbleWsClient,
+          e2eeService: bubbleE2ee,
         );
       }
 

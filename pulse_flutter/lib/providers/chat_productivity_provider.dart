@@ -410,30 +410,38 @@ final selectedChatFolderProvider =
 
 final visibleChatsProvider = Provider<AsyncValue<List<ApiChatSummary>>>(
   (ref) => ref.watch(chatsProvider).whenData((all) {
-    final children = <int, List<ApiChatSummary>>{};
+    Map<int, List<ApiChatSummary>>? children;
     for (final chat in all) {
-      if (chat.topicParentId != null) {
-        (children[chat.topicParentId!] ??= []).add(chat);
+      final parentId = chat.topicParentId;
+      if (parentId != null) {
+        ((children ??= <int, List<ApiChatSummary>>{})[parentId] ??= []).add(
+          chat,
+        );
       }
     }
+    final topicMap = children;
+    if (topicMap == null) return all;
     return [
-      for (final root in all.where((c) => c.topicParentId == null))
-        (() {
-          final topics = children[root.id] ?? [];
-          var last = root.lastMessage;
-          for (final child in topics) {
-            final m = child.lastMessage;
-            if (m != null && (last == null || m.sentAt.isAfter(last.sentAt))) {
-              last = m;
+      for (final root in all)
+        if (root.topicParentId == null)
+          () {
+            final topics = topicMap[root.id];
+            if (topics == null || topics.isEmpty) return root;
+            var last = root.lastMessage;
+            var unreadDelta = 0;
+            for (final child in topics) {
+              unreadDelta += child.unreadCount;
+              final m = child.lastMessage;
+              if (m != null && (last == null || m.sentAt.isAfter(last.sentAt))) {
+                last = m;
+              }
             }
-          }
-          return root.copyWith(
-            unreadCount:
-                root.unreadCount +
-                topics.fold(0, (sum, c) => sum + c.unreadCount),
-            lastMessage: last,
-          );
-        })(),
+            final nextUnread = root.unreadCount + unreadDelta;
+            if (nextUnread == root.unreadCount && identical(last, root.lastMessage)) {
+              return root;
+            }
+            return root.copyWith(unreadCount: nextUnread, lastMessage: last);
+          }(),
     ];
   }),
 );

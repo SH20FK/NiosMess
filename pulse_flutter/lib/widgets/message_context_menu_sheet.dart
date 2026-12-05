@@ -414,6 +414,7 @@ class _MessagePreviewCard extends StatelessWidget {
           imageUrl: message.sticker!.resolvedUrl,
           width: 38,
           height: 38,
+          memCacheWidth: 96,
           fit: BoxFit.contain,
           errorWidget: (_, _, _) => Icon(
             Icons.sticky_note_2_rounded,
@@ -432,6 +433,7 @@ class _MessagePreviewCard extends StatelessWidget {
           imageUrl: message.mediaUrl!,
           width: 38,
           height: 38,
+          memCacheWidth: 96,
           fit: BoxFit.cover,
           errorWidget: (_, _, _) =>
               Icon(Icons.image_rounded, size: 20, color: scheme.primary),

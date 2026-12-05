@@ -6,7 +6,8 @@ import 'dart:async';
 import 'dart:ui';
 
 import 'package:dynamic_color/dynamic_color.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:universal_io/io.dart';
 import 'package:pulse_flutter/core/diagnostics/app_logger.dart';
@@ -121,7 +122,9 @@ Future<void> _initializeLocalState() async {
   ]);
   UiSettingsNotifier.cachedPrefs = sharedPrefs;
   AppTimeSettings.initialize();
-  if (!kIsWeb) BackgroundService.init();
+  if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+    BackgroundService.init();
+  }
   logger.info('Application started', source: 'bootstrap');
 }
 
@@ -163,16 +166,18 @@ class _PulseAppState extends ConsumerState<PulseApp> {
           ref.read(appLockProvider.notifier).onAppResumed();
         } catch (_) {}
         try {
-          ref.read(webSocketClientProvider).reconnectNow();
-        } catch (_) {}
-        try {
-          if (ref.read(authProvider).isAuthenticated) {
+          final socket = ref.read(webSocketClientProvider);
+          final wasConnected = socket.isConnected;
+          socket.reconnectNow();
+          if (wasConnected && ref.read(authProvider).isAuthenticated) {
             ref.read(chatsProvider.notifier).refresh();
           }
         } catch (_) {}
         try {
           if (ref.read(authProvider).isAuthenticated) {
-            ref.read(authProvider.notifier).refreshFcmTokenRegistration();
+            ref
+                .read(authProvider.notifier)
+                .syncFcmTokenRegistrationOnResume();
           }
         } catch (_) {}
       },

@@ -88,29 +88,81 @@ class EncryptedHistoryArchive {
     return result.future;
   }
 
+  static const int _isolateRowThreshold = 8;
+  static const int _isolateByteThreshold = 16 * 1024;
+
+  static Future<Map<String, String>> _encodeRowsWithAes(
+    Map<String, String> jsonRows,
+    AesGcm aes,
+    SecretKey secret,
+  ) async {
+    final result = <String, String>{};
+    for (final row in jsonRows.entries) {
+      final encrypted = await aes.encrypt(
+        utf8.encode(row.value),
+        secretKey: secret,
+        aad: utf8.encode(row.key),
+      );
+      result[row.key] = base64Encode([
+        ...encrypted.nonce,
+        ...encrypted.cipherText,
+        ...encrypted.mac.bytes,
+      ]);
+    }
+    return result;
+  }
+
+  static Future<List<Map<String, dynamic>>> _decodeRowsWithAes(
+    Map<String, String> rows,
+    AesGcm aes,
+    SecretKey secret,
+  ) async {
+    final result = <Map<String, dynamic>>[];
+    for (final row in rows.entries) {
+      final data = base64Decode(row.value);
+      if (data.length < 28) {
+        throw const FormatException('history_archive_record');
+      }
+      final plain = await aes.decrypt(
+        SecretBox(
+          data.sublist(12, data.length - 16),
+          nonce: data.sublist(0, 12),
+          mac: Mac(data.sublist(data.length - 16)),
+        ),
+        secretKey: secret,
+        aad: utf8.encode(row.key),
+      );
+      result.add(
+        Map<String, dynamic>.from(jsonDecode(utf8.decode(plain)) as Map),
+      );
+    }
+    return result;
+  }
+
   static Future<Map<String, String>> _encode(
     Map<String, Map<String, dynamic>> rows,
   ) async {
+    if (rows.isEmpty) return const <String, String>{};
     final key = await EncryptedMessageCache._getOrCreateKey();
+    final jsonRows = <String, String>{};
+    var totalChars = 0;
+    for (final row in rows.entries) {
+      final encoded = jsonEncode(row.value);
+      totalChars += encoded.length;
+      jsonRows[row.key] = encoded;
+    }
+    if (rows.length <= _isolateRowThreshold &&
+        totalChars < _isolateByteThreshold) {
+      return _encodeRowsWithAes(jsonRows, EncryptedMessageCache._aes, key);
+    }
     final bytes = await key.extractBytes();
-    return EncryptedMessageCache._runCompute(() async {
-      final aes = AesGcm.with256bits();
-      final secret = SecretKey(bytes);
-      final result = <String, String>{};
-      for (final row in rows.entries) {
-        final encrypted = await aes.encrypt(
-          utf8.encode(jsonEncode(row.value)),
-          secretKey: secret,
-          aad: utf8.encode(row.key),
-        );
-        result[row.key] = base64Encode([
-          ...encrypted.nonce,
-          ...encrypted.cipherText,
-          ...encrypted.mac.bytes,
-        ]);
-      }
-      return result;
-    });
+    return EncryptedMessageCache._runCompute(
+      () => _encodeRowsWithAes(
+        jsonRows,
+        AesGcm.with256bits(),
+        SecretKey(bytes),
+      ),
+    );
   }
 
   static Future<List<ApiMessage>> _decode(Map<String, String> rows) async =>
@@ -119,33 +171,25 @@ class EncryptedHistoryArchive {
   static Future<List<Map<String, dynamic>>> _decodeJson(
     Map<String, String> rows,
   ) async {
+    if (rows.isEmpty) return const <Map<String, dynamic>>[];
     final key = await EncryptedMessageCache._getOrCreateKey();
-    final bytes = await key.extractBytes();
-    final decoded = await EncryptedMessageCache._runCompute(() async {
-      final aes = AesGcm.with256bits();
-      final secret = SecretKey(bytes);
-      final result = <Map<String, dynamic>>[];
-      for (final row in rows.entries) {
-        final data = base64Decode(row.value);
-        if (data.length < 28) {
-          throw const FormatException('history_archive_record');
-        }
-        final plain = await aes.decrypt(
-          SecretBox(
-            data.sublist(12, data.length - 16),
-            nonce: data.sublist(0, 12),
-            mac: Mac(data.sublist(data.length - 16)),
-          ),
-          secretKey: secret,
-          aad: utf8.encode(row.key),
-        );
-        result.add(
-          Map<String, dynamic>.from(jsonDecode(utf8.decode(plain)) as Map),
-        );
+    if (rows.length <= _isolateRowThreshold) {
+      var totalChars = 0;
+      for (final value in rows.values) {
+        totalChars += value.length;
       }
-      return result;
-    });
-    return decoded;
+      if (totalChars < _isolateByteThreshold * 2) {
+        return _decodeRowsWithAes(rows, EncryptedMessageCache._aes, key);
+      }
+    }
+    final bytes = await key.extractBytes();
+    return EncryptedMessageCache._runCompute(
+      () => _decodeRowsWithAes(
+        rows,
+        AesGcm.with256bits(),
+        SecretKey(bytes),
+      ),
+    );
   }
 
   String get _anchorKey => 'a:$accountId:$chatId';
@@ -178,12 +222,23 @@ class EncryptedHistoryArchive {
         await _box.flush();
       });
 
-  Future<void> write(List<ApiMessage> messages, {Set<int> remove = const {}}) =>
-      _serialized(() => _writeRows(messages, remove: remove));
+  Future<void> write(
+    List<ApiMessage> messages, {
+    Set<int> remove = const {},
+    bool flush = true,
+  }) => _serialized(() => _writeRows(messages, remove: remove, flush: flush));
+
+  Future<void> flush() {
+    if (!valid || !Hive.isBoxOpen(_boxName)) return Future<void>.value();
+    return _serialized(() async {
+      if (Hive.isBoxOpen(_boxName)) await _box.flush();
+    });
+  }
 
   Future<void> _writeRows(
     List<ApiMessage> messages, {
     Set<int> remove = const {},
+    bool flush = true,
   }) async {
     if (messages.isEmpty && remove.isEmpty) return;
     final rows = <String, Map<String, dynamic>>{
@@ -224,7 +279,7 @@ class EncryptedHistoryArchive {
       'h:$accountId:$chatId': '$highest',
     });
     await _box.deleteAll(obsolete);
-    await _box.flush();
+    if (flush) await _box.flush();
   }
 
   bool contains(int id) => _box.containsKey(_identity(id));

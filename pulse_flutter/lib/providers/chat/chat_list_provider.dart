@@ -1453,20 +1453,31 @@ final chatOnlineProvider = Provider.autoDispose.family<bool, int>((
 /// a muted group) keeps its own counter in the list but does not ask for
 /// attention from every screen. A chat marked unread by hand counts as one.
 final Provider<int> totalUnreadCountProvider = Provider<int>((Ref ref) {
-  final List<ApiChatSummary>? chats = ref.watch(chatsProvider).value;
-  if (chats == null) return 0;
-  final Set<int> quiet = <int>{
-    ...?ref.watch(chatMuteHubProvider).value,
-    for (final ApiChatSummary chat in chats)
-      if (chat.isArchived) chat.id,
-  };
-  int total = 0;
-  for (final ApiChatSummary chat in chats) {
-    if (!chat.hasUnread) continue;
-    if (quiet.contains(chat.id) || quiet.contains(chat.topicParentId)) {
-      continue;
-    }
-    total += chat.unreadCount > 0 ? chat.unreadCount : 1;
-  }
-  return total;
+  final Set<int> muted =
+      ref.watch(chatMuteHubProvider.select((v) => v.value)) ??
+      const <int>{};
+  return ref.watch(
+    chatsProvider.select((AsyncValue<List<ApiChatSummary>> value) {
+      final List<ApiChatSummary>? chats = value.value;
+      if (chats == null) return 0;
+      Set<int>? archived;
+      for (final ApiChatSummary chat in chats) {
+        if (chat.isArchived) (archived ??= <int>{}).add(chat.id);
+      }
+      int total = 0;
+      for (final ApiChatSummary chat in chats) {
+        if (!chat.hasUnread) continue;
+        if (muted.contains(chat.id) ||
+            (archived != null && archived.contains(chat.id)) ||
+            (chat.topicParentId != null &&
+                (muted.contains(chat.topicParentId) ||
+                    (archived != null &&
+                        archived.contains(chat.topicParentId))))) {
+          continue;
+        }
+        total += chat.unreadCount > 0 ? chat.unreadCount : 1;
+      }
+      return total;
+    }),
+  );
 });

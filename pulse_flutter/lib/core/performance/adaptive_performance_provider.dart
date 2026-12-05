@@ -168,6 +168,7 @@ class AdaptivePerformanceNotifier extends Notifier<AdaptivePerformanceState>
     // Setup lifecycle and frame timings callbacks safely
     _registerLifecycleObserver();
     _registerTimingsCallback();
+    _applyImageCacheBudget(initialMode, paused: false);
 
     ref.onDispose(() {
       _unregisterTimingsCallback();
@@ -228,12 +229,45 @@ class AdaptivePerformanceNotifier extends Notifier<AdaptivePerformanceState>
         state == AppLifecycleState.inactive ||
         state == AppLifecycleState.hidden) {
       _unregisterTimingsCallback();
+      _applyImageCacheBudget(this.state.mode, paused: true);
       this.state = this.state.copyWith(isPaused: true);
     } else if (state == AppLifecycleState.resumed) {
       refreshDisplayRate();
       _registerTimingsCallback();
+      _applyImageCacheBudget(this.state.mode, paused: false);
       this.state = this.state.copyWith(isPaused: false);
     }
+  }
+
+  @override
+  void didHaveMemoryPressure() {
+    try {
+      final cache = PaintingBinding.instance.imageCache;
+      cache.clearLiveImages();
+      cache.clear();
+    } catch (_) {}
+  }
+
+  void _applyImageCacheBudget(PerformanceMode mode, {required bool paused}) {
+    try {
+      final cache = PaintingBinding.instance.imageCache;
+      if (paused) {
+        cache.maximumSizeBytes = 16 << 20;
+        cache.maximumSize = 100;
+        return;
+      }
+      switch (mode) {
+        case PerformanceMode.flagship:
+          cache.maximumSizeBytes = 64 << 20;
+          cache.maximumSize = 400;
+        case PerformanceMode.balanced:
+          cache.maximumSizeBytes = 48 << 20;
+          cache.maximumSize = 250;
+        case PerformanceMode.powerSaver:
+          cache.maximumSizeBytes = 24 << 20;
+          cache.maximumSize = 120;
+      }
+    } catch (_) {}
   }
 
   @override
@@ -379,6 +413,7 @@ class AdaptivePerformanceNotifier extends Notifier<AdaptivePerformanceState>
     }
 
     if (currentMode != state.mode || isDegraded != state.isDegraded) {
+      _applyImageCacheBudget(currentMode, paused: state.isPaused);
       state = state.copyWith(
         mode: currentMode,
         isDegraded: isDegraded,
@@ -392,6 +427,7 @@ class AdaptivePerformanceNotifier extends Notifier<AdaptivePerformanceState>
 
   /// Manually forces a performance mode.
   void setMode(PerformanceMode mode) {
+    _applyImageCacheBudget(mode, paused: state.isPaused);
     state = state.copyWith(
       mode: mode,
       isDegraded: mode == PerformanceMode.powerSaver,

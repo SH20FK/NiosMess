@@ -75,6 +75,8 @@ class _FrameDecodeGate {
 }
 
 class WebSocketClient {
+  static final AesGcm _aes = AesGcm.with256bits();
+
   WebSocketClient({
     required this.baseUrl,
     required this.readToken,
@@ -438,16 +440,20 @@ class WebSocketClient {
       }
 
       final String? action = msg['action'] as String?;
-      debugPrint('[WebSocketClient] Received action: $action');
+      if (kDebugMode) {
+        debugPrint('[WebSocketClient] Received action: $action');
+      }
 
       // Key exchange
       if (action == 'key_exchange') {
         final String? keyStr = msg['key'] as String?;
         if (keyStr != null) {
           final List<int> keyBytes = base64Decode(keyStr);
-          debugPrint(
-            '[WebSocketClient] Key received: ${keyBytes.length} bytes',
-          );
+          if (kDebugMode) {
+            debugPrint(
+              '[WebSocketClient] Key received: ${keyBytes.length} bytes',
+            );
+          }
           if (keyBytes.length != 32) {
             _retire(epoch, 'Invalid connection key');
             return;
@@ -456,7 +462,9 @@ class WebSocketClient {
           _isConnecting = false;
           _reconnectAttempts = 0;
           _startHeartbeat();
-          debugPrint('[WebSocketClient] Key exchange complete ✓');
+          if (kDebugMode) {
+            debugPrint('[WebSocketClient] Key exchange complete ✓');
+          }
           _sendClientHello();
           if (_connectionReadyCompleter != null &&
               !_connectionReadyCompleter!.isCompleted) {
@@ -641,7 +649,7 @@ class WebSocketClient {
     return (await response)['payload'];
   }
 
-  Future<List<int>> _secretKeyBytes() async {
+  Future<SecretKey> _ensureSecretKey() async {
     SecretKey? key = _secretKey;
     if (key == null) {
       if (_isConnecting && _connectionReadyCompleter != null) {
@@ -656,6 +664,11 @@ class WebSocketClient {
         throw ApiException(statusCode: 0, message: 'Connection to server lost');
       }
     }
+    return key;
+  }
+
+  Future<List<int>> _secretKeyBytes() async {
+    final SecretKey key = await _ensureSecretKey();
     final List<int>? cached = _keyBytesCache;
     if (cached != null && identical(_keyBytesOwner, key)) {
       return cached;
@@ -668,14 +681,27 @@ class WebSocketClient {
 
   Future<Map<String, dynamic>> _encryptMessage(Map<String, dynamic> msg) async {
     final String jsonStr = jsonEncode(msg);
-    final Map<String, dynamic> job = <String, dynamic>{
-      'key': await _secretKeyBytes(),
-      'json': jsonStr,
-    };
     if (!kIsWeb && jsonStr.length >= _kCryptoIsolateThresholdBytes) {
+      final Map<String, dynamic> job = <String, dynamic>{
+        'key': await _secretKeyBytes(),
+        'json': jsonStr,
+      };
       return compute(_encryptEnvelopeWorker, job);
     }
-    return _encryptEnvelopeWorker(job);
+    final SecretKey key = await _ensureSecretKey();
+    final String base64Json = base64Encode(utf8.encode(jsonStr));
+    final SecretBox secretBox = await _aes.encrypt(
+      utf8.encode(base64Json),
+      secretKey: key,
+    );
+    return <String, dynamic>{
+      'encrypted': true,
+      'data': <String, dynamic>{
+        'ciphertext': base64Encode(secretBox.cipherText),
+        'iv': base64Encode(secretBox.nonce),
+        'tag': base64Encode(secretBox.mac.bytes),
+      },
+    };
   }
 
   Future<Map<String, dynamic>> _decryptMessage(
@@ -689,16 +715,31 @@ class WebSocketClient {
       throw StateError('Missing ciphertext, iv, or tag in encrypted message');
     }
 
-    final Map<String, dynamic> job = <String, dynamic>{
-      'key': await _secretKeyBytes(),
-      'ciphertext': ciphertextB64,
-      'iv': ivB64,
-      'tag': tagB64,
-    };
     if (!kIsWeb && ciphertextB64.length >= _kCryptoIsolateThresholdBytes) {
+      final Map<String, dynamic> job = <String, dynamic>{
+        'key': await _secretKeyBytes(),
+        'ciphertext': ciphertextB64,
+        'iv': ivB64,
+        'tag': tagB64,
+      };
       return compute(_decryptEnvelopeWorker, job);
     }
-    return _decryptEnvelopeWorker(job);
+    final SecretKey key = await _ensureSecretKey();
+    final List<int> decrypted = await _aes.decrypt(
+      SecretBox(
+        base64Decode(ciphertextB64),
+        nonce: base64Decode(ivB64),
+        mac: Mac(base64Decode(tagB64)),
+      ),
+      secretKey: key,
+    );
+    final String decryptedStr = utf8.decode(decrypted);
+    try {
+      return jsonDecode(decryptedStr) as Map<String, dynamic>;
+    } catch (_) {
+      return jsonDecode(utf8.decode(base64Decode(decryptedStr)))
+          as Map<String, dynamic>;
+    }
   }
 
   void sendRaw(String data) {

@@ -685,6 +685,8 @@ class AuthNotifier extends Notifier<AuthState> {
 
   Future<void>? _notificationRegistration;
   bool _notificationRegistrationRequested = false;
+  int? _lastRegisteredFcmAccountId;
+  DateTime? _lastRegisteredFcmAt;
   Future<void> _registerFcmToken() {
     _notificationRegistrationRequested = true;
     return _notificationRegistration ??= _drainNotificationRegistration()
@@ -715,16 +717,21 @@ class AuthNotifier extends Notifier<AuthState> {
         .read(webSocketClientProvider)
         .onConnected
         .listen((_) {
-          if (state.isAuthenticated) {
-            debugPrint(
-              '[AuthNotifier] Socket connected/reconnected: refreshing FCM registration',
-            );
-            unawaited(
-              _registerFcmToken().catchError((Object _) {
-                debugPrint('[Auth] FCM_REGISTRATION_PENDING');
-              }),
-            );
+          final currentSession = state.session;
+          if (!state.isAuthenticated || currentSession == null || _loggingOut) {
+            return;
           }
+          if (_isRecentFcmRegistration(currentSession.userId)) {
+            return;
+          }
+          debugPrint(
+            '[AuthNotifier] Socket connected/reconnected: refreshing FCM registration',
+          );
+          unawaited(
+            _registerFcmToken().catchError((Object _) {
+              debugPrint('[Auth] FCM_REGISTRATION_PENDING');
+            }),
+          );
         });
 
     final session = state.session;
@@ -812,6 +819,8 @@ class AuthNotifier extends Notifier<AuthState> {
             );
         if (!identical(state.session, session) || _loggingOut) return;
         await prefs.setString('notifications.registered_token', token);
+        _lastRegisteredFcmAccountId = session.userId;
+        _lastRegisteredFcmAt = DateTime.now();
         PushNotificationService.deviceRegistered.value = true;
         return;
       } catch (_) {
@@ -821,7 +830,23 @@ class AuthNotifier extends Notifier<AuthState> {
     }
   }
 
+  bool _isRecentFcmRegistration(int? userId) {
+    final lastAt = _lastRegisteredFcmAt;
+    return userId != null &&
+        PushNotificationService.deviceRegistered.value &&
+        _lastRegisteredFcmAccountId == userId &&
+        lastAt != null &&
+        DateTime.now().difference(lastAt) < const Duration(minutes: 10);
+  }
+
   Future<void> refreshFcmTokenRegistration() => _registerFcmToken();
+
+  Future<void> syncFcmTokenRegistrationOnResume() {
+    if (_isRecentFcmRegistration(state.session?.userId)) {
+      return Future<void>.value();
+    }
+    return _registerFcmToken();
+  }
 }
 
 final authPreferencesLoaderProvider =

@@ -10,6 +10,8 @@ class AppTimeSettings {
   static String _localeCode = 'en';
   static AppTimeZoneMode _timeZoneMode = AppTimeZoneMode.auto;
   static String? _timeZoneId;
+  static String? _cachedLocationName;
+  static tz.Location? _cachedLocation;
 
   static void initialize() {
     if (_initialized) return;
@@ -25,7 +27,11 @@ class AppTimeSettings {
     initialize();
     _localeCode = localeCode;
     _timeZoneMode = timeZoneMode;
-    _timeZoneId = timeZoneId;
+    if (_timeZoneId != timeZoneId) {
+      _timeZoneId = timeZoneId;
+      _cachedLocationName = null;
+      _cachedLocation = null;
+    }
     Intl.defaultLocale = localeCode;
   }
 
@@ -38,9 +44,15 @@ class AppTimeSettings {
   static tz.Location? _location(String? id) {
     final String name = (id ?? '').trim();
     if (name.isEmpty) return null;
-    if (name == 'UTC' || name == 'Etc/UTC') return tz.UTC;
+    if (name == _cachedLocationName) return _cachedLocation;
+    if (name == 'UTC' || name == 'Etc/UTC') {
+      _cachedLocationName = name;
+      return _cachedLocation = tz.UTC;
+    }
     try {
-      return tz.getLocation(name);
+      final resolved = tz.getLocation(name);
+      _cachedLocationName = name;
+      return _cachedLocation = resolved;
     } catch (_) {
       return null;
     }

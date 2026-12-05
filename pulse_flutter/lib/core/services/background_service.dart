@@ -86,6 +86,7 @@ class BackgroundService {
         eventAction: ForegroundTaskEventAction.nothing(),
         autoRunOnBoot: false,
         allowWakeLock: _wantWakeLock,
+        allowAutoRestart: false,
       );
       if (running) {
         await FlutterForegroundTask.updateService(
@@ -108,7 +109,7 @@ class BackgroundService {
   }
 
   static void init({bool allowWakeLock = false}) {
-    if (kIsWeb) return;
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
     FlutterForegroundTask.init(
       androidNotificationOptions: AndroidNotificationOptions(
         channelId: 'niosmess_background',
@@ -128,16 +129,24 @@ class BackgroundService {
         eventAction: ForegroundTaskEventAction.nothing(),
         autoRunOnBoot: false,
         allowWakeLock: allowWakeLock,
+        allowAutoRestart: false,
       ),
     );
   }
 
   static Future<void> _startReliable() async {
-    if (kIsWeb) return;
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
     try {
-      final prefs = await SharedPreferences.getInstance();
-      final locale =
-          prefs.getString('ui.localeCode') ??
+      String? locale;
+      try {
+        final prefs =
+            UiSettingsNotifier.cachedPrefs ??
+            await SharedPreferences.getInstance();
+        locale = prefs.getString('ui.localeCode');
+      } catch (_) {
+        locale = null;
+      }
+      locale ??=
           WidgetsBinding.instance.platformDispatcher.locale.languageCode;
       final strings = lookupAppLocalizations(
         Locale(locale.startsWith('ru') ? 'ru' : 'en'),
@@ -145,6 +154,9 @@ class BackgroundService {
       final title = 'NiosMess';
       final text = strings.noticeBackground;
       await FlutterForegroundTask.startService(
+        serviceTypes: const <ForegroundServiceTypes>[
+          ForegroundServiceTypes.dataSync,
+        ],
         notificationTitle: title,
         notificationText: text,
         notificationButtons: <NotificationButton>[

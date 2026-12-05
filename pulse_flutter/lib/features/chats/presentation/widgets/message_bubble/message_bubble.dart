@@ -6,7 +6,6 @@ import 'package:pulse_flutter/widgets/chat/video_message_preview.dart';
 import 'package:pulse_flutter/models/interactive_message.dart';
 import 'package:pulse_flutter/models/live_location.dart';
 import 'package:pulse_flutter/widgets/chat/live_location_card.dart';
-import 'package:pulse_flutter/widgets/chat/file_request_action.dart';
 import 'package:pulse_flutter/widgets/chat/interactive_message_card.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
@@ -120,6 +119,10 @@ class MessageBubble extends ConsumerWidget {
     this.commentsCount = 0,
     this.onOpenComments,
     this.expiresAt,
+    this.messageRadius,
+    this.maxBubbleWidth,
+    this.wsClient,
+    this.e2eeService,
     super.key,
   });
 
@@ -178,6 +181,10 @@ class MessageBubble extends ConsumerWidget {
   final int commentsCount;
   final VoidCallback? onOpenComments;
   final DateTime? expiresAt;
+  final double? messageRadius;
+  final double? maxBubbleWidth;
+  final WebSocketClient? wsClient;
+  final E2eeService? e2eeService;
 
   List<String> get mediaUrls {
     if (mediaUrl == null || mediaUrl!.trim().isEmpty) return [];
@@ -268,9 +275,9 @@ class MessageBubble extends ConsumerWidget {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     final TextTheme textTheme = Theme.of(context).textTheme;
     final ForwardedPayload? forwarded = _parseForwarded(text);
-    final List<ApiBadge> visibleBadges = senderBadges
-        .take(2)
-        .toList(growable: false);
+    final List<ApiBadge> visibleBadges = senderBadges.isEmpty
+        ? const <ApiBadge>[]
+        : senderBadges.take(2).toList(growable: false);
     final int hiddenBadgeCount = senderBadges.length - visibleBadges.length;
 
     final Color bubbleColor = isDeleted
@@ -288,9 +295,11 @@ class MessageBubble extends ConsumerWidget {
         ? NotoEmoji.fromMessage(displayText)
         : null;
 
-    final double messageRadius = ref.watch(
-      uiSettingsProvider.select((UiSettingsState s) => s.messageBubbleRadius),
-    );
+    final double messageRadius =
+        this.messageRadius ??
+        ref.watch(
+          uiSettingsProvider.select((UiSettingsState s) => s.messageBubbleRadius),
+        );
     final double innerRadius = (messageRadius * 0.5).clamp(4.0, 16.0);
     final double mediaRadius = (messageRadius * 0.75).clamp(6.0, 20.0);
 
@@ -431,8 +440,8 @@ class MessageBubble extends ConsumerWidget {
                 textTheme,
                 ref: ref,
                 chatId: chatId,
-                wsClient: ref.watch(webSocketClientProvider),
-                e2eeService: ref.watch(e2eeServiceProvider),
+                wsClient: wsClient ?? ref.watch(webSocketClientProvider),
+                e2eeService: e2eeService ?? ref.watch(e2eeServiceProvider),
               )
             else if (!isDeleted &&
                 (standaloneEmoji != null || (hasMedia && !isVoice)))
@@ -487,9 +496,15 @@ class MessageBubble extends ConsumerWidget {
                   curve: M3SpringCurves.spatialFast,
                   constraints: BoxConstraints(
                     minWidth: 76,
-                    maxWidth: MediaQuery.sizeOf(context).width > 600
-                        ? 520.0
-                        : MediaQuery.sizeOf(context).width * 0.78,
+                    maxWidth:
+                        maxBubbleWidth ??
+                        () {
+                          final double screenWidth =
+                              MediaQuery.sizeOf(context).width;
+                          return screenWidth > 600
+                              ? 520.0
+                              : screenWidth * 0.78;
+                        }(),
                   ),
                   padding: isVoice && !isDeleted
                       ? const EdgeInsets.symmetric(horizontal: 4, vertical: 4)
@@ -515,8 +530,10 @@ class MessageBubble extends ConsumerWidget {
                             textTheme: textTheme,
                             textColor: textColor,
                             chatId: chatId,
-                            wsClient: ref.watch(webSocketClientProvider),
-                            e2eeService: ref.watch(e2eeServiceProvider),
+                            wsClient:
+                                wsClient ?? ref.watch(webSocketClientProvider),
+                            e2eeService:
+                                e2eeService ?? ref.watch(e2eeServiceProvider),
                             radius: mediaRadius,
                           ),
                         if (hasMedia && hasText) const SizedBox(height: 6),
@@ -558,8 +575,6 @@ class MessageBubble extends ConsumerWidget {
             else if (replyMarkup != null &&
                 replyMarkup!.inlineKeyboard.isNotEmpty)
               _buildInlineKeyboard(),
-            if (hasMedia && !isSticker && !isDeleted && messageData != null)
-              FileRequestAction(message: messageData!),
             BubbleReactionRow(
               reactions: reactions,
               alignEnd: isMine,

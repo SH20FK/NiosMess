@@ -90,6 +90,8 @@ class PulseAvatar extends ConsumerWidget {
           headers: cachedAuthHeaders(url),
           width: size,
           height: size,
+          cacheWidth: size > 0 ? (size * 2).ceil() : null,
+          cacheHeight: size > 0 ? (size * 2).ceil() : null,
           fit: BoxFit.cover,
           errorBuilder: (context, error, stackTrace) => fallback,
           loadingBuilder: (context, child, loadingProgress) {

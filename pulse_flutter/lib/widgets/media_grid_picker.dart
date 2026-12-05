@@ -56,6 +56,7 @@ class _MediaGridPickerState extends State<MediaGridPicker>
 
   List<AssetEntity> _allAssets = <AssetEntity>[];
   final List<String> _selectedIds = <String>[];
+  final Map<String, int> _selectedOrderById = <String, int>{};
   final ScrollController _scrollController = ScrollController();
   final TextEditingController _captionController = CustomEmojiTextController();
 
@@ -464,10 +465,15 @@ class _MediaGridPickerState extends State<MediaGridPicker>
 
   void _toggleSelection(String id) {
     setState(() {
-      if (_selectedIds.contains(id)) {
+      if (_selectedOrderById.containsKey(id)) {
         _selectedIds.remove(id);
+        _selectedOrderById.clear();
+        for (int i = 0; i < _selectedIds.length; i++) {
+          _selectedOrderById[_selectedIds[i]] = i + 1;
+        }
       } else {
         _selectedIds.add(id);
+        _selectedOrderById[id] = _selectedIds.length;
       }
     });
   }
@@ -558,11 +564,11 @@ class _MediaGridPickerState extends State<MediaGridPicker>
     HapticService.confirm();
 
     final List<AssetEntity> selected = _allAssets
-        .where((AssetEntity a) => _selectedIds.contains(a.id))
+        .where((AssetEntity a) => _selectedOrderById.containsKey(a.id))
         .toList();
 
     selected.sort((AssetEntity a, AssetEntity b) {
-      return _selectedIds.indexOf(a.id).compareTo(_selectedIds.indexOf(b.id));
+      return _selectedOrderById[a.id]!.compareTo(_selectedOrderById[b.id]!);
     });
 
     final String caption = _captionController.text.trim();
@@ -695,9 +701,8 @@ class _MediaGridPickerState extends State<MediaGridPicker>
   }
 
   Widget _buildSelectionBadge(String id, ColorScheme scheme) {
-    final int index = _selectedIds.indexOf(id);
-    final bool selected = index != -1;
-    final int number = index + 1;
+    final int? number = _selectedOrderById[id];
+    final bool selected = number != null;
 
     return AnimatedContainer(
       duration: context.reduceMotion ? Duration.zero : M3Durations.short4,

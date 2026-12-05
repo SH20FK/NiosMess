@@ -8,7 +8,7 @@ class ForegroundStateReporter {
   ForegroundStateReporter(this._client, {required this.enabled});
 
   static const Duration ttl = Duration(seconds: 60);
-  static const Duration refreshEvery = Duration(seconds: 20);
+  static const Duration refreshEvery = Duration(seconds: 40);
   static const Duration _requestTimeout = Duration(seconds: 5);
 
   final WebSocketClient _client;

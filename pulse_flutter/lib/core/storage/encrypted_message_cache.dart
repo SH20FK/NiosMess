@@ -292,7 +292,6 @@ class EncryptedMessageCache {
     if (generation != accountGeneration(owner)) return;
     try {
       final SecretKey key = await _getOrCreateKey();
-      final List<int> keyBytes = await key.extractBytes();
       final int maxLimit = isSecretChat ? 2000 : 100;
       final List<Map<String, dynamic>> messagesJson = messages.length > maxLimit
           ? messages
@@ -301,22 +300,50 @@ class EncryptedMessageCache {
                 .toList()
           : messages.map((m) => m.toJson()).toList();
 
-      final String encoded = await _runCompute(() async {
-        final AesGcm isolateAes = AesGcm.with256bits();
-        final SecretKey isolateKey = SecretKey(keyBytes);
-        final String json = jsonEncode(messagesJson);
-        final List<int> plaintext = utf8.encode(json);
-        final SecretBox box = await isolateAes.encrypt(
-          plaintext,
-          secretKey: isolateKey,
-        );
-        final List<int> combined = [
-          ...box.nonce,
-          ...box.cipherText,
-          ...box.mac.bytes,
-        ];
-        return base64.encode(combined);
-      });
+      final String encoded;
+      if (messagesJson.length <= 8) {
+        final List<int> plaintext = utf8.encode(jsonEncode(messagesJson));
+        if (plaintext.length < 16 * 1024) {
+          final SecretBox box = await _aes.encrypt(plaintext, secretKey: key);
+          encoded = base64.encode([
+            ...box.nonce,
+            ...box.cipherText,
+            ...box.mac.bytes,
+          ]);
+        } else {
+          final List<int> keyBytes = await key.extractBytes();
+          encoded = await _runCompute(() async {
+            final AesGcm isolateAes = AesGcm.with256bits();
+            final SecretBox box = await isolateAes.encrypt(
+              plaintext,
+              secretKey: SecretKey(keyBytes),
+            );
+            return base64.encode([
+              ...box.nonce,
+              ...box.cipherText,
+              ...box.mac.bytes,
+            ]);
+          });
+        }
+      } else {
+        final List<int> keyBytes = await key.extractBytes();
+        encoded = await _runCompute(() async {
+          final AesGcm isolateAes = AesGcm.with256bits();
+          final SecretKey isolateKey = SecretKey(keyBytes);
+          final String json = jsonEncode(messagesJson);
+          final List<int> plaintext = utf8.encode(json);
+          final SecretBox box = await isolateAes.encrypt(
+            plaintext,
+            secretKey: isolateKey,
+          );
+          final List<int> combined = [
+            ...box.nonce,
+            ...box.cipherText,
+            ...box.mac.bytes,
+          ];
+          return base64.encode(combined);
+        });
+      }
 
       if (generation != accountGeneration(owner) ||
           clearEpoch != _clearEpoch ||

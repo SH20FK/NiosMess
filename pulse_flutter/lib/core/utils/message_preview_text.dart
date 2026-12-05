@@ -1,7 +1,15 @@
 import 'package:markdown/markdown.dart' as md;
 
+final RegExp _previewWhitespace = RegExp(r'\s+');
+final RegExp _previewMarkdownHints = RegExp(
+  r'[\n*_`\[\]#>~\\<&!|]|^\s*(?:[-+*]|\d+\.)\s|-{2,}',
+);
+
 /// Plain text projection only. Never changes persisted content or ciphertext.
 String messagePreviewText(String source) {
+  if (!_previewMarkdownHints.hasMatch(source)) {
+    return source.replaceAll(_previewWhitespace, ' ').trim();
+  }
   final buffer = StringBuffer();
   void write(md.Node node) {
     if (node is md.Text) {
@@ -40,7 +48,7 @@ String messagePreviewText(String source) {
   for (final node in document.parseLines(source.split('\n'))) {
     write(node);
   }
-  final plain = buffer.toString().replaceAll(RegExp(r'\s+'), ' ').trim();
+  final plain = buffer.toString().replaceAll(_previewWhitespace, ' ').trim();
   return plain;
 }
 

@@ -326,12 +326,23 @@ class _PostCommentsScreenState extends ConsumerState<PostCommentsScreen> {
                   final byId = {
                     for (final comment in comments) comment.id: comment,
                   };
+                  final rowIndexes = <int, int>{
+                    for (var i = 0; i < rows.length; i++)
+                      rows[i].message.id: i,
+                  };
                   return AppRefreshIndicator(
                     onRefresh: () => _notifier.refresh(),
                     child: ListView.builder(
                       controller: _scroll,
                       physics: const AlwaysScrollableScrollPhysics(),
                       padding: const EdgeInsets.only(top: 8, bottom: 24),
+                      addRepaintBoundaries: false,
+                      findChildIndexCallback: (Key key) {
+                        if (key is ValueKey<int>) {
+                          return rowIndexes[key.value];
+                        }
+                        return null;
+                      },
                       itemCount: rows.length + 1,
                       itemBuilder: (context, index) {
                         if (index == rows.length) {
@@ -359,9 +370,10 @@ class _PostCommentsScreenState extends ConsumerState<PostCommentsScreen> {
                         }
                         final row = rows[index];
                         final comment = row.message;
-                        return CommentItem(
-                          key: ValueKey(comment.id),
-                          comment: comment,
+                        return RepaintBoundary(
+                          key: ValueKey<int>(comment.id),
+                          child: CommentItem(
+                            comment: comment,
                           depth: row.depth,
                           continueParentLine:
                               index + 1 < rows.length &&
@@ -410,6 +422,7 @@ class _PostCommentsScreenState extends ConsumerState<PostCommentsScreen> {
                               );
                             }
                           },
+                          ),
                         );
                       },
                     ),

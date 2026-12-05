@@ -35,6 +35,8 @@ class StatusEmojiBadge extends StatelessWidget {
             colorBlendMode: emoji.isAdaptive ? BlendMode.srcIn : null,
             width: size,
             height: size,
+            memCacheWidth: size > 0 ? (size * 2).ceil() : null,
+            memCacheHeight: size > 0 ? (size * 2).ceil() : null,
             fit: BoxFit.contain,
             placeholder: (BuildContext context, String url) =>
                 SizedBox(width: size, height: size),

@@ -115,6 +115,19 @@ class ChatHistoryWindowState {
   final bool followingLatest;
   final int incomingRevision;
   final int revision;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ChatHistoryWindowState &&
+          hasNewer == other.hasNewer &&
+          followingLatest == other.followingLatest &&
+          incomingRevision == other.incomingRevision &&
+          revision == other.revision;
+
+  @override
+  int get hashCode =>
+      Object.hash(hasNewer, followingLatest, incomingRevision, revision);
 }
 
 final chatHistoryWindowProvider = Provider.autoDispose
@@ -146,6 +159,9 @@ class ChatMessagesNotifier extends AsyncNotifier<List<ApiMessage>> {
   bool _cacheWriteInFlight = false;
   final Set<Future<void>> _cacheWrites = {};
   Timer? _ephemeralEvictionTimer;
+  DateTime? _ephemeralDeadline;
+  Timer? _archiveFlushTimer;
+  bool _archiveNeedsFlush = false;
   KeepAliveLink? _pendingSendLease;
   int? _cacheAccountId;
   int? _cacheAccountGeneration;
@@ -281,12 +297,15 @@ class ChatMessagesNotifier extends AsyncNotifier<List<ApiMessage>> {
       final changed = snapshot
           .where((m) => !identical(_persistedWindow[m.id], m))
           .toList();
-      try {
-        await archive.write(changed, remove: removals);
-      } catch (_) {
-        _archiveRemovals.addAll(removals);
-        _archivePending ??= snapshot;
-        rethrow;
+      if (changed.isNotEmpty || removals.isNotEmpty) {
+        try {
+          await archive.write(changed, remove: removals, flush: false);
+          _scheduleArchiveFlush(archive);
+        } catch (_) {
+          _archiveRemovals.addAll(removals);
+          _archivePending ??= snapshot;
+          rethrow;
+        }
       }
       _archiveError = null;
       if (!ref.mounted || generation != _generation) return;
@@ -302,7 +321,7 @@ class ChatMessagesNotifier extends AsyncNotifier<List<ApiMessage>> {
             ? snapshot.sublist(snapshot.length - maxVisibleMessages)
             : snapshot;
       } else {
-        visible = snapshot
+        final filtered = snapshot
             .where((m) {
               final key = archive.orderKey(m);
               return key.compareTo(_lowerWindowKey!) >= 0 &&
@@ -310,9 +329,30 @@ class ChatMessagesNotifier extends AsyncNotifier<List<ApiMessage>> {
             })
             .take(maxVisibleMessages)
             .toList();
+        visible = filtered.length == snapshot.length ? snapshot : filtered;
       }
-      _replaceWindow(visible);
+      final nextHasNewer =
+          visible.isNotEmpty && archive.hasAfter(visible.last);
+      if (identical(visible, state.value) &&
+          nextHasNewer == _hasNewerArchived) {
+        if (visible.isNotEmpty) {
+          _lowerWindowKey = archive.orderKey(visible.first);
+          _upperWindowKey = archive.orderKey(visible.last);
+        }
+        continue;
+      }
+      _replaceWindow(visible, hasNewer: nextHasNewer);
     }
+  }
+
+  void _scheduleArchiveFlush(EncryptedHistoryArchive archive) {
+    _archiveNeedsFlush = true;
+    _archiveFlushTimer ??= Timer(const Duration(milliseconds: 500), () {
+      _archiveFlushTimer = null;
+      if (!_archiveNeedsFlush) return;
+      _archiveNeedsFlush = false;
+      unawaited(archive.flush().catchError((Object _) {}));
+    });
   }
 
   Future<void> flushHistoryArchive() async {
@@ -322,6 +362,12 @@ class ChatMessagesNotifier extends AsyncNotifier<List<ApiMessage>> {
     await _archiveTask;
     final error = _archiveError;
     if (error != null) throw error;
+    if (_archiveNeedsFlush) {
+      _archiveFlushTimer?.cancel();
+      _archiveFlushTimer = null;
+      _archiveNeedsFlush = false;
+      await _historyArchive?.flush();
+    }
   }
 
   void _replaceWindow(
@@ -577,6 +623,14 @@ class ChatMessagesNotifier extends AsyncNotifier<List<ApiMessage>> {
       _pendingSendLease?.close();
       _pendingSendLease = null;
       _ephemeralEvictionTimer?.cancel();
+      _ephemeralEvictionTimer = null;
+      _ephemeralDeadline = null;
+      _archiveFlushTimer?.cancel();
+      _archiveFlushTimer = null;
+      if (_archiveNeedsFlush) {
+        _archiveNeedsFlush = false;
+        unawaited(_historyArchive?.flush().catchError((Object _) {}) ?? Future<void>.value());
+      }
     });
 
     if (accountId == null) {
@@ -676,6 +730,13 @@ class ChatMessagesNotifier extends AsyncNotifier<List<ApiMessage>> {
       _cacheFlushTimer = null;
       _ephemeralEvictionTimer?.cancel();
       _ephemeralEvictionTimer = null;
+      _ephemeralDeadline = null;
+      _archiveFlushTimer?.cancel();
+      _archiveFlushTimer = null;
+      if (_archiveNeedsFlush) {
+        _archiveNeedsFlush = false;
+        unawaited(_historyArchive?.flush().catchError((Object _) {}) ?? Future<void>.value());
+      }
       final List<ApiMessage>? pending = _pendingCacheSnapshot;
       _pendingCacheSnapshot = null;
       if (pending != null) {
@@ -1536,10 +1597,13 @@ class ChatMessagesNotifier extends AsyncNotifier<List<ApiMessage>> {
   }
 
   void _scheduleMessageExpiry(List<ApiMessage>? messages) {
-    _ephemeralEvictionTimer?.cancel();
-    _ephemeralEvictionTimer = null;
     // The durable secret engine owns its expiration policy.
-    if (_secret != null || messages == null) return;
+    if (_secret != null || messages == null) {
+      _ephemeralEvictionTimer?.cancel();
+      _ephemeralEvictionTimer = null;
+      _ephemeralDeadline = null;
+      return;
+    }
     DateTime? deadline;
     for (final message in messages) {
       final expires = message.expiresAt;
@@ -1547,12 +1611,26 @@ class ChatMessagesNotifier extends AsyncNotifier<List<ApiMessage>> {
         deadline = expires;
       }
     }
-    if (deadline == null) return;
+    if (deadline == null) {
+      if (_ephemeralEvictionTimer != null || _ephemeralDeadline != null) {
+        _ephemeralEvictionTimer?.cancel();
+        _ephemeralEvictionTimer = null;
+        _ephemeralDeadline = null;
+      }
+      return;
+    }
+    if (_ephemeralEvictionTimer != null && _ephemeralDeadline == deadline) {
+      return;
+    }
+    _ephemeralEvictionTimer?.cancel();
+    _ephemeralEvictionTimer = null;
+    _ephemeralDeadline = deadline;
     final delay = deadline.difference(DateTime.now().toUtc());
     _ephemeralEvictionTimer = Timer(
       delay.isNegative ? Duration.zero : delay,
       () {
         _ephemeralEvictionTimer = null;
+        _ephemeralDeadline = null;
         if (!ref.mounted) return;
         final current = state.value;
         if (current == null) return;

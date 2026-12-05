@@ -491,10 +491,7 @@ class _PostCardState extends ConsumerState<PostCard>
   @override
   Widget build(BuildContext context) {
     final saved = ref.watch(
-      niosgramSavedProvider.select(
-        (value) =>
-            value.value?.any((post) => post.id == widget.post.id) ?? false,
-      ),
+      niosgramSavedIdsProvider.select((ids) => ids.contains(widget.post.id)),
     );
     final ColorScheme scheme = Theme.of(context).colorScheme;
     final TextTheme textTheme = Theme.of(context).textTheme;
@@ -509,6 +506,15 @@ class _PostCardState extends ConsumerState<PostCard>
         : (post.mediaUrl != null && post.mediaUrl!.isNotEmpty
               ? <String>[post.mediaUrl!]
               : const <String>[]);
+    final List<ApiBadge> statusBadges = <ApiBadge>[];
+    bool hasNonStatusBadge = false;
+    for (final ApiBadge badge in post.author.badges) {
+      if (BadgeResolver.isStatusBadge(badge)) {
+        if (statusBadges.length < 2) statusBadges.add(badge);
+      } else {
+        hasNonStatusBadge = true;
+      }
+    }
 
     return RepaintBoundary(
       child: Card(
@@ -540,11 +546,7 @@ class _PostCardState extends ConsumerState<PostCard>
                               avatarUrl: post.author.avatarUrl,
                               radius: 20,
                             ),
-                            if (post.author.badges.isNotEmpty &&
-                                post.author.badges.any(
-                                  (ApiBadge b) =>
-                                      !BadgeResolver.isStatusBadge(b),
-                                ))
+                            if (hasNonStatusBadge)
                               Positioned(
                                 right: -2,
                                 bottom: -2,
@@ -586,9 +588,7 @@ class _PostCardState extends ConsumerState<PostCard>
                                       overflow: TextOverflow.ellipsis,
                                     ),
                                   ),
-                                  if (post.author.badges
-                                      .where(BadgeResolver.isStatusBadge)
-                                      .isNotEmpty) ...<Widget>[
+                                  if (statusBadges.isNotEmpty) ...<Widget>[
                                     const SizedBox(width: 4),
                                     Flexible(
                                       fit: FlexFit.loose,
@@ -597,11 +597,7 @@ class _PostCardState extends ConsumerState<PostCard>
                                         alignment: Alignment.centerLeft,
                                         child: Row(
                                           mainAxisSize: MainAxisSize.min,
-                                          children: post.author.badges
-                                              .where(
-                                                BadgeResolver.isStatusBadge,
-                                              )
-                                              .take(2)
+                                          children: statusBadges
                                               .map(
                                                 (ApiBadge b) => Padding(
                                                   padding:
@@ -798,10 +794,11 @@ void _openFullScreen(
 String niosgramPostShareUrl(int postId) =>
     '${AppUrlLauncher.webOrigin}/web/#/niosgram/post/$postId';
 
+final RegExp _feedVideoExtRegex = RegExp(r'\.(mp4|webm|mov|mkv|avi|3gp)$');
+
 bool _isFeedVideo(String url, NgPost post, int index) {
   final path = Uri.tryParse(url)?.path.toLowerCase() ?? '';
-  return RegExp(r'\.(mp4|webm|mov|mkv|avi|3gp)$').hasMatch(path) ||
-      (index == 0 && post.isVideo);
+  return _feedVideoExtRegex.hasMatch(path) || (index == 0 && post.isVideo);
 }
 
 Widget _feedVideoTile(BuildContext context, String url) {

@@ -286,6 +286,7 @@ class _StickerSetDetailsSheetState extends ConsumerState<StickerSetDetailsSheet>
                   child: resolvedSet.coverSticker != null
                       ? CachedNetworkImage(
                           imageUrl: resolvedSet.coverSticker!.resolvedUrl,
+                          memCacheWidth: 128,
                           fit: BoxFit.cover,
                           placeholder: (BuildContext ctx, String url) =>
                               Center(
