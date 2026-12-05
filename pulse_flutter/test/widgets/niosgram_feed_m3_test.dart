@@ -3,6 +3,7 @@ import 'package:flutter_m3shapes/flutter_m3shapes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:pulse_flutter/core/theme/app_symbols.dart';
 import 'package:pulse_flutter/core/theme/app_theme.dart';
 import 'package:pulse_flutter/l10n/app_localizations.dart';
 import 'package:pulse_flutter/models/api/auth_models.dart';
@@ -324,7 +325,7 @@ void main() {
       );
       await tester.pumpWidget(screen(false));
       await tester.pumpAndSettle();
-      await tester.tap(find.byIcon(Icons.favorite_border_rounded));
+      await tester.tap(find.byIcon(AppSymbols.favorite));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 70));
       expect(spark, findsOneWidget);
@@ -332,7 +333,7 @@ void main() {
       expect(spark, findsNothing);
       await tester.pumpWidget(screen(true));
       await tester.pump();
-      await tester.tap(find.byIcon(Icons.favorite_border_rounded));
+      await tester.tap(find.byIcon(AppSymbols.favorite));
       await tester.pump();
       expect(spark, findsNothing);
       expect(taps, 2);
@@ -526,7 +527,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final likeFinder = find.byIcon(Icons.favorite_border_rounded);
+      final likeFinder = find.byIcon(AppSymbols.favorite);
       expect(likeFinder, findsOneWidget);
 
       await tester.tap(likeFinder);
@@ -593,7 +594,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.byIcon(Icons.favorite_rounded), findsOneWidget);
+      expect(find.byIcon(AppSymbols.favorite), findsOneWidget);
+      expect(tester.widget<Icon>(find.byIcon(AppSymbols.favorite)).fill, 1.0);
     });
 
     testWidgets(
@@ -721,7 +723,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('0'), findsNothing);
-        expect(find.byIcon(Icons.favorite_border_rounded), findsOneWidget);
+        expect(find.byIcon(AppSymbols.favorite), findsOneWidget);
       },
     );
 
@@ -1079,7 +1081,7 @@ void main() {
       expect(authorCalled, isTrue);
 
       // Tap like
-      await tester.tap(find.byIcon(Icons.favorite_border_rounded));
+      await tester.tap(find.byIcon(AppSymbols.favorite));
       await tester.pump(const Duration(milliseconds: 350));
       await tester.pumpAndSettle();
       expect(likeCalled, isTrue);

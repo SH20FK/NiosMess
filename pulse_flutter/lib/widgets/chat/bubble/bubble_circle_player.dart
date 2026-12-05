@@ -10,6 +10,7 @@ import 'package:pulse_flutter/core/network/web_socket_client.dart';
 import 'package:pulse_flutter/core/network/ws_media_fetcher.dart';
 import 'package:pulse_flutter/core/media/media_playback_source.dart';
 import 'package:pulse_flutter/core/performance/adaptive_performance_provider.dart';
+import 'package:pulse_flutter/core/theme/app_typography.dart';
 import 'package:pulse_flutter/widgets/chat/bubble/bubble_footer.dart';
 
 class CircleVideoInlinePlayer extends StatefulWidget {
@@ -256,21 +257,23 @@ class CircleVideoInlinePlayerState extends State<CircleVideoInlinePlayer> {
                 ),
               // Play/pause overlay
               if (_showThumbnail || !_playing)
-                Container(
-                  width: 44,
-                  height: 44,
+                DecoratedBox(
                   decoration: BoxDecoration(
-                    color: _showThumbnail
-                        ? widget.scheme.surface.withValues(alpha: 0.3)
-                        : widget.scheme.surface.withValues(alpha: 0.6),
+                    color: widget.scheme.surfaceContainerHigh.withValues(
+                      alpha: _showThumbnail ? 0.86 : 0.90,
+                    ),
                     shape: BoxShape.circle,
                   ),
-                  child: Icon(
-                    _showThumbnail
-                        ? Icons.play_arrow_rounded
-                        : Icons.pause_rounded,
-                    color: widget.scheme.onSurface,
-                    size: 28,
+                  child: SizedBox(
+                    width: 48,
+                    height: 48,
+                    child: Icon(
+                      _showThumbnail
+                          ? Icons.play_arrow_rounded
+                          : Icons.pause_rounded,
+                      color: widget.scheme.onSurface,
+                      size: 28,
+                    ),
                   ),
                 ),
               // Duration badge
@@ -278,23 +281,25 @@ class CircleVideoInlinePlayerState extends State<CircleVideoInlinePlayer> {
                 Positioned(
                   bottom: 8,
                   right: 8,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 6,
-                      vertical: 2,
+                  child: DecoratedBox(
+                    decoration: ShapeDecoration(
+                      color: widget.scheme.scrim.withValues(alpha: 0.54),
+                      shape: const StadiumBorder(),
                     ),
-                    decoration: BoxDecoration(
-                      color: widget.scheme.surfaceContainerHighest.withValues(
-                        alpha: 0.6,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
                       ),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Text(
-                      _formatDuration(widget.durationSeconds),
-                      style: TextStyle(
-                        color: widget.scheme.onSurfaceVariant,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
+                      child: Text(
+                        _formatDuration(widget.durationSeconds),
+                        style: AppTypography.tabular(
+                          widget.textTheme.labelSmall ??
+                              const TextStyle(fontSize: 11),
+                        ).copyWith(
+                          color: widget.scheme.onPrimary,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
                   ),
@@ -303,27 +308,31 @@ class CircleVideoInlinePlayerState extends State<CircleVideoInlinePlayer> {
               Positioned(
                 bottom: 8,
                 left: 8,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 6,
-                    vertical: 2,
+                child: DecoratedBox(
+                  decoration: ShapeDecoration(
+                    color: widget.scheme.surfaceContainerHigh.withValues(
+                      alpha: 0.90,
+                    ),
+                    shape: const StadiumBorder(),
                   ),
-                  decoration: BoxDecoration(
-                    color: widget.scheme.surface.withValues(alpha: 0.5),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: MessageBubbleFooter(
-                    isMine: widget.isMine,
-                    isE2ee: widget.isE2ee,
-                    isEdited: widget.isEdited,
-                    isDeleted: widget.isDeleted,
-                    isRead: widget.isRead,
-                    isSending: widget.isSending,
-                    isFailed: widget.isFailed,
-                    formattedTime: widget.formattedTime,
-                    scheme: widget.scheme,
-                    textTheme: widget.textTheme,
-                    expiresAt: widget.expiresAt,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
+                    child: MessageBubbleFooter(
+                      isMine: widget.isMine,
+                      isE2ee: widget.isE2ee,
+                      isEdited: widget.isEdited,
+                      isDeleted: widget.isDeleted,
+                      isRead: widget.isRead,
+                      isSending: widget.isSending,
+                      isFailed: widget.isFailed,
+                      formattedTime: widget.formattedTime,
+                      scheme: widget.scheme,
+                      textTheme: widget.textTheme,
+                      expiresAt: widget.expiresAt,
+                    ),
                   ),
                 ),
               ),

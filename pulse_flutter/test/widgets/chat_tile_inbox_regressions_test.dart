@@ -365,8 +365,8 @@ void main() {
       contains(const FontFeature.tabularFigures()),
     );
 
-    // 320 tile - 24 padding - 48 avatar - 12 gap = 236dp of content: the cap is
-    // min(72 * textScale, 236 * 0.42) instead of the old screenWidth * 0.32.
+    // 320 tile - 28 padding - 48 avatar - 12 gap = 232dp of content: the cap is
+    // min(72 * textScale, 232 * 0.42) instead of the old screenWidth * 0.32.
     final ConstrainedBox cap = tester.widget<ConstrainedBox>(
       find
           .ancestor(
@@ -377,7 +377,7 @@ void main() {
     );
     expect(
       cap.constraints.maxWidth,
-      closeTo(math.min(2 * 72, 236 * 0.42), 0.01),
+      closeTo(math.min(2 * 72, 232 * 0.42), 0.01),
     );
   });
 

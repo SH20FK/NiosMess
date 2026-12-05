@@ -1,4 +1,6 @@
 import 'package:pulse_flutter/core/motion/m3_motion.dart';
+import 'package:pulse_flutter/core/theme/app_symbols.dart';
+import 'package:pulse_flutter/widgets/motion/animated_symbol_icon.dart';
 import 'package:pulse_flutter/widgets/chat/custom_emoji_text.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
@@ -709,8 +711,8 @@ class _PostCardState extends ConsumerState<PostCard>
                     children: <Widget>[
                       _ActionChip(
                         label: context.l10n.niosgramLikeAction,
-                        icon: Icons.favorite_border_rounded,
-                        activeIcon: Icons.favorite_rounded,
+                        icon: AppSymbols.favorite,
+                        activeIcon: AppSymbols.favorite,
                         count: post.likesCount,
                         active: post.myReaction == true,
                         activeColor: scheme.error,

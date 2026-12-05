@@ -64,6 +64,7 @@ class WsMediaFetcher {
     _accountGeneration++;
     releaseBrowserPlayback();
     clearMemoryCache();
+    _unavailableMedia.clear();
     _inFlightFetches.clear();
     _inFlightFiles.clear();
     _inFlightCiphertext.clear();
@@ -308,9 +309,37 @@ class WsMediaFetcher {
 
   /// Current number of entries stored in memory cache.
   static int get memoryEntryCount => _memoryCache.length;
+  static final Set<String> _unavailableMedia = <String>{};
   static final _availability = StreamController<(String, bool)>.broadcast();
   static Stream<(String, bool)> get availabilityChanges => _availability.stream;
   static String mediaIdentity(String value) => _cleanFilePath(value);
+
+  static bool isUnavailableHttpError(Object error) {
+    if (error is! StateError) return false;
+    return error.message == 'MEDIA_HTTP_404' ||
+        error.message == 'MEDIA_HTTP_410';
+  }
+
+  static bool isMediaKnownUnavailable(String filePath) {
+    final String cleanPath = _cleanFilePath(filePath);
+    return cleanPath.isNotEmpty && _unavailableMedia.contains(cleanPath);
+  }
+
+  static void _markMediaAvailability(
+    String cleanPath,
+    bool available, {
+    Object? error,
+  }) {
+    if (available) {
+      _unavailableMedia.remove(cleanPath);
+    } else if (error != null && isUnavailableHttpError(error)) {
+      _unavailableMedia.add(cleanPath);
+      while (_unavailableMedia.length > 500) {
+        _unavailableMedia.remove(_unavailableMedia.first);
+      }
+    }
+    _availability.add((cleanPath, available));
+  }
 
   /// Clears the in-memory media cache.
   static void clearMemoryCache() {
@@ -395,10 +424,12 @@ class WsMediaFetcher {
       final Uint8List bytes = await future;
       if (generation != _accountGeneration) throw StateError('Account changed');
       _putMemory(memKey, bytes);
-      _availability.add((cleanPath, true));
+      _markMediaAvailability(cleanPath, true);
       return bytes;
-    } catch (_) {
-      if (generation == _accountGeneration) _availability.add((cleanPath, false));
+    } catch (e) {
+      if (generation == _accountGeneration) {
+        _markMediaAvailability(cleanPath, false, error: e);
+      }
       rethrow;
     } finally {
       if (identical(_inFlightFetches[memKey], future)) {
@@ -532,10 +563,14 @@ class WsMediaFetcher {
     _inFlightFiles[cacheKey] = future;
     try {
       final path = await future;
-      if (generation == _accountGeneration) _availability.add((cleanPath, true));
+      if (generation == _accountGeneration) {
+        _markMediaAvailability(cleanPath, true);
+      }
       return path;
-    } catch (_) {
-      if (generation == _accountGeneration) _availability.add((cleanPath, false));
+    } catch (e) {
+      if (generation == _accountGeneration) {
+        _markMediaAvailability(cleanPath, false, error: e);
+      }
       rethrow;
     } finally {
       if (identical(_inFlightFiles[cacheKey], future)) {
@@ -570,20 +605,30 @@ class WsMediaFetcher {
       if (loader == null || e2eeFileKey == null) {
         throw StateError('Secret stream unavailable');
       }
-      final source = await loader(cleanPath, e2eeFileKey);
-      if (generation != _accountGeneration) {
-        await source.close();
-        _checkAccount(generation);
+      try {
+        final source = await loader(cleanPath, e2eeFileKey);
+        if (generation != _accountGeneration) {
+          await source.close();
+          _checkAccount(generation);
+        }
+        if (generation == _accountGeneration) {
+          _markMediaAvailability(cleanPath, true);
+        }
+        return source;
+      } catch (e) {
+        if (generation == _accountGeneration) {
+          _markMediaAvailability(cleanPath, false, error: e);
+        }
+        rethrow;
       }
-      return source;
     }
-    return MediaPlaybackSource.file(
-      await fetchToLocalFile(
-        filePath: filePath,
-        wsClient: wsClient,
-        e2eeFileKey: e2eeFileKey,
-      ),
+    final path = await fetchToLocalFile(
+      filePath: filePath,
+      wsClient: wsClient,
+      e2eeFileKey: e2eeFileKey,
     );
+    _checkAccount(generation);
+    return MediaPlaybackSource.file(path);
   }
 
   static Future<String> _localFile(
@@ -770,6 +815,19 @@ class WsMediaFetcher {
     }
   }
 
+  static bool _isTerminalMediaHttpError(Object error) {
+    if (error is! StateError) return false;
+    final String msg = error.message;
+    if (msg == 'Account changed') return true;
+    if (!msg.startsWith('MEDIA_HTTP_')) return false;
+    final int? code = int.tryParse(msg.substring('MEDIA_HTTP_'.length));
+    return code != null &&
+        code >= 400 &&
+        code < 500 &&
+        code != 408 &&
+        code != 429;
+  }
+
   static Future<String> _downloadCiphertext(
     String cleanPath,
     WebSocketClient wsClient,
@@ -787,7 +845,8 @@ class WsMediaFetcher {
           generation,
           cacheKey,
         );
-      } catch (_) {
+      } catch (e) {
+        if (_isTerminalMediaHttpError(e)) rethrow;
         _checkAccount(generation);
         debugPrint('WsMediaFetcher: HTTP_MEDIA_FALLBACK');
         final response = await wsClient.request(
@@ -831,9 +890,11 @@ class WsMediaFetcher {
           ..headers['Authorization'] = 'Bearer $token'
           ..body = jsonEncode({'token': token, 'file_path': cleanPath});
     if (kIsWeb) {
-      final response = await http.Response.fromStream(
-        await _httpClient.send(request),
-      );
+      final streamed = await _httpClient
+          .send(request)
+          .timeout(const Duration(seconds: 30));
+      final response = await http.Response.fromStream(streamed)
+          .timeout(const Duration(seconds: 60));
       if (response.statusCode != 200) {
         throw StateError('MEDIA_HTTP_${response.statusCode}');
       }
@@ -851,13 +912,23 @@ class WsMediaFetcher {
     }
     final directory = await _newStagingDirectory(generation);
     try {
-      final response = await _httpClient.send(request);
+      final response = await _httpClient
+          .send(request)
+          .timeout(const Duration(seconds: 30));
       if (response.statusCode != 200) {
         await response.stream.drain<void>();
         throw StateError('MEDIA_HTTP_${response.statusCode}');
       }
       final partial = File('${directory.path}/download.partial');
-      await response.stream.pipe(partial.openWrite());
+      final IOSink sink = partial.openWrite();
+      try {
+        await sink.addStream(
+          response.stream.timeout(const Duration(seconds: 60)),
+        );
+        await sink.flush();
+      } finally {
+        await sink.close();
+      }
       _checkAccount(generation);
       // A failed/aborted stream is never published. Players only see the final
       // name after a complete response and atomic rename on this filesystem.

@@ -4009,12 +4009,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aboutThirdPartyLicensesSubtitle => 'Information about open-source client components';
 
   @override
-  String get aboutPortedTitle => 'Code and ideas from exteraGram';
-
-  @override
-  String get aboutPortedSubtitle => 'Not a fork — a few techniques and files';
-
-  @override
   String get aboutFounderRole => 'Founder & Chief Architect';
 
   @override
@@ -5382,4 +5376,56 @@ class AppLocalizationsEn extends AppLocalizations {
   String get autoDeleteCustom => 'Custom duration';
   @override
   String get autoDeleteUpdated => 'Auto-delete updated';
+  @override
+  String get uploadFailedShort => 'Send failed';
+  @override
+  String uploadQueuedPosition(int position) => 'Queued · #$position';
+  @override
+  String get uploadProcessingFile => 'Processing...';
+  @override
+  String get uploadSendingMessage => 'Sending...';
+  @override
+  String uploadPercentLoading(int percent) => '$percent% · Uploading...';
+  @override
+  String get chatRequestFileButton => 'Request file';
+  @override
+  String get liveLocationTitle => 'Live location';
+  @override
+  String get liveLocationActiveBadge => 'Live';
+  @override
+  String get liveLocationExpiredBadge => 'Ended';
+  @override
+  String get liveLocationOpenMap => 'Open on map';
+  @override
+  String get liveLocationStop => 'Stop';
+  @override
+  String get liveLocationOpenFailed => 'Could not open map';
+  @override
+  String liveLocationAccuracyMeters(int meters) => 'Accuracy ~$meters m';
+  @override
+  String liveLocationUpdatedAgo(String value) => 'Updated $value';
+  @override
+  String liveLocationLeftShort(String value) => '$value left';
+  @override
+  String get callEventMissedVoice => 'Missed voice call';
+  @override
+  String get callEventMissedVideo => 'Missed video call';
+  @override
+  String get systemEventNotification => 'System notification';
+  @override
+  String get chatStickerPackNotFound => 'Sticker pack not found';
+  @override
+  String get chatGoToChatSettings => 'Go to chat settings';
+  @override
+  String get interactiveAssignFailed => 'Failed to load members';
+  @override
+  String get interactiveAssigneeUpdated => 'Assignee updated';
+  @override
+  String get interactiveNoAssignee => 'Unassigned';
+  @override
+  String get interactiveAssignMemberTooltip => 'Assign member';
+  @override
+  String get chatVideoUnavailable => 'Video unavailable';
+  @override
+  String get chatMediaRetentionExpired => 'Retention expired';
 }

@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:pulse_flutter/core/motion/m3_motion.dart';
 import 'package:pulse_flutter/core/localization/l10n.dart';
 import 'package:pulse_flutter/core/motion/m3_spring_constants.dart';
+import 'package:pulse_flutter/core/theme/app_typography.dart';
 import 'package:pulse_flutter/core/theme/expressive_tokens.dart';
 import 'package:pulse_flutter/features/chats/application/inbox_search_controller.dart';
 import 'package:pulse_flutter/features/chats/application/inbox_selection_controller.dart';
@@ -66,12 +67,7 @@ class ChatListHeader extends ConsumerWidget implements PreferredSizeWidget {
   /// is given (see [build]) — no second, drifting formula.
   static double heightFor(BuildContext context, {bool compact = false}) {
     if (compact) return AppHeights.lg;
-    final TextStyle? titleStyle = Theme.of(context).textTheme.headlineSmall;
-    final double fontSize = titleStyle?.fontSize ?? 24;
-    final double lineHeight = (titleStyle?.height ?? 1.33) * fontSize;
-    final double scaledTitle = MediaQuery.textScalerOf(
-      context,
-    ).scale(lineHeight);
+    final double scaledTitle = MediaQuery.textScalerOf(context).scale(28 * 1.2);
     return math.max(AppHeights.xl, scaledTitle + _titleVerticalRoom);
   }
 
@@ -115,6 +111,9 @@ class ChatListHeader extends ConsumerWidget implements PreferredSizeWidget {
           surfaceTintColor: Colors.transparent,
           scrolledUnderElevation: 0,
           elevation: 0,
+          systemOverlayStyle: scheme.brightness == Brightness.dark
+              ? SystemUiOverlayStyle.light
+              : SystemUiOverlayStyle.dark,
           title: Row(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
@@ -123,10 +122,13 @@ class ChatListHeader extends ConsumerWidget implements PreferredSizeWidget {
                   l10n.tabChats,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.headlineSmall?.copyWith(
+                  style: TextStyle(
+                    fontFamily: AppFonts.headline,
+                    fontSize: 28,
+                    height: 1.15,
                     color: scheme.onSurface,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: -0.3,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.7,
                   ),
                 ),
               ),
@@ -138,29 +140,36 @@ class ChatListHeader extends ConsumerWidget implements PreferredSizeWidget {
               key: const ValueKey<String>('inbox-search-open'),
               tooltip: l10n.chatListSearchMessagesHint,
               onPressed: () => ref.read(inboxSearchProvider.notifier).open(),
-              iconSize: 24,
-              constraints: const BoxConstraints.tightFor(
-                width: AppHeights.md,
-                height: AppHeights.md,
+              iconSize: 21,
+              style: IconButton.styleFrom(
+                backgroundColor: scheme.surfaceContainerHigh,
+                foregroundColor: scheme.onSurface,
+                minimumSize: const Size(40, 40),
+                fixedSize: const Size(40, 40),
+                padding: EdgeInsets.zero,
+                tapTargetSize: MaterialTapTargetSize.padded,
               ),
               icon: const Icon(Icons.search_rounded),
             ),
+            const SizedBox(width: 6),
             // Contacts and calls. Settings has its own tab, so the header
             // does not repeat it.
             IconButton(
               key: const ValueKey<String>('inbox-people'),
               tooltip: l10n.inboxSearchPeople,
               onPressed: () => context.push('/contacts'),
-              iconSize: 24,
-              constraints: const BoxConstraints.tightFor(
-                width: AppHeights.md,
-                height: AppHeights.md,
+              iconSize: 21,
+              style: IconButton.styleFrom(
+                backgroundColor: scheme.surfaceContainerHigh,
+                foregroundColor: scheme.onSurface,
+                minimumSize: const Size(40, 40),
+                fixedSize: const Size(40, 40),
+                padding: EdgeInsets.zero,
+                tapTargetSize: MaterialTapTargetSize.padded,
               ),
               icon: const Icon(Icons.people_alt_outlined),
             ),
-            // 4 dp + the 12 dp the 48 dp target leaves around the 24 dp
-            // glyph = the 16 dp right inset of the title column.
-            const SizedBox(width: 4),
+            const SizedBox(width: 12),
           ],
         );
 

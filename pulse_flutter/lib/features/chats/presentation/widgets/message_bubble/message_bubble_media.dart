@@ -3,8 +3,7 @@ part of 'message_bubble.dart';
 extension _MessageBubbleMedia on MessageBubble {
   Widget _buildStickerContent(
     BuildContext context,
-    ColorScheme scheme,
-    TextTheme textTheme, {
+    ColorScheme scheme, {
     required WidgetRef ref,
     double radius = 16.0,
   }) {
@@ -103,57 +102,61 @@ extension _MessageBubbleMedia on MessageBubble {
               Positioned(
                 bottom: 4,
                 right: 4,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 6,
-                    vertical: 2,
+                child: DecoratedBox(
+                  decoration: ShapeDecoration(
+                    color: scheme.scrim.withValues(alpha: 0.56),
+                    shape: const StadiumBorder(),
                   ),
-                  decoration: BoxDecoration(
-                    color: scheme.scrim.withValues(alpha: 0.45),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: <Widget>[
-                      if (expiresAt != null) ...<Widget>[
-                        SelfDestructCountdownPill(
-                          expiresAt: expiresAt!,
-                          color: scheme.onPrimary,
-                        ),
-                        const SizedBox(width: 4),
-                      ],
-                      Text(
-                        formattedTime,
-                        style: TextStyle(
-                          color: scheme.onPrimary,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                      if (isMine) ...<Widget>[
-                        const SizedBox(width: 3),
-                        if (isFailed)
-                          Icon(
-                            Icons.error_outline_rounded,
-                            size: 12,
-                            color: scheme.error,
-                          )
-                        else if (isSending)
-                          Icon(
-                            Icons.access_time_rounded,
-                            size: 11,
-                            color: scheme.onPrimary.withValues(alpha: 0.85),
-                          )
-                        else
-                          Icon(
-                            isRead
-                                ? Icons.done_all_rounded
-                                : Icons.done_rounded,
-                            size: 12,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 7,
+                      vertical: 3,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        if (expiresAt != null) ...<Widget>[
+                          SelfDestructCountdownPill(
+                            expiresAt: expiresAt!,
                             color: scheme.onPrimary,
                           ),
+                          const SizedBox(width: 4),
+                        ],
+                        Text(
+                          formattedTime,
+                          style: AppTypography.tabular(
+                            Theme.of(context).textTheme.labelSmall ??
+                                const TextStyle(fontSize: 11),
+                          ).copyWith(
+                            color: scheme.onPrimary,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        if (isMine) ...<Widget>[
+                          const SizedBox(width: 3),
+                          if (isFailed)
+                            Icon(
+                              Icons.error_outline_rounded,
+                              size: 12,
+                              color: scheme.error,
+                            )
+                          else if (isSending)
+                            Icon(
+                              Icons.access_time_rounded,
+                              size: 11,
+                              color: scheme.onPrimary.withValues(alpha: 0.85),
+                            )
+                          else
+                            Icon(
+                              isRead
+                                  ? Icons.done_all_rounded
+                                  : Icons.done_rounded,
+                              size: 12,
+                              color: scheme.onPrimary,
+                            ),
+                        ],
                       ],
-                    ],
+                    ),
                   ),
                 ),
               ),
@@ -161,10 +164,12 @@ extension _MessageBubbleMedia on MessageBubble {
               // Sending spinner
               if (isSending)
                 Positioned.fill(
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: scheme.surface.withValues(alpha: 0.35),
-                      borderRadius: BorderRadius.circular(16),
+                  child: DecoratedBox(
+                    decoration: ShapeDecoration(
+                      color: scheme.surface.withValues(alpha: 0.38),
+                      shape: RoundedSuperellipseBorder(
+                        borderRadius: BorderRadius.circular(16),
+                      ),
                     ),
                     child: AppLoadingIndicator(size: 28, color: scheme.primary),
                   ),
@@ -264,7 +269,6 @@ extension _MessageBubbleMedia on MessageBubble {
     required ColorScheme scheme,
     required TextTheme textTheme,
     required Color textColor,
-    required Map<String, String> headers,
     required int chatId,
     required WebSocketClient wsClient,
     required E2eeService e2eeService,
@@ -478,68 +482,57 @@ extension _MessageBubbleMedia on MessageBubble {
         heroTag: messageData == null
             ? null
             : chatMediaHeroTag(chatId, messageData!.id),
+        borderRadius: radius,
         onOpen: onOpenMedia,
         onLongPress: onLongPressMedia,
       );
     }
 
     final double p = (uploadProgress ?? 0.0).clamp(0.0, 1.0);
-    final int percent = (p * 100).toInt();
+    final UploadStage effectiveStage =
+        (isFailed || uploadTask?.stage == UploadStage.failed)
+        ? UploadStage.failed
+        : (uploadTask?.stage ?? UploadStage.uploading);
+    final bool isBusyStage =
+        effectiveStage == UploadStage.processing ||
+        effectiveStage == UploadStage.sendingMessage;
 
-    final int? total = uploadTotalBytes ?? mediaSize;
-    final int? sent = uploadBytesSent;
-
-    final String progressSubtitle;
-    if (isFailed || uploadTask?.stage == UploadStage.failed) {
-      progressSubtitle = 'Не удалось отправить';
-    } else if (uploadTask?.stage == UploadStage.queued) {
-      progressSubtitle = 'В очереди · позиция ${uploadQueuePosition ?? 1}';
-    } else if (uploadTask?.stage == UploadStage.processing) {
-      progressSubtitle = 'Обработка файла...';
-    } else if (uploadTask?.stage == UploadStage.sendingMessage) {
-      progressSubtitle = 'Отправка сообщения...';
-    } else if (total != null && total > 0) {
-      final String speedStr = UploadSpeedTracker.formatSpeed(
-        uploadTask?.metrics.smoothedBytesPerSecond ?? 0,
-      );
-      final String etaStr = UploadSpeedTracker.formatEta(
-        uploadTask?.metrics.eta,
-      );
-      final List<String> parts = <String>[];
-      if (sent != null && sent > 0) {
-        parts.add(
-          '$percent% • ${FileTypeDetector.formatFileSize(sent)} из ${FileTypeDetector.formatFileSize(total)}',
-        );
-      } else {
-        parts.add('$percent% из ${FileTypeDetector.formatFileSize(total)}');
-      }
-      if (speedStr.isNotEmpty) parts.add(speedStr);
-      if (etaStr.isNotEmpty) parts.add(etaStr);
-      progressSubtitle = parts.join(' · ');
-    } else {
-      progressSubtitle = '$percent% • Загрузка...';
-    }
+    final String progressSubtitle = formatUploadStageLabel(
+      context,
+      stage: effectiveStage,
+      metrics: uploadTask?.metrics,
+      queuePosition: uploadQueuePosition,
+      progress: p,
+      bytesSent: uploadBytesSent,
+      totalBytes: uploadTotalBytes ?? mediaSize,
+      formatSize: FileTypeDetector.formatFileSize,
+    );
 
     final String normalSubtitle;
     if (mediaSize != null && mediaSize! > 0) {
       normalSubtitle =
-          '${typeInfo.label} • ${FileTypeDetector.formatFileSize(mediaSize!)}';
+          '${typeInfo.label} · ${FileTypeDetector.formatFileSize(mediaSize!)}';
     } else {
-      normalSubtitle = '${typeInfo.label} • ${context.l10n.chatTapToPreview}';
+      normalSubtitle = '${typeInfo.label} · ${context.l10n.chatTapToPreview}';
     }
 
+    final double iconCorner = (radius * 0.8).clamp(8.0, 14.0);
+    final Color accentColor = isMine ? textColor : scheme.primary;
+
     return Container(
-      width: embeddedInBubble ? double.infinity : 240,
+      width: embeddedInBubble ? double.infinity : 252,
       padding: embeddedInBubble
-          ? const EdgeInsets.fromLTRB(12, 10, 12, 4)
-          : const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+          ? const EdgeInsets.fromLTRB(12, 10, 10, 4)
+          : const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: embeddedInBubble
           ? null
-          : BoxDecoration(
+          : ShapeDecoration(
               color: isMine
-                  ? scheme.onPrimaryContainer.withValues(alpha: 0.06)
+                  ? scheme.onPrimaryContainer.withValues(alpha: 0.08)
                   : scheme.surfaceContainerHigh,
-              borderRadius: BorderRadius.circular(radius),
+              shape: RoundedSuperellipseBorder(
+                borderRadius: BorderRadius.circular(radius),
+              ),
             ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -549,101 +542,70 @@ extension _MessageBubbleMedia on MessageBubble {
             crossAxisAlignment: CrossAxisAlignment.center,
             children: <Widget>[
               if (isFailed)
-                Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
+                DecoratedBox(
+                  decoration: ShapeDecoration(
                     color: scheme.errorContainer,
-                    borderRadius: BorderRadius.circular(
-                      (radius * 0.8).clamp(4.0, 14.0),
+                    shape: RoundedSuperellipseBorder(
+                      borderRadius: BorderRadius.circular(iconCorner),
                     ),
                   ),
-                  alignment: Alignment.center,
-                  child: Icon(
-                    Icons.error_outline_rounded,
-                    color: scheme.onErrorContainer,
-                    size: 22,
+                  child: SizedBox(
+                    width: 42,
+                    height: 42,
+                    child: Icon(
+                      Icons.error_outline_rounded,
+                      color: scheme.onErrorContainer,
+                      size: 22,
+                    ),
                   ),
                 )
               else if (isSending)
-                SizedBox(
-                  width: 40,
-                  height: 40,
-                  child: Stack(
-                    alignment: Alignment.center,
-                    children: [
-                      if (uploadTask?.stage == UploadStage.queued)
-                        Icon(
-                          Icons.hourglass_top_rounded,
-                          size: 20,
-                          color: isMine ? textColor : scheme.primary,
-                        )
-                      else if (uploadTask?.stage == UploadStage.processing ||
-                          uploadTask?.stage == UploadStage.sendingMessage)
-                        AppLoadingIndicator(
-                          size: 22,
-                          value: 1.0,
-                          color: isMine ? textColor : scheme.primary,
-                        )
-                      else
-                        AppLoadingIndicator(
-                          size: 22,
-                          value: p > 0.01 ? p : null,
-                          color: isMine ? textColor : scheme.primary,
-                        ),
-                      if (isMine && localId != null)
-                        Material(
-                          color: Colors.transparent,
-                          child: InkWell(
-                            borderRadius: BorderRadius.circular(20),
-                            onTap: () {
-                              HapticService.destructive();
-                              ref
-                                  .read(uploadQueueProvider.notifier)
-                                  .cancel(localId!);
-                            },
-                            child: Padding(
-                              padding: const EdgeInsets.all(6),
-                              child: Icon(
-                                Icons.close_rounded,
-                                color: isMine
-                                    ? scheme.onPrimary
-                                    : scheme.primary,
-                                size: 18,
-                              ),
+                DecoratedBox(
+                  decoration: ShapeDecoration(
+                    color: accentColor.withValues(alpha: 0.12),
+                    shape: RoundedSuperellipseBorder(
+                      borderRadius: BorderRadius.circular(iconCorner),
+                    ),
+                  ),
+                  child: SizedBox(
+                    width: 42,
+                    height: 42,
+                    child: Center(
+                      child: effectiveStage == UploadStage.queued
+                          ? Icon(
+                              Icons.hourglass_top_rounded,
+                              size: 20,
+                              color: accentColor,
+                            )
+                          : AppLoadingIndicator(
+                              size: 24,
+                              color: accentColor,
                             ),
-                          ),
-                        ),
-                    ],
+                    ),
                   ),
                 )
               else
-                InkWell(
-                  onTap: onOpenMedia,
-                  onLongPress: onLongPressMedia,
-                  borderRadius: BorderRadius.circular(
-                    (radius * 0.8).clamp(4.0, 14.0),
+                Material(
+                  color: accentColor.withValues(alpha: 0.12),
+                  shape: RoundedSuperellipseBorder(
+                    borderRadius: BorderRadius.circular(iconCorner),
                   ),
-                  child: Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      color: (isMine ? textColor : scheme.primary).withValues(
-                        alpha: 0.12,
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: onOpenMedia,
+                    onLongPress: onLongPressMedia,
+                    child: SizedBox(
+                      width: 42,
+                      height: 42,
+                      child: Icon(
+                        getIconDataByName(
+                          FileTypeDetector.detect(
+                            fileName: mediaLabel ?? '',
+                          ).icon,
+                        ),
+                        color: accentColor,
+                        size: 21,
                       ),
-                      borderRadius: BorderRadius.circular(
-                        (radius * 0.8).clamp(4.0, 14.0),
-                      ),
-                    ),
-                    alignment: Alignment.center,
-                    child: Icon(
-                      getIconDataByName(
-                        FileTypeDetector.detect(
-                          fileName: mediaLabel ?? '',
-                        ).icon,
-                      ),
-                      color: isMine ? textColor : scheme.primary,
-                      size: 20,
                     ),
                   ),
                 ),
@@ -654,42 +616,63 @@ extension _MessageBubbleMedia on MessageBubble {
                   onLongPress: (isSending || isFailed)
                       ? null
                       : onLongPressMedia,
-                  borderRadius: BorderRadius.circular(6),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      Text(
-                        (mediaLabel ?? context.l10n.chatOpenAttachment)
-                                .trim()
-                                .isEmpty
-                            ? context.l10n.chatOpenAttachment
-                            : mediaLabel!,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: textTheme.bodyMedium?.copyWith(
-                          color: textColor,
-                          fontWeight: FontWeight.w600,
+                  borderRadius: BorderRadius.circular(8),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 2),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Text(
+                          (mediaLabel ?? context.l10n.chatOpenAttachment)
+                                  .trim()
+                                  .isEmpty
+                              ? context.l10n.chatOpenAttachment
+                              : mediaLabel!,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: textTheme.bodyMedium?.copyWith(
+                            color: textColor,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        (isSending || isFailed)
-                            ? progressSubtitle
-                            : normalSubtitle,
-                        style: textTheme.labelSmall?.copyWith(
-                          color: isFailed
-                              ? scheme.error
-                              : (isMine
-                                    ? textColor.withValues(alpha: 0.76)
-                                    : scheme.onSurfaceVariant),
+                        const SizedBox(height: 2),
+                        Text(
+                          (isSending || isFailed)
+                              ? progressSubtitle
+                              : normalSubtitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTypography.tabular(
+                            textTheme.labelSmall ??
+                                const TextStyle(fontSize: 11),
+                          ).copyWith(
+                            color: isFailed
+                                ? scheme.error
+                                : (isMine
+                                      ? textColor.withValues(alpha: 0.78)
+                                      : scheme.onSurfaceVariant),
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),
-              if (!isSending && !isFailed) ...[
-                const SizedBox(width: 4),
+              if (isSending && isMine && localId != null)
+                IconButton(
+                  tooltip: context.l10n.commonCancel,
+                  icon: Icon(
+                    Icons.close_rounded,
+                    color: accentColor,
+                    size: 19,
+                  ),
+                  onPressed: () {
+                    HapticService.destructive();
+                    ref.read(uploadQueueProvider.notifier).cancel(localId!);
+                  },
+                )
+              else if (!isSending && !isFailed) ...[
+                const SizedBox(width: 2),
                 IconButton(
                   icon: Icon(
                     Icons.chevron_right_rounded,
@@ -705,51 +688,39 @@ extension _MessageBubbleMedia on MessageBubble {
           ),
           if (isFailed) ...[
             const SizedBox(height: 8),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              alignment: WrapAlignment.end,
               children: [
                 if (onRetrySend != null)
-                  TextButton.icon(
+                  FilledButton.tonalIcon(
                     onPressed: onRetrySend,
                     icon: const Icon(Icons.refresh_rounded, size: 16),
-                    label: const Text(
-                      'Повторить',
-                      style: TextStyle(fontSize: 12),
-                    ),
-                    style: TextButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 2,
-                      ),
-                      minimumSize: const Size(0, 28),
-                      foregroundColor: isMine
-                          ? scheme.onPrimary
-                          : scheme.primary,
+                    label: Text(context.l10n.commonRetry),
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size(0, 34),
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      shape: const StadiumBorder(),
+                      backgroundColor: scheme.errorContainer,
+                      foregroundColor: scheme.onErrorContainer,
                     ),
                   ),
-                if (isMine && localId != null) ...[
-                  const SizedBox(width: 4),
-                  TextButton(
+                if (isMine && localId != null)
+                  FilledButton.tonal(
                     onPressed: () {
                       HapticService.destructive();
                       ref.read(uploadQueueProvider.notifier).cancel(localId!);
                     },
-                    style: TextButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 2,
-                      ),
-                      minimumSize: const Size(0, 28),
-                      foregroundColor: isMine
-                          ? scheme.onPrimary.withValues(alpha: 0.8)
-                          : scheme.onSurfaceVariant,
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size(0, 34),
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      shape: const StadiumBorder(),
+                      backgroundColor: scheme.surface.withValues(alpha: 0.55),
+                      foregroundColor: textColor,
                     ),
-                    child: const Text(
-                      'Отменить',
-                      style: TextStyle(fontSize: 12),
-                    ),
+                    child: Text(context.l10n.commonCancel),
                   ),
-                ],
               ],
             ),
           ] else if (isSending) ...[
@@ -757,17 +728,14 @@ extension _MessageBubbleMedia on MessageBubble {
             ClipRRect(
               borderRadius: BorderRadius.circular(4),
               child: AppLoadingIndicator(
-                value:
-                    (uploadTask?.stage == UploadStage.processing ||
-                        uploadTask?.stage == UploadStage.sendingMessage)
+                value: isBusyStage
                     ? null
-                    : (uploadTask?.stage == UploadStage.queued
+                    : (effectiveStage == UploadStage.queued
                           ? 0.0
                           : (p > 0.01 ? p : null)),
                 minHeight: 4,
-                backgroundColor: (isMine ? textColor : scheme.primary)
-                    .withValues(alpha: 0.2),
-                color: isMine ? textColor : scheme.primary,
+                backgroundColor: accentColor.withValues(alpha: 0.2),
+                color: accentColor,
               ),
             ),
           ],
@@ -787,7 +755,6 @@ extension _MessageBubbleMedia on MessageBubble {
     required Color bubbleColor,
     required Color textColor,
     required double radius,
-    required Map<String, String> headers,
   }) {
     final hasCaption = emoji == null && caption.trim().isNotEmpty;
     final visual =
@@ -837,7 +804,6 @@ extension _MessageBubbleMedia on MessageBubble {
         scheme: scheme,
         textTheme: textTheme,
         textColor: textColor,
-        headers: headers,
         chatId: chatId,
         wsClient: ref.watch(webSocketClientProvider),
         e2eeService: ref.watch(e2eeServiceProvider),
@@ -881,16 +847,18 @@ extension _MessageBubbleMedia on MessageBubble {
                             left: 6,
                             child: Align(
                               alignment: Alignment.bottomRight,
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 6,
-                                  vertical: 3,
+                              child: DecoratedBox(
+                                decoration: ShapeDecoration(
+                                  color: bubbleColor.withValues(alpha: 0.92),
+                                  shape: const StadiumBorder(),
                                 ),
-                                decoration: BoxDecoration(
-                                  color: bubbleColor.withValues(alpha: .94),
-                                  borderRadius: BorderRadius.circular(12),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 3,
+                                  ),
+                                  child: footer(),
                                 ),
-                                child: footer(),
                               ),
                             ),
                           ),

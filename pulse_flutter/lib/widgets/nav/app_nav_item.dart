@@ -81,12 +81,16 @@ class AppNavTapController {
 
 /// How a destination lays out its icon and label.
 enum AppNavItemLayout {
-  /// Icon above the label: the bottom bar on phones and the side rail.
+  /// Icon above the label: the standalone bottom bar on phones and the side rail.
   vertical,
 
   /// Icon beside the label, both inside the indicator: the bottom bar from
   /// 600 dp.
   horizontal,
+
+  /// M3 Expressive HorizontalFloatingToolbar pill: full-height `primaryContainer`
+  /// capsule with icon + label when selected, spacious icon-only when unselected.
+  floatingPill,
 }
 
 /// One destination of the bottom bar or the side rail.
@@ -169,7 +173,11 @@ class _AppNavItemState extends State<AppNavItem>
     super.dispose();
   }
 
-  Widget _withIndicator(ColorScheme scheme, {required Widget child}) {
+  Widget _withIndicator(
+    ColorScheme scheme, {
+    required Widget child,
+    bool primaryTone = false,
+  }) {
     return Stack(
       alignment: Alignment.center,
       // The unread badge hangs over the corner of the indicator.
@@ -181,12 +189,14 @@ class _AppNavItemState extends State<AppNavItem>
             child: AnimatedBuilder(
               animation: _spread,
               builder: (BuildContext context, Widget? pill) => Transform.scale(
-                scaleX: lerpDouble(0.5, 1, _spread.value),
+                scaleX: lerpDouble(primaryTone ? 0.72 : 0.5, 1, _spread.value),
                 child: pill,
               ),
               child: DecoratedBox(
                 decoration: ShapeDecoration(
-                  color: scheme.secondaryContainer,
+                  color: primaryTone
+                      ? scheme.primaryContainer
+                      : scheme.secondaryContainer,
                   shape: const StadiumBorder(),
                 ),
               ),
@@ -202,14 +212,19 @@ class _AppNavItemState extends State<AppNavItem>
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
     final ColorScheme scheme = theme.colorScheme;
+    final bool floatingPill = widget.layout == AppNavItemLayout.floatingPill;
     final bool horizontal = widget.layout == AppNavItemLayout.horizontal;
-    final Color iconColor = widget.selected
-        ? scheme.onSecondaryContainer
-        : scheme.onSurfaceVariant;
+    final Color iconColor = !widget.selected
+        ? scheme.onSurfaceVariant
+        : floatingPill
+        ? scheme.onPrimaryContainer
+        : scheme.onSecondaryContainer;
     // Under the icon the active label is `secondary`. Beside the icon it sits
     // on the indicator itself and takes the on-container tone to stay legible.
     final Color labelColor = !widget.selected
         ? scheme.onSurfaceVariant
+        : floatingPill
+        ? scheme.onPrimaryContainer
         : horizontal
         ? scheme.onSecondaryContainer
         : scheme.secondary;
@@ -221,7 +236,7 @@ class _AppNavItemState extends State<AppNavItem>
       color: iconColor,
       animate: widget.animate,
       duration: widget.duration,
-      size: AppNavMetrics.iconSize,
+      size: floatingPill ? 22 : AppNavMetrics.iconSize,
     );
     if (widget.destination.showsUnread) {
       icon = Stack(
@@ -229,8 +244,8 @@ class _AppNavItemState extends State<AppNavItem>
         children: <Widget>[
           icon,
           PositionedDirectional(
-            start: 14,
-            top: -4,
+            start: floatingPill ? 13 : 14,
+            top: -5,
             child: _NavUnreadBadge(animate: widget.animate),
           ),
         ],
@@ -238,22 +253,71 @@ class _AppNavItemState extends State<AppNavItem>
     }
     icon = M3PressScale(pressed: _pressed, scale: 0.9, child: icon);
 
+    final String labelText = widget.destination.label(context);
     final Widget label = AnimatedDefaultTextStyle(
       // One weight for both states: a bolder active label changes its width
       // and nudges the neighbours.
       style:
           (theme.textTheme.labelMedium ??
                   const TextStyle(fontSize: 12, height: 16 / 12))
-              .copyWith(color: labelColor),
+              .copyWith(
+                color: labelColor,
+                fontSize: floatingPill ? 13.5 : null,
+                fontWeight: floatingPill ? FontWeight.w700 : null,
+                letterSpacing: floatingPill ? -0.1 : null,
+              ),
       duration: widget.animate ? M3Durations.effectsDefault : Duration.zero,
       curve: M3SpringCurves.effectsDefault,
       maxLines: 1,
       softWrap: false,
       overflow: TextOverflow.ellipsis,
-      child: Text(widget.destination.label(context)),
+      child: Text(labelText),
     );
 
-    final Widget content = horizontal
+    final Widget content = floatingPill
+        ? _withIndicator(
+            scheme,
+            primaryTone: true,
+            child: Center(
+              child: Padding(
+                padding: EdgeInsets.symmetric(
+                  horizontal: widget.selected ? 12 : 4,
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    icon,
+                    Flexible(
+                      child: SizedBox(
+                        height: 20,
+                        child: ClipRect(
+                          child: SizeTransition(
+                            axis: Axis.horizontal,
+                            axisAlignment: 0.0,
+                            sizeFactor: _fade,
+                            child: FadeTransition(
+                              opacity: _fade,
+                              child: Padding(
+                                padding: const EdgeInsets.only(left: 7),
+                                child: Align(
+                                  alignment: Alignment.centerLeft,
+                                  widthFactor: 1,
+                                  child: label,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          )
+        : horizontal
         ? _withIndicator(
             scheme,
             child: Padding(
@@ -295,6 +359,7 @@ class _AppNavItemState extends State<AppNavItem>
       child: Semantics(
         button: true,
         selected: widget.selected,
+        label: floatingPill && !widget.selected ? labelText : null,
         child: Material(
           type: MaterialType.transparency,
           child: InkWell(
@@ -304,9 +369,11 @@ class _AppNavItemState extends State<AppNavItem>
                 setState(() => _pressed = value);
               }
             },
-            customBorder: const RoundedRectangleBorder(
-              borderRadius: BorderRadius.all(Radius.circular(16)),
-            ),
+            customBorder: floatingPill
+                ? const StadiumBorder()
+                : const RoundedRectangleBorder(
+                    borderRadius: BorderRadius.all(Radius.circular(16)),
+                  ),
             splashFactory: NoSplash.splashFactory,
             overlayColor: WidgetStateProperty.resolveWith<Color?>((
               Set<WidgetState> states,

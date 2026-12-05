@@ -53,7 +53,7 @@ class _M3RouteTabSwitcherState extends State<M3RouteTabSwitcher>
   double get _exitProgress => _exitStartOpacity == 0
       ? 1
       : 1 - _opacity.value / _exitStartOpacity;
-  double get _distance => widget.slideDistance ?? 32;
+  double get _distance => widget.slideDistance ?? 16;
   double get _offset => _phase == _Phase.incoming
       ? _slideStart * (1 - _opacity.value)
       : _phase == _Phase.outgoing
@@ -146,7 +146,7 @@ class _M3RouteTabSwitcherState extends State<M3RouteTabSwitcher>
     _opacity.stop();
     final remaining = outgoing ? _opacity.value : 1 - _opacity.value;
     final micros =
-        (_duration.inMicroseconds * (outgoing ? .35 : .65) * remaining).round();
+        (_duration.inMicroseconds * (outgoing ? .25 : .75) * remaining).round();
     try {
       await _opacity
           .animateTo(
@@ -200,7 +200,7 @@ class _M3RouteTabSwitcherState extends State<M3RouteTabSwitcher>
             key: ValueKey(i),
             offstage: i != _visible,
             child: TickerMode(
-              enabled: i == widget.index && _phase == _Phase.idle,
+              enabled: i == _visible,
               child: ExcludeFocus(
                 excluding: i != widget.index || _phase != _Phase.idle,
                 child: ExcludeSemantics(

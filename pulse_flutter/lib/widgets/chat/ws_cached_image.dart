@@ -204,28 +204,31 @@ class _WsCachedImageState extends ConsumerState<WsCachedImage> {
           child: Container(
             width: widget.width ?? double.infinity,
             height: widget.height ?? 180,
-            decoration: BoxDecoration(
+            decoration: ShapeDecoration(
               color: scheme.surfaceContainerLow,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(
-                color: scheme.outlineVariant.withValues(alpha: 0.20),
+              shape: RoundedSuperellipseBorder(
+                borderRadius: BorderRadius.circular(16),
               ),
             ),
             child: Center(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
-                  Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
+                  DecoratedBox(
+                    decoration: ShapeDecoration(
                       color: scheme.primaryContainer,
-                      borderRadius: BorderRadius.circular(14),
+                      shape: RoundedSuperellipseBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
                     ),
-                    child: Icon(
-                      Icons.download_rounded,
-                      color: scheme.onPrimaryContainer,
-                      size: 22,
+                    child: SizedBox(
+                      width: 44,
+                      height: 44,
+                      child: Icon(
+                        Icons.download_rounded,
+                        color: scheme.onPrimaryContainer,
+                        size: 22,
+                      ),
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -253,13 +256,15 @@ class _WsCachedImageState extends ConsumerState<WsCachedImage> {
     }
 
     if (_error != null || _bytes == null) {
+      final bool isUnavailable =
+          _error != null && WsMediaFetcher.isUnavailableHttpError(_error!);
       return widget.errorWidget?.call(context, _error ?? 'Unknown error') ??
           MediaErrorIllustration(
             width: widget.width ?? double.infinity,
             height: widget.height ?? 160,
-            message: _error != null
-                ? context.l10n.sharedMediaDownloadError
-                : context.l10n.sharedMediaUnavailable,
+            message: (_error == null || isUnavailable)
+                ? context.l10n.sharedMediaUnavailable
+                : context.l10n.sharedMediaDownloadError,
           );
     }
 

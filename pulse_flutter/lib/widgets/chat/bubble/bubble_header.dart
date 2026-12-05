@@ -36,27 +36,26 @@ class MessageBubbleHeader extends ConsumerWidget {
   final ColorScheme scheme;
   final TextTheme textTheme;
 
-  /// Whether the sender name is drawn above the bubble. Consecutive group
-  /// messages from the same sender hide the repeated name but keep badges.
+  /// Whether the sender name is drawn above the bubble. Only the top bubble of
+  /// a consecutive group sender run displays the name, avatar, and badges.
   final bool showSenderName;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final bool hasSenderName =
         showSenderName && (senderDisplayName ?? '').trim().isNotEmpty;
-    if (isMine || (!hasSenderName && visibleBadges.isEmpty)) {
+    if (isMine || !hasSenderName) {
       return const SizedBox.shrink();
     }
     return Padding(
-      padding: const EdgeInsets.only(bottom: 4),
+      padding: const EdgeInsets.only(bottom: 5),
       child: Wrap(
         crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: 4,
+        spacing: 5,
         runSpacing: 4,
         children: <Widget>[
           if (senderAvatarUrl != null && senderAvatarUrl!.isNotEmpty)
-            ClipRRect(
-              borderRadius: BorderRadius.circular(10),
+            ClipOval(
               child: CachedNetworkImage(
                 imageUrl: ApiConstants.resolve(senderAvatarUrl),
                 cacheKey: accountScopedAvatarCacheKey(
@@ -64,21 +63,20 @@ class MessageBubbleHeader extends ConsumerWidget {
                   ref.watch(authProvider.select((s) => s.session?.userId)),
                 ),
                 httpHeaders: cachedAuthHeaders(senderAvatarUrl),
-                width: 16,
-                height: 16,
-                memCacheWidth: 32,
+                width: 17,
+                height: 17,
+                memCacheWidth: 34,
                 fit: BoxFit.cover,
                 errorWidget: (_, _, _) => const SizedBox.shrink(),
               ),
             ),
-          if (hasSenderName)
-            Text(
-              senderDisplayName!,
-              style: textTheme.labelSmall?.copyWith(
-                fontWeight: FontWeight.w800,
-                color: AppColors.avatarColorFor(senderDisplayName!, scheme),
-              ),
+          Text(
+            senderDisplayName!,
+            style: textTheme.labelSmall?.copyWith(
+              fontWeight: FontWeight.w800,
+              color: AppColors.avatarColorFor(senderDisplayName!, scheme),
             ),
+          ),
           ...visibleBadges.map(
             (ApiBadge badge) => BadgeChip(
               id: badge.id,

@@ -89,6 +89,7 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
   MediaPlaybackSource? _playbackSource;
   ChewieController? _chewieController;
   bool _initialized = false;
+  bool _videoUnavailable = false;
 
   late final bool _hasPlaylist =
       widget.playlist != null && widget.playlist!.isNotEmpty;
@@ -205,6 +206,11 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
 
   Future<void> _initMedia() async {
     if (widget.mediaType == MediaType.video) {
+      if (WsMediaFetcher.isMediaKnownUnavailable(widget.url)) {
+        _videoUnavailable = true;
+        if (mounted) setState(() => _initialized = true);
+        return;
+      }
       try {
         final source = await WsMediaFetcher.acquirePlaybackSource(
           filePath: widget.url,
@@ -238,7 +244,12 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
             DeviceOrientation.landscapeRight,
           ],
         );
-      } catch (_) {}
+      } catch (e) {
+        if (WsMediaFetcher.isUnavailableHttpError(e) ||
+            WsMediaFetcher.isMediaKnownUnavailable(widget.url)) {
+          _videoUnavailable = true;
+        }
+      }
     }
     if (mounted) setState(() => _initialized = true);
   }
@@ -436,6 +447,9 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
 
   Widget _buildVideoPlayer(ColorScheme scheme) {
     if (_initialized && _chewieController == null) {
+      if (_videoUnavailable) {
+        return _buildUnavailableVideoView(context, scheme);
+      }
       return _buildFallback(scheme, _playlistItems[_currentIndex]);
     }
     if (!_initialized) {
@@ -574,6 +588,7 @@ class _InlineVideoPlayerState extends ConsumerState<_InlineVideoPlayer> {
   MediaPlaybackSource? _playbackSource;
   ChewieController? _chewieController;
   bool _initialized = false;
+  bool _unavailable = false;
 
   @override
   void initState() {
@@ -594,6 +609,11 @@ class _InlineVideoPlayerState extends ConsumerState<_InlineVideoPlayer> {
   }
 
   Future<void> _init() async {
+    if (WsMediaFetcher.isMediaKnownUnavailable(widget.url)) {
+      _unavailable = true;
+      if (mounted) setState(() => _initialized = true);
+      return;
+    }
     try {
       final source = await WsMediaFetcher.acquirePlaybackSource(
         filePath: widget.url,
@@ -620,7 +640,12 @@ class _InlineVideoPlayerState extends ConsumerState<_InlineVideoPlayer> {
         placeholder: const AppLoadingIndicator(size: 32),
         allowedScreenSleep: false,
       );
-    } catch (_) {}
+    } catch (e) {
+      if (WsMediaFetcher.isUnavailableHttpError(e) ||
+          WsMediaFetcher.isMediaKnownUnavailable(widget.url)) {
+        _unavailable = true;
+      }
+    }
     if (mounted) setState(() => _initialized = true);
   }
 
@@ -639,6 +664,12 @@ class _InlineVideoPlayerState extends ConsumerState<_InlineVideoPlayer> {
   @override
   Widget build(BuildContext context) {
     if (_initialized && _chewieController == null) {
+      if (_unavailable) {
+        return _buildUnavailableVideoView(
+          context,
+          Theme.of(context).colorScheme,
+        );
+      }
       return Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(context.l10n.mediaViewerCannotPreview)));
     }
     if (!_initialized) {
@@ -646,6 +677,53 @@ class _InlineVideoPlayerState extends ConsumerState<_InlineVideoPlayer> {
     }
     return Center(child: Chewie(controller: _chewieController!));
   }
+}
+
+Widget _buildUnavailableVideoView(BuildContext context, ColorScheme scheme) {
+  final TextTheme textTheme = Theme.of(context).textTheme;
+  return Center(
+    child: Padding(
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          DecoratedBox(
+            decoration: ShapeDecoration(
+              color: scheme.surfaceContainerHigh,
+              shape: RoundedSuperellipseBorder(
+                borderRadius: BorderRadius.circular(20),
+              ),
+            ),
+            child: SizedBox.square(
+              dimension: 64,
+              child: Icon(
+                Icons.cloud_off_rounded,
+                size: 32,
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+          Text(
+            context.l10n.chatVideoUnavailable,
+            textAlign: TextAlign.center,
+            style: textTheme.titleMedium?.copyWith(
+              color: scheme.onSurface,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            context.l10n.chatMediaRetentionExpired,
+            textAlign: TextAlign.center,
+            style: textTheme.bodyMedium?.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 /// Fetches fullscreen media through the authenticated `/api/files/download`

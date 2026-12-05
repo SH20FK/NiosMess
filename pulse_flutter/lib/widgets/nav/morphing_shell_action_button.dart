@@ -44,9 +44,9 @@ class _MorphingShellActionButtonState
   bool _pressed = false;
 
   double get _cornerRadius => switch (widget.currentIndex) {
-    1 => 28.0,
-    2 => 14.0,
-    _ => 18.0,
+    1 => 30.0,
+    2 => 16.0,
+    _ => 20.0,
   };
 
   IconData get _icon => switch (widget.currentIndex) {
@@ -167,8 +167,8 @@ class _MorphingShellActionButtonState
             child: AnimatedContainer(
               duration: animate ? M3Durations.spatialFast : Duration.zero,
               curve: M3SpringCurves.spatialFast,
-              width: 56,
-              height: 56,
+              width: 60,
+              height: 60,
               decoration: ShapeDecoration(
                 color: scheme.primary,
                 shape: RoundedSuperellipseBorder(

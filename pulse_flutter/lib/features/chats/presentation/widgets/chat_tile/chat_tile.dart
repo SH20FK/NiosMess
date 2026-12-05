@@ -80,6 +80,7 @@ class ChatTile extends StatefulWidget {
     this.statusEmoji,
     this.draftLabel,
     this.chatId,
+    this.borderRadius,
     super.key,
   });
 
@@ -159,6 +160,7 @@ class ChatTile extends StatefulWidget {
   final ApiStatusEmoji? statusEmoji;
   final String? draftLabel;
   final int? chatId;
+  final BorderRadius? borderRadius;
 
   @override
   State<ChatTile> createState() => _ChatTileState();
@@ -235,8 +237,10 @@ class _ChatTileState extends State<ChatTile> {
     final TextTheme textTheme = Theme.of(context).textTheme;
     final ColorScheme scheme = Theme.of(context).colorScheme;
     final ApiBadge? statusBadge = _resolveStatusBadge(widget.partnerBadges);
-    // Same user-tunable radius as the swipe backdrop behind the row.
-    final BorderRadius rowRadius = AppRadii.of(context).lgRadius;
+    // Same user-tunable radius as the swipe backdrop behind the row, unless
+    // overridden by an asymmetric M3E Contained List group.
+    final BorderRadius rowRadius =
+        widget.borderRadius ?? AppRadii.of(context).lgRadius;
 
     final bool hasUnread = widget.unreadCount > 0 || widget.markedUnread;
     final bool reduceMotion = context.reduceMotion;
@@ -397,7 +401,7 @@ class _ChatTileState extends State<ChatTile> {
                   children: <Widget>[
                     Padding(
                       padding: EdgeInsets.symmetric(
-                        horizontal: 12,
+                        horizontal: 14,
                         vertical: vertical,
                       ),
                       child: Row(

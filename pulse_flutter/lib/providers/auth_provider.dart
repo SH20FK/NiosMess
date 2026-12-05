@@ -8,6 +8,7 @@ import 'package:pulse_flutter/services/encrypted_draft_sync.dart';
 import 'package:pulse_flutter/services/live_location_service.dart';
 import 'package:pulse_flutter/providers/secret_chat_provider.dart';
 import 'package:pulse_flutter/core/storage/encrypted_message_cache.dart';
+import 'package:pulse_flutter/core/storage/chat_media_cache.dart';
 import 'package:pulse_flutter/services/e2ee_service.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -656,6 +657,10 @@ class AuthNotifier extends Notifier<AuthState> {
         if (ref.mounted) ref.read(webSocketClientProvider).disconnect();
       });
       await attempt(_clearSessionStorage);
+      await attempt(() async {
+        if (ref.mounted) ref.read(e2eeServiceProvider).clearMemorySessions();
+      });
+      await attempt(ChatMediaCache.clearAll);
       await attempt(() async {
         if (ref.mounted) await ref.read(cacheServiceProvider).clearAll();
       });

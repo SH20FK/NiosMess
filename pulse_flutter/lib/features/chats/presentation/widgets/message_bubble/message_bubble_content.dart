@@ -11,7 +11,7 @@ extension _MessageBubbleContent on MessageBubble {
     return ForwardedPayload(sender: sender, body: body);
   }
 
-  Widget _buildInlineKeyboard(ColorScheme scheme, TextTheme textTheme) {
+  Widget _buildInlineKeyboard() {
     return InlineKeyboardView(
       replyMarkup: replyMarkup!,
       isMine: isMine,
@@ -80,7 +80,11 @@ extension _MessageBubbleContent on MessageBubble {
     }
 
     final bool isSingleLineShort =
-        !forceStackedFooter && !text.contains('\n') && text.trim().length <= 26;
+        !forceStackedFooter &&
+        location == null &&
+        interactive?.isDocument != true &&
+        !text.contains('\n') &&
+        text.trim().length <= 26;
 
     if (isSingleLineShort) {
       return Row(

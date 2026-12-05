@@ -124,11 +124,13 @@ extension _ChatInputButtons on _ChatInputBarState {
           curve: M3SpringCurves.effectsDefault,
           width: 48,
           height: 48,
-          decoration: BoxDecoration(
+          decoration: ShapeDecoration(
             color: videoMode
                 ? scheme.tertiaryContainer
                 : scheme.secondaryContainer,
-            borderRadius: BorderRadius.circular(videoMode ? 16 : 24),
+            shape: RoundedSuperellipseBorder(
+              borderRadius: BorderRadius.circular(videoMode ? 16 : 24),
+            ),
           ),
           child: M3SpringSwitcher(
             type: M3SwitcherType.scale,
@@ -210,19 +212,21 @@ extension _ChatInputButtons on _ChatInputBarState {
 
   // ── Send / Commit edit button ──
   Widget _buildSendButton(ColorScheme scheme) {
+    final bool isEditing = widget.editingMessageId != null;
     return AnimatedSwitcher(
       duration: context.reduceMotion
           ? Duration.zero
           : M3Durations.short4,
       transitionBuilder: _iconSwapTransition,
-      child: TouchContainer(
-        key: ValueKey<bool>(widget.editingMessageId != null),
-        borderRadius: AppRadii.fullRadius,
-        onTap: widget.editingMessageId != null
-            ? widget.onCommitEdit
-            : widget.onSend,
+      child: _ExpressiveComposerAction(
+        key: ValueKey<bool>(isEditing),
+        backgroundColor: scheme.primary,
+        foregroundColor: scheme.onPrimary,
+        restingRadius: 20,
+        pressedRadius: 14,
+        onTap: isEditing ? widget.onCommitEdit : widget.onSend,
         onLongPress:
-            widget.editingMessageId != null ||
+            isEditing ||
                 widget.chatId == null ||
                 widget.uploadingMedia ||
                 ref.read(chatByIdProvider(widget.chatId!))?.isSecret == true
@@ -252,30 +256,75 @@ extension _ChatInputButtons on _ChatInputBarState {
                   widget.onClearReply();
                 }
               },
-        child: Container(
-          width: 48,
-          height: 48,
-          decoration: BoxDecoration(
-            color: scheme.primary,
-            borderRadius: BorderRadius.circular(18),
-          ),
-          child: AnimatedSwitcher(
-            duration: context.reduceMotion
-                ? Duration.zero
-                : M3Durations.short4,
-            transitionBuilder: _iconSwapTransition,
-            child: Icon(
-              widget.editingMessageId != null
-                  ? Icons.check_rounded
-                  : Icons.arrow_upward_rounded,
-              key: ValueKey<bool>(widget.editingMessageId != null),
-              color: scheme.onPrimary,
-              size: 22,
-            ),
+        child: AnimatedSwitcher(
+          duration: context.reduceMotion
+              ? Duration.zero
+              : M3Durations.short4,
+          transitionBuilder: _iconSwapTransition,
+          child: Icon(
+            isEditing ? Icons.check_rounded : Icons.arrow_upward_rounded,
+            key: ValueKey<bool>(isEditing),
+            color: scheme.onPrimary,
+            size: 22,
           ),
         ),
       ),
     );
   }
+}
 
+class _ExpressiveComposerAction extends StatefulWidget {
+  const _ExpressiveComposerAction({
+    required this.backgroundColor,
+    required this.foregroundColor,
+    required this.restingRadius,
+    required this.pressedRadius,
+    required this.onTap,
+    required this.onLongPress,
+    required this.child,
+    super.key,
+  });
+
+  final Color backgroundColor;
+  final Color foregroundColor;
+  final double restingRadius;
+  final double pressedRadius;
+  final VoidCallback onTap;
+  final VoidCallback? onLongPress;
+  final Widget child;
+
+  @override
+  State<_ExpressiveComposerAction> createState() =>
+      _ExpressiveComposerActionState();
+}
+
+class _ExpressiveComposerActionState extends State<_ExpressiveComposerAction> {
+  bool _pressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final double radius = _pressed ? widget.pressedRadius : widget.restingRadius;
+    return M3PressScale(
+      pressed: _pressed,
+      scale: 0.94,
+      child: Material(
+        color: widget.backgroundColor,
+        shape: RoundedSuperellipseBorder(
+          borderRadius: BorderRadius.circular(radius),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onHighlightChanged: (bool highlighted) {
+            if (_pressed != highlighted && mounted) {
+              setState(() => _pressed = highlighted);
+            }
+          },
+          onTap: widget.onTap,
+          onLongPress: widget.onLongPress,
+          splashColor: widget.foregroundColor.withValues(alpha: 0.16),
+          child: SizedBox(width: 48, height: 48, child: Center(child: widget.child)),
+        ),
+      ),
+    );
+  }
 }

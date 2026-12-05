@@ -10,6 +10,7 @@ import 'package:pulse_flutter/core/media/media_playback_source.dart';
 import 'package:pulse_flutter/core/media/media_playback_visibility.dart';
 import 'package:pulse_flutter/core/network/ws_media_fetcher.dart';
 import 'package:pulse_flutter/core/performance/adaptive_performance_provider.dart';
+import 'package:pulse_flutter/core/theme/app_typography.dart';
 import 'package:pulse_flutter/core/utils/file_type_detector.dart';
 import 'package:pulse_flutter/models/settings/auto_download.dart';
 import 'package:pulse_flutter/providers/connectivity_provider.dart';
@@ -27,6 +28,7 @@ class VideoMessagePreview extends ConsumerStatefulWidget {
     this.duration,
     this.name,
     this.heroTag,
+    this.borderRadius = 16.0,
     this.onOpen,
     this.onLongPress,
     super.key,
@@ -38,6 +40,7 @@ class VideoMessagePreview extends ConsumerStatefulWidget {
   /// instead of the video appearing out of nowhere.
   final String? heroTag;
   final int? duration;
+  final double borderRadius;
   final VoidCallback? onOpen, onLongPress;
   @override
   ConsumerState<VideoMessagePreview> createState() =>
@@ -63,11 +66,38 @@ class _PreviewLease {
 
 class _VideoMessagePreviewState extends ConsumerState<VideoMessagePreview> {
   _PreviewLease? _lease;
+  StreamSubscription<(String, bool)>? _availabilitySub;
   bool _visible = false,
       _attempted = false,
       _loading = false,
+      _failed = false,
+      _unavailable = false,
       _disposing = false;
   int _generation = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _unavailable = WsMediaFetcher.isMediaKnownUnavailable(widget.url);
+    _availabilitySub = WsMediaFetcher.availabilityChanges.listen((event) {
+      if (!mounted || event.$1 != WsMediaFetcher.mediaIdentity(widget.url)) {
+        return;
+      }
+      final bool isMissing =
+          !event.$2 && WsMediaFetcher.isMediaKnownUnavailable(widget.url);
+      if (event.$2 && (_unavailable || _failed)) {
+        setState(() {
+          _unavailable = false;
+          _failed = false;
+        });
+      } else if (isMissing && !_unavailable) {
+        setState(() {
+          _unavailable = true;
+          _loading = false;
+        });
+      }
+    });
+  }
 
   void _visibility(bool visible) {
     _visible = visible;
@@ -96,10 +126,16 @@ class _VideoMessagePreviewState extends ConsumerState<VideoMessagePreview> {
     if (!mounted ||
         !_visible ||
         _attempted ||
+        _unavailable ||
         !ref.read(autoDownloadAllowedProvider(AutoDownloadMediaType.video))) {
       return;
     }
     _attempted = true;
+    if (_failed && mounted) {
+      setState(() => _failed = false);
+    } else {
+      _failed = false;
+    }
     final generation = _generation;
     final lease = _PreviewLease();
     _lease = lease;
@@ -156,10 +192,22 @@ class _VideoMessagePreviewState extends ConsumerState<VideoMessagePreview> {
       if (mounted && generation == _generation && identical(_lease, lease)) {
         setState(() => _loading = false);
       }
-    } catch (_) {
-      if (granted) await pool.release(lease);
-      if (mounted && generation == _generation && identical(_lease, lease)) {
-        setState(() => _loading = false);
+    } catch (e) {
+      final bool stillCurrent =
+          mounted && generation == _generation && identical(_lease, lease);
+      final bool isUnavailable = WsMediaFetcher.isUnavailableHttpError(e) ||
+          WsMediaFetcher.isMediaKnownUnavailable(widget.url);
+      if (granted) {
+        await pool.release(lease);
+      } else if (identical(_lease, lease)) {
+        _lease = null;
+      }
+      if (stillCurrent && mounted) {
+        setState(() {
+          _loading = false;
+          _failed = !isUnavailable;
+          _unavailable = isUnavailable;
+        });
       }
     }
   }
@@ -170,6 +218,8 @@ class _VideoMessagePreviewState extends ConsumerState<VideoMessagePreview> {
     if (oldWidget.url != widget.url || oldWidget.fileKey != widget.fileKey) {
       _generation++;
       _attempted = false;
+      _failed = false;
+      _unavailable = WsMediaFetcher.isMediaKnownUnavailable(widget.url);
       final lease = _lease;
       unawaited(() async {
         if (lease != null) {
@@ -185,6 +235,7 @@ class _VideoMessagePreviewState extends ConsumerState<VideoMessagePreview> {
     _disposing = true;
     _visible = false;
     _generation++;
+    unawaited(_availabilitySub?.cancel());
     final lease = _lease;
     if (lease != null) {
       unawaited(AnimatedMediaControllerPool.instance.release(lease));
@@ -195,24 +246,43 @@ class _VideoMessagePreviewState extends ConsumerState<VideoMessagePreview> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
     final controller = _lease?.controller;
     final ready = controller?.value.isInitialized == true;
+    final autoAllowed = ref.watch(
+      autoDownloadAllowedProvider(AutoDownloadMediaType.video),
+    );
     final duration =
         widget.duration ??
         (ready ? controller!.value.duration.inSeconds : null);
+    final bool showUnavailable = !ready && _unavailable;
+    final IconData badgeIcon = _failed
+        ? Icons.refresh_rounded
+        : (!ready && !autoAllowed
+            ? Icons.download_rounded
+            : Icons.play_arrow_rounded);
+    final Color badgeColor = _failed ? scheme.error : scheme.onSurface;
     return MediaPlaybackVisibility(
       onChanged: _visibility,
       child: Semantics(
-        label: context.l10n.videoPreview,
-        button: true,
+        label: showUnavailable
+            ? context.l10n.chatVideoUnavailable
+            : context.l10n.videoPreview,
+        button: !showUnavailable,
         child: Tooltip(
-          message: widget.name ?? context.l10n.videoPreview,
+          message: showUnavailable
+              ? context.l10n.chatVideoUnavailable
+              : (widget.name ?? context.l10n.videoPreview),
           child: MediaHero(
-            tag: widget.heroTag,
+            tag: showUnavailable ? null : widget.heroTag,
             child: Material(
-              color: scheme.surfaceContainerHighest,
+              color: scheme.surfaceContainerHigh,
+              shape: RoundedSuperellipseBorder(
+                borderRadius: BorderRadius.circular(widget.borderRadius),
+              ),
+              clipBehavior: widget.borderRadius > 0 ? Clip.antiAlias : Clip.none,
               child: InkWell(
-                onTap: widget.onOpen,
+                onTap: showUnavailable ? null : widget.onOpen,
                 onLongPress: widget.onLongPress,
                 child: AspectRatio(
                   aspectRatio: 16 / 10,
@@ -227,48 +297,117 @@ class _VideoMessagePreviewState extends ConsumerState<VideoMessagePreview> {
                             height: controller.value.size.height,
                             child: VideoPlayer(controller),
                           ),
-                        ),
-                      Center(
-                        child: Material(
-                          color: scheme.surfaceContainerHigh.withValues(
-                            alpha: .94,
+                        )
+                      else
+                        DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                              colors: [
+                                scheme.surfaceContainerHighest,
+                                scheme.surfaceContainerHigh,
+                              ],
+                            ),
                           ),
-                          shape: const CircleBorder(),
-                          child: SizedBox.square(
-                            dimension: 56,
-                            child: _loading
-                                ? const Padding(
-                                    padding: EdgeInsets.all(16),
-                                    child: AppLoadingIndicator(size: 24),
-                                  )
-                                : Icon(
-                                    Icons.play_arrow_rounded,
-                                    size: 32,
-                                    color: scheme.onSurface,
+                        ),
+                      if (showUnavailable)
+                        Center(
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 16),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                DecoratedBox(
+                                  decoration: ShapeDecoration(
+                                    color: scheme.surface.withValues(
+                                      alpha: 0.90,
+                                    ),
+                                    shape: RoundedSuperellipseBorder(
+                                      borderRadius: BorderRadius.circular(14),
+                                    ),
                                   ),
+                                  child: SizedBox.square(
+                                    dimension: 44,
+                                    child: Icon(
+                                      Icons.cloud_off_rounded,
+                                      size: 22,
+                                      color: scheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                                Text(
+                                  context.l10n.chatVideoUnavailable,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  textAlign: TextAlign.center,
+                                  style: textTheme.labelLarge?.copyWith(
+                                    color: scheme.onSurface,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  context.l10n.chatMediaRetentionExpired,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  textAlign: TextAlign.center,
+                                  style: textTheme.labelSmall?.copyWith(
+                                    color: scheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        )
+                      else
+                        Center(
+                          child: Material(
+                            color: scheme.surface.withValues(alpha: 0.90),
+                            shape: const CircleBorder(),
+                            child: SizedBox.square(
+                              dimension: 54,
+                              child: _loading
+                                  ? const Padding(
+                                      padding: EdgeInsets.all(15),
+                                      child: AppLoadingIndicator(size: 24),
+                                    )
+                                  : Icon(
+                                      badgeIcon,
+                                      size: _failed || !autoAllowed ? 26 : 32,
+                                      color: badgeColor,
+                                    ),
+                            ),
                           ),
                         ),
-                      ),
                       if (duration != null && duration > 0)
                         Positioned(
                           left: 8,
                           top: 8,
                           child: DecoratedBox(
-                            decoration: BoxDecoration(
+                            decoration: ShapeDecoration(
                               color: scheme.surfaceContainerHigh.withValues(
-                                alpha: .94,
+                                alpha: 0.92,
                               ),
-                              borderRadius: BorderRadius.circular(12),
+                              shape: const StadiumBorder(),
                             ),
                             child: Padding(
                               padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
+                                horizontal: 9,
                                 vertical: 4,
                               ),
                               child: Text(
                                 FileTypeDetector.formatDuration(duration),
-                                style: Theme.of(context).textTheme.labelSmall
-                                    ?.copyWith(color: scheme.onSurface),
+                                style: AppTypography.tabular(
+                                  textTheme.labelSmall ??
+                                      const TextStyle(fontSize: 11),
+                                ).copyWith(
+                                  color: showUnavailable
+                                      ? scheme.onSurfaceVariant
+                                      : scheme.onSurface,
+                                  fontWeight: FontWeight.w600,
+                                ),
                               ),
                             ),
                           ),

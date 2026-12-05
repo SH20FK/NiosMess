@@ -108,7 +108,7 @@ void main() {
       expect(find.text('999+'), findsNothing);
     });
 
-    testWidgets('bar is 64 dp tall with a 16 dp title column and w700 title', (
+    testWidgets('bar is 64 dp tall with a 16 dp title column and w800 title', (
       tester,
     ) async {
       await tester.pumpWidget(
@@ -123,9 +123,10 @@ void main() {
       expect(tester.getTopLeft(find.text('Чаты')).dx, 16);
       expect(
         tester.widget<Text>(find.text('Чаты')).style?.fontWeight,
-        FontWeight.w700,
+        FontWeight.w800,
       );
-      // 24 dp glyph inside a 48 dp target, 4 dp gutter -> 16 dp right inset.
+      // 21 dp glyph inside a 40 dp tonal circle (48 dp padded hit target),
+      // 12 dp trailing spacer + 4 dp outer button padding -> 25.5 dp glyph inset.
       final people = find.byKey(const ValueKey<String>('inbox-people'));
       expect(tester.getSize(people), const Size(48, 48));
       final peopleGlyph = find.descendant(
@@ -134,8 +135,11 @@ void main() {
       );
       final double screenWidth =
           tester.view.physicalSize.width / tester.view.devicePixelRatio;
-      expect(tester.getSize(peopleGlyph), const Size(24, 24));
-      expect(screenWidth - tester.getTopRight(peopleGlyph).dx, 16);
+      expect(tester.getSize(peopleGlyph), const Size(21, 21));
+      expect(
+        screenWidth - tester.getTopRight(peopleGlyph).dx,
+        closeTo(25.5, 0.1),
+      );
       // Settings has its own tab: the header does not repeat it.
       expect(
         find.byKey(const ValueKey('inbox-profile-settings')),

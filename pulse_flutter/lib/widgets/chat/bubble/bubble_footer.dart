@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:pulse_flutter/core/motion/m3_motion.dart';
 import 'package:pulse_flutter/core/localization/l10n.dart';
 import 'package:pulse_flutter/core/motion/m3_spring_constants.dart';
+import 'package:pulse_flutter/core/theme/app_typography.dart';
+import 'package:pulse_flutter/core/utils/haptic_service.dart';
 
 class MessageBubbleFooter extends StatelessWidget {
   const MessageBubbleFooter({
@@ -78,44 +80,66 @@ class MessageBubbleFooter extends StatelessWidget {
         if (isEdited)
           Text(
             context.l10n.chatEdited,
-            style: textTheme.labelSmall?.copyWith(
-              fontSize: 11,
-              color: footerTextColor,
-            ),
+            style: textTheme.labelSmall?.copyWith(color: footerTextColor),
           ),
         if (isEdited) const SizedBox(width: 4),
         if (meshDeliveryStatus != null) ...[
-          Text(meshDeliveryStatus!, style: textTheme.labelSmall?.copyWith(fontSize: 10, color: footerTextColor)),
+          Text(
+            meshDeliveryStatus!,
+            style: textTheme.labelSmall?.copyWith(
+              color: footerTextColor,
+              fontSize: 10,
+            ),
+          ),
           const SizedBox(width: 4),
         ],
         Text(
           formattedTime,
-          style: textTheme.labelSmall?.copyWith(
-            fontSize: 11,
-            color: footerTextColor,
-            fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
-          ),
+          style: AppTypography.tabular(
+            textTheme.labelSmall ?? const TextStyle(fontSize: 11),
+          ).copyWith(color: footerTextColor),
         ),
         if (isMine && !isDeleted) ...<Widget>[
-          const SizedBox(width: 3),
+          const SizedBox(width: 4),
           if (isFailed)
             onRetrySend == null
                 ? Text(
                     context.l10n.inboxSendFailed,
                     style: textTheme.labelSmall?.copyWith(color: scheme.error),
                   )
-                : TextButton.icon(
-                    onPressed: onRetrySend,
-                    icon: Icon(
-                      Icons.refresh_rounded,
-                      size: 16,
-                      color: scheme.error,
-                    ),
-                    label: Text(context.l10n.secretRetry),
-                    style: TextButton.styleFrom(
-                      foregroundColor: scheme.error,
-                      minimumSize: const Size(48, 48),
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                : Material(
+                    color: scheme.errorContainer,
+                    shape: const StadiumBorder(),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: () {
+                        HapticService.tap();
+                        onRetrySend!();
+                      },
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 7,
+                          vertical: 2,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: <Widget>[
+                            Icon(
+                              Icons.refresh_rounded,
+                              size: 13,
+                              color: scheme.onErrorContainer,
+                            ),
+                            const SizedBox(width: 3),
+                            Text(
+                              context.l10n.secretRetry,
+                              style: textTheme.labelSmall?.copyWith(
+                                color: scheme.onErrorContainer,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
                   )
           else
@@ -216,11 +240,10 @@ class SelfDestructCountdownPill extends StatelessWidget {
               );
               return Text(
                 _formatRemaining(diff),
-                style: TextStyle(
-                  fontSize: 10,
-                  fontWeight: FontWeight.w700,
-                  color: color,
-                ),
+                style: AppTypography.tabular(
+                  Theme.of(context).textTheme.labelSmall ??
+                      const TextStyle(fontSize: 10),
+                ).copyWith(fontWeight: FontWeight.w700, color: color),
               );
             },
           ),

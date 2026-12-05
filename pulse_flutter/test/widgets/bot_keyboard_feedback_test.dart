@@ -8,6 +8,7 @@ import 'package:pulse_flutter/providers/ui_settings_provider.dart';
 import 'package:pulse_flutter/widgets/chat/inline_keyboard_view.dart';
 import 'package:pulse_flutter/widgets/chat/chat_detail_app_bar.dart';
 import 'package:pulse_flutter/features/chats/presentation/widgets/chat_input/chat_input_bar.dart';
+import 'package:pulse_flutter/widgets/m3_file_picker_bottom_sheet.dart';
 import 'package:pulse_flutter/widgets/pulse_loading_indicator.dart';
 import 'package:pulse_flutter/services/ordinary_e2ee/ordinary_e2ee_service.dart';
 
@@ -176,10 +177,14 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     },
   );
-  testWidgets('interactive creation is discoverable in the chat header menu', (
+  testWidgets('chat header omits overflow menu and attachments host creation tools', (
     tester,
   ) async {
-    String? selected;
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
     await tester.pumpWidget(
       app(
         SizedBox(
@@ -191,18 +196,104 @@ void main() {
             headerIcon: Icons.groups_rounded,
             typingSubtitle: const Text('Участники'),
             onBack: () {},
-            onCreateInteractive: (kind) => selected = kind,
           ),
         ),
       ),
     );
-    await tester.tap(find.byIcon(Icons.more_vert_rounded));
+    expect(find.byIcon(Icons.more_vert_rounded), findsNothing);
+    expect(tester.takeException(), isNull);
+
+    String? selected;
+    var locationTapped = 0;
+    var scheduledTapped = 0;
+    await tester.pumpWidget(
+      app(
+        Builder(
+          builder: (context) => ElevatedButton(
+            onPressed: () {
+              showM3FilePicker(
+                context,
+                onOpenInteractive: (kind) => selected = kind,
+                onShareLocation: () => locationTapped++,
+                onScheduledMessages: () => scheduledTapped++,
+              );
+            },
+            child: const Text('Open'),
+          ),
+        ),
+        scale: 2,
+      ),
+    );
+    await tester.tap(find.text('Open'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(SubmenuButton, 'Создать'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(MenuItemButton, 'Опрос'));
+
+    expect(find.text('Опрос'), findsOneWidget);
+    expect(find.text('Геопозиция'), findsOneWidget);
+    expect(find.text('Отложенные'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await tester.ensureVisible(find.text('Опрос'));
+    await tester.tap(find.text('Опрос'));
     await tester.pumpAndSettle();
     expect(selected, 'poll');
+    expect(locationTapped, 0);
+    expect(scheduledTapped, 0);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'unified attachment sheet opens interactive and location views inline',
+    (tester) async {
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      Duration? sharedDuration;
+      await tester.pumpWidget(
+        app(
+          Builder(
+            builder: (context) => ElevatedButton(
+              onPressed: () {
+                showM3FilePicker(
+                  context,
+                  onSubmitInteractive: (_) async {},
+                  onShareLiveLocation: (duration) async {
+                    sharedDuration = duration;
+                  },
+                );
+              },
+              child: const Text('Open'),
+            ),
+          ),
+          scale: 2,
+        ),
+      );
+
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Опрос'));
+      await tester.pumpAndSettle();
+
+      // Still inside the unified modal: both composer tabs and Back are present.
+      expect(find.byIcon(Icons.arrow_back_rounded), findsOneWidget);
+      expect(find.text('Викторина'), findsOneWidget);
+      expect(find.text('Список'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(find.byIcon(Icons.arrow_back_rounded));
+      await tester.pumpAndSettle();
+      expect(find.text('Геопозиция'), findsOneWidget);
+
+      await tester.tap(find.text('Геопозиция'));
+      await tester.pumpAndSettle();
+      expect(find.text('15 минут'), findsOneWidget);
+      expect(find.text('1 час'), findsOneWidget);
+      await tester.ensureVisible(find.text('15 минут'));
+      await tester.tap(find.text('15 минут'));
+      await tester.pumpAndSettle();
+      expect(sharedDuration, const Duration(minutes: 15));
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

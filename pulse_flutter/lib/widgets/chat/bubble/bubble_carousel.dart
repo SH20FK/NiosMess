@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:pulse_flutter/core/localization/l10n.dart';
+import 'package:pulse_flutter/core/theme/app_typography.dart';
 import 'package:pulse_flutter/widgets/chat/ws_cached_image.dart';
 import 'package:pulse_flutter/widgets/pulse_loading_indicator.dart';
 
@@ -53,79 +54,93 @@ class MediaCarouselState extends State<MediaCarousel> {
       borderRadius: BorderRadius.circular(rad),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(rad),
-        child: SizedBox(
-          width: 240,
-          height: 190,
-          child: Stack(
-            children: <Widget>[
-              PageView.builder(
-                controller: _controller,
-                itemCount: widget.urls.length,
-                onPageChanged: (int index) => _pageNotifier.value = index,
-                itemBuilder: (BuildContext context, int index) {
-                  return WsCachedImage(
-                    e2eeFileKey: widget.e2eeFileKey,
-                    mediaUrl: widget.urls[index],
-                    chatId: widget.chatId,
-                    isE2ee: widget.isE2ee,
-                    width: 240,
-                    height: 190,
-                    fit: BoxFit.cover,
-                    placeholder: (BuildContext context) => SizedBox(
-                      width: 240,
-                      height: 190,
-                      child: Center(
-                        child: AppLoadingIndicator(
-                          color: widget.isMine
-                              ? widget.scheme.onPrimary
-                              : widget.scheme.primary,
-                        ),
-                      ),
-                    ),
-                    errorWidget: (BuildContext context, Object error) => Container(
-                      width: 240,
-                      height: 190,
-                      alignment: Alignment.center,
-                      color: widget.isMine
-                          ? widget.scheme.onPrimary.withValues(alpha: 0.12)
-                          : widget.scheme.surfaceContainerHigh,
-                      child: Semantics(
-                        label: context.l10n.chatImageUnavailable,
-                        child: Text(
-                          context.l10n.chatImageUnavailable,
-                          style: widget.textStyle,
-                        ),
-                      ),
-                    ),
-                  );
-                },
-              ),
-              if (widget.urls.length > 1)
-                Positioned(
-                  bottom: 8,
-                  right: 8,
-                  child: ValueListenableBuilder<int>(
-                    valueListenable: _pageNotifier,
-                    builder: (BuildContext context, int page, Widget? _) {
-                      return Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: widget.scheme.surfaceContainerHighest.withValues(alpha: 0.8),
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: Text(
-                          '${page + 1}/${widget.urls.length}',
-                          style: TextStyle(
-                            color: widget.scheme.onSurface,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w500,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 260),
+          child: SizedBox(
+            height: 196,
+            child: Stack(
+              children: <Widget>[
+                PageView.builder(
+                  controller: _controller,
+                  itemCount: widget.urls.length,
+                  onPageChanged: (int index) => _pageNotifier.value = index,
+                  itemBuilder: (BuildContext context, int index) {
+                    return WsCachedImage(
+                      e2eeFileKey: widget.e2eeFileKey,
+                      mediaUrl: widget.urls[index],
+                      chatId: widget.chatId,
+                      isE2ee: widget.isE2ee,
+                      width: double.infinity,
+                      height: 196,
+                      fit: BoxFit.cover,
+                      placeholder: (BuildContext context) => SizedBox(
+                        width: double.infinity,
+                        height: 196,
+                        child: Center(
+                          child: AppLoadingIndicator(
+                            color: widget.isMine
+                                ? widget.scheme.onPrimary
+                                : widget.scheme.primary,
                           ),
                         ),
-                      );
-                    },
-                  ),
+                      ),
+                      errorWidget: (BuildContext context, Object error) =>
+                          Container(
+                            width: double.infinity,
+                            height: 196,
+                            alignment: Alignment.center,
+                            color: widget.isMine
+                                ? widget.scheme.onPrimary.withValues(
+                                    alpha: 0.12,
+                                  )
+                                : widget.scheme.surfaceContainerHigh,
+                            child: Semantics(
+                              label: context.l10n.chatImageUnavailable,
+                              child: Text(
+                                context.l10n.chatImageUnavailable,
+                                style: widget.textStyle,
+                              ),
+                            ),
+                          ),
+                    );
+                  },
                 ),
-            ],
+                if (widget.urls.length > 1)
+                  Positioned(
+                    bottom: 8,
+                    right: 8,
+                    child: ValueListenableBuilder<int>(
+                      valueListenable: _pageNotifier,
+                      builder: (BuildContext context, int page, Widget? _) {
+                        return DecoratedBox(
+                          decoration: ShapeDecoration(
+                            color: widget.scheme.surfaceContainerHigh.withValues(
+                              alpha: 0.90,
+                            ),
+                            shape: const StadiumBorder(),
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 9,
+                              vertical: 3,
+                            ),
+                            child: Text(
+                              '${page + 1}/${widget.urls.length}',
+                              style: AppTypography.tabular(
+                                Theme.of(context).textTheme.labelSmall ??
+                                    const TextStyle(fontSize: 12),
+                              ).copyWith(
+                                color: widget.scheme.onSurface,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+              ],
+            ),
           ),
         ),
       ),

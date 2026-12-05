@@ -234,12 +234,15 @@ class _SettingsSectionAccent extends StatelessWidget {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     final Color fill = color ?? scheme.primaryContainer;
     final Color ink = foreground ?? scheme.onPrimaryContainer;
-    return M3Container(
-      Shapes.square,
-      width: 32,
-      height: 32,
-      color: fill,
-      child: Center(child: Icon(icon, size: 18, color: ink)),
+    return SizedBox.square(
+      dimension: 32,
+      child: M3Container(
+        Shapes.square,
+        width: 32,
+        height: 32,
+        color: fill,
+        child: Center(child: Icon(icon, size: 18, color: ink)),
+      ),
     );
   }
 }

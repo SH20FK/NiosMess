@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:pulse_flutter/core/localization/l10n.dart';
 import 'package:pulse_flutter/core/modal/app_modal.dart';
+import 'package:pulse_flutter/core/theme/expressive_tokens.dart';
+import 'package:pulse_flutter/core/utils/haptic_service.dart';
 import 'package:pulse_flutter/models/api/message_model.dart';
 
 const List<String> allReactionEmojis = <String>[
@@ -58,30 +60,38 @@ class ReactionPickerSheet extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             Padding(
-              padding: const EdgeInsets.only(left: 4, bottom: 12),
+              padding: const EdgeInsets.only(left: 4, bottom: 14),
               child: Text(
                 context.l10n.chatReactionsPickerTitle,
-                style: tt.titleMedium,
+                style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w800),
               ),
             ),
             Wrap(
-              spacing: 6,
-              runSpacing: 6,
+              spacing: 8,
+              runSpacing: 8,
               children: allReactionEmojis.map((String emoji) {
-                return InkWell(
-                  onTap: () => Navigator.of(context).pop(emoji),
-                  borderRadius: BorderRadius.circular(12),
-                  child: Container(
-                    width: 40,
-                    height: 40,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: (message.reactions[emoji] ?? 0) > 0
-                          ? scheme.primaryContainer.withValues(alpha: 0.6)
-                          : Colors.transparent,
-                      borderRadius: BorderRadius.circular(12),
+                final bool active = (message.reactions[emoji] ?? 0) > 0;
+                return Material(
+                  color: scheme.surfaceContainerHigh,
+                  shape: AppRadii.superellipse(14),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: () {
+                      HapticService.reaction();
+                      Navigator.of(context).pop(emoji);
+                    },
+                    child: Container(
+                      width: 44,
+                      height: 44,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: active
+                            ? scheme.primaryContainer
+                            : Colors.transparent,
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Text(emoji, style: const TextStyle(fontSize: 22)),
                     ),
-                    child: Text(emoji, style: const TextStyle(fontSize: 22)),
                   ),
                 );
               }).toList(),

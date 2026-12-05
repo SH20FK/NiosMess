@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pulse_flutter/core/localization/l10n.dart';
 import 'package:pulse_flutter/core/modal/app_modal.dart';
+import 'package:pulse_flutter/core/theme/expressive_tokens.dart';
 import 'package:pulse_flutter/core/utils/app_toast.dart';
 import 'package:pulse_flutter/models/api/chat_summary_model.dart';
 import 'package:pulse_flutter/providers/backend_chat_provider.dart';
@@ -152,40 +153,32 @@ class _AutoDeleteBottomSheetState extends ConsumerState<AutoDeleteBottomSheet> {
 
     return SafeArea(
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+        padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: scheme.outlineVariant.withValues(alpha: 0.5),
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
             Row(
               children: <Widget>[
-                Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
+                DecoratedBox(
+                  decoration: ShapeDecoration(
                     color: widget.isSecret
                         ? scheme.secondaryContainer
                         : scheme.primaryContainer,
-                    shape: BoxShape.circle,
+                    shape: AppRadii.superellipse(14),
                   ),
-                  child: Icon(
-                    widget.isSecret
-                        ? Icons.timer_outlined
-                        : Icons.auto_delete_rounded,
-                    color: widget.isSecret
-                        ? scheme.onSecondaryContainer
-                        : scheme.onPrimaryContainer,
-                    size: 22,
+                  child: SizedBox(
+                    width: 44,
+                    height: 44,
+                    child: Icon(
+                      widget.isSecret
+                          ? Icons.timer_outlined
+                          : Icons.auto_delete_rounded,
+                      color: widget.isSecret
+                          ? scheme.onSecondaryContainer
+                          : scheme.onPrimaryContainer,
+                      size: 22,
+                    ),
                   ),
                 ),
                 const SizedBox(width: 14),
@@ -198,7 +191,7 @@ class _AutoDeleteBottomSheetState extends ConsumerState<AutoDeleteBottomSheet> {
                             ? 'Таймер самоуничтожения'
                             : context.l10n.autoDeleteTitle,
                         style: textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w800,
                         ),
                       ),
                       const SizedBox(height: 2),
@@ -215,133 +208,176 @@ class _AutoDeleteBottomSheetState extends ConsumerState<AutoDeleteBottomSheet> {
                 ),
               ],
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 18),
 
-            // Presets
-            ..._activePresets.map((int seconds) {
-              final bool isSelected = !_isCustom && _selectedSeconds == seconds;
-              final String title = _getPresetLabel(context, seconds);
+            // Contained Asymmetric Presets
+            for (int i = 0; i < _activePresets.length; i++) ...<Widget>[
+              Builder(
+                builder: (BuildContext context) {
+                  final int seconds = _activePresets[i];
+                  final bool isSelected =
+                      !_isCustom && _selectedSeconds == seconds;
+                  final bool isFirst = i == 0;
+                  final bool isLast =
+                      widget.isSecret && i == _activePresets.length - 1;
+                  final Color activeBg = widget.isSecret
+                      ? scheme.secondaryContainer
+                      : scheme.primaryContainer;
+                  final Color activeFg = widget.isSecret
+                      ? scheme.onSecondaryContainer
+                      : scheme.onPrimaryContainer;
+                  final BorderRadius radius = BorderRadius.vertical(
+                    top: Radius.circular(isFirst ? 20 : 6),
+                    bottom: Radius.circular(isLast ? 20 : 6),
+                  );
 
-              return Container(
-                margin: const EdgeInsets.only(bottom: 8),
-                decoration: BoxDecoration(
-                  color: isSelected
-                      ? (widget.isSecret ? scheme.secondaryContainer : scheme.primaryContainer).withValues(alpha: 0.35)
-                      : scheme.surfaceContainerLow,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(
-                    color: isSelected
-                        ? (widget.isSecret ? scheme.secondary : scheme.primary)
-                        : scheme.outlineVariant.withValues(alpha: 0.2),
-                    width: isSelected ? 1.5 : 1.0,
-                  ),
-                ),
-                child: Material(
-                  type: MaterialType.transparency,
-                  child: ListTile(
-                    title: Text(
-                      title,
-                      style: textTheme.bodyMedium?.copyWith(
-                        fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                        color: isSelected ? (widget.isSecret ? scheme.secondary : scheme.primary) : scheme.onSurface,
-                      ),
-                    ),
-                    trailing: isSelected
-                        ? Icon(Icons.check_circle_rounded, color: widget.isSecret ? scheme.secondary : scheme.primary)
-                        : Icon(
-                            Icons.radio_button_unchecked_rounded,
-                            color: scheme.onSurfaceVariant.withValues(alpha: 0.4),
-                          ),
-                    onTap: () {
-                      HapticService.tap();
-                      setState(() {
-                        _isCustom = false;
-                        _selectedSeconds = seconds;
-                      });
-                    },
-                  ),
-                ),
-              );
-            }),
-
-            // Custom duration option
-            if (!widget.isSecret)
-            Container(
-              margin: const EdgeInsets.only(bottom: 16),
-              decoration: BoxDecoration(
-                color: _isCustom
-                    ? scheme.primaryContainer.withValues(alpha: 0.35)
-                    : scheme.surfaceContainerLow,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(
-                  color: _isCustom
-                      ? scheme.primary
-                      : scheme.outlineVariant.withValues(alpha: 0.2),
-                  width: _isCustom ? 1.5 : 1.0,
-                ),
-              ),
-              child: Column(
-                children: <Widget>[
-                  Material(
-                    type: MaterialType.transparency,
-                    child: ListTile(
-                      title: Text(
-                        '${context.l10n.autoDeleteCustom}: ${_customDays.round()} дн.',
-                        style: textTheme.bodyMedium?.copyWith(
-                          fontWeight: _isCustom ? FontWeight.w700 : FontWeight.w500,
-                          color: _isCustom ? scheme.primary : scheme.onSurface,
+                  return Material(
+                    color: isSelected ? activeBg : scheme.surfaceContainerHigh,
+                    shape: RoundedSuperellipseBorder(borderRadius: radius),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: () {
+                        HapticService.tap();
+                        setState(() {
+                          _isCustom = false;
+                          _selectedSeconds = seconds;
+                        });
+                      },
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 14,
+                        ),
+                        child: Row(
+                          children: <Widget>[
+                            Expanded(
+                              child: Text(
+                                _getPresetLabel(context, seconds),
+                                style: textTheme.bodyMedium?.copyWith(
+                                  fontWeight: isSelected
+                                      ? FontWeight.w700
+                                      : FontWeight.w500,
+                                  color: isSelected
+                                      ? activeFg
+                                      : scheme.onSurface,
+                                ),
+                              ),
+                            ),
+                            Icon(
+                              isSelected
+                                  ? Icons.check_circle_rounded
+                                  : Icons.radio_button_unchecked_rounded,
+                              color: isSelected
+                                  ? activeFg
+                                  : scheme.onSurfaceVariant.withValues(
+                                      alpha: 0.45,
+                                    ),
+                            ),
+                          ],
                         ),
                       ),
-                      trailing: _isCustom
-                          ? Icon(Icons.check_circle_rounded, color: scheme.primary)
-                          : Icon(
-                              Icons.radio_button_unchecked_rounded,
-                              color: scheme.onSurfaceVariant.withValues(alpha: 0.4),
-                            ),
+                    ),
+                  );
+                },
+              ),
+              if (!widget.isSecret || i < _activePresets.length - 1)
+                const SizedBox(height: 2),
+            ],
+
+            // Custom duration option
+            if (!widget.isSecret) ...<Widget>[
+              Material(
+                color: _isCustom
+                    ? scheme.primaryContainer
+                    : scheme.surfaceContainerHigh,
+                shape: const RoundedSuperellipseBorder(
+                  borderRadius: BorderRadius.vertical(
+                    top: Radius.circular(6),
+                    bottom: Radius.circular(20),
+                  ),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: Column(
+                  children: <Widget>[
+                    InkWell(
                       onTap: () {
                         HapticService.tap();
                         setState(() => _isCustom = true);
                       },
-                    ),
-                  ),
-                  if (_isCustom)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                      child: Column(
-                        children: <Widget>[
-                          Slider(
-                            value: _customDays,
-                            min: 1.0,
-                            max: 365.0,
-                            divisions: 364,
-                            label: '${_customDays.round()} дн.',
-                            onChanged: (double val) {
-                              setState(() => _customDays = val);
-                            },
-                          ),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: <Widget>[
-                              Text(
-                                '1 день',
-                                style: textTheme.labelSmall?.copyWith(
-                                  color: scheme.onSurfaceVariant,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 14,
+                        ),
+                        child: Row(
+                          children: <Widget>[
+                            Expanded(
+                              child: Text(
+                                '${context.l10n.autoDeleteCustom}: ${_customDays.round()} дн.',
+                                style: textTheme.bodyMedium?.copyWith(
+                                  fontWeight: _isCustom
+                                      ? FontWeight.w700
+                                      : FontWeight.w500,
+                                  color: _isCustom
+                                      ? scheme.onPrimaryContainer
+                                      : scheme.onSurface,
                                 ),
                               ),
-                              Text(
-                                '365 дней',
-                                style: textTheme.labelSmall?.copyWith(
-                                  color: scheme.onSurfaceVariant,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
+                            ),
+                            Icon(
+                              _isCustom
+                                  ? Icons.check_circle_rounded
+                                  : Icons.radio_button_unchecked_rounded,
+                              color: _isCustom
+                                  ? scheme.onPrimaryContainer
+                                  : scheme.onSurfaceVariant.withValues(
+                                      alpha: 0.45,
+                                    ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
-                ],
+                    if (_isCustom)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                        child: Column(
+                          children: <Widget>[
+                            Slider(
+                              value: _customDays,
+                              min: 1.0,
+                              max: 365.0,
+                              divisions: 364,
+                              label: '${_customDays.round()} дн.',
+                              onChanged: (double val) {
+                                setState(() => _customDays = val);
+                              },
+                            ),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: <Widget>[
+                                Text(
+                                  '1 день',
+                                  style: textTheme.labelSmall?.copyWith(
+                                    color: scheme.onPrimaryContainer,
+                                  ),
+                                ),
+                                Text(
+                                  '365 дней',
+                                  style: textTheme.labelSmall?.copyWith(
+                                    color: scheme.onPrimaryContainer,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
               ),
-            ),
+            ],
+            const SizedBox(height: 16),
 
             PulseButton(
               label: 'Сохранить',

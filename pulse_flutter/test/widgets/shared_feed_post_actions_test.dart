@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:pulse_flutter/core/localization/l10n.dart';
 import 'package:pulse_flutter/core/network/web_socket_client.dart';
 import 'package:pulse_flutter/core/storage/cache_service.dart';
+import 'package:pulse_flutter/core/theme/app_symbols.dart';
 import 'package:pulse_flutter/models/api/auth_models.dart';
 import 'package:pulse_flutter/models/api/profile_model.dart';
 import 'package:pulse_flutter/models/api/post_model.dart';
@@ -154,7 +155,7 @@ void main() {
       'like updates the visible shared card using only its detail refresh',
       (tester) async {
         await open(tester);
-        await tester.tap(find.byIcon(Icons.favorite_border_rounded));
+        await tester.tap(find.byIcon(AppSymbols.favorite));
         await tester.pump(const Duration(milliseconds: 350));
         await tester.pumpAndSettle();
         expect(socket.liked, isTrue);

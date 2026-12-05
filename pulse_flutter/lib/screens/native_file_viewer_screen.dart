@@ -122,30 +122,42 @@ class _NativeFileViewerScreenState extends ConsumerState<NativeFileViewerScreen>
       if (_isE2ee) {
         fileKey = base64Decode(widget.e2eeFileKey!);
       }
-      if ((kIsWeb || widget.url!.startsWith('nios-stream://')) && (kIsWeb || fileKey != null)) {
-        if (widget.fileType.isVideo || widget.fileType.isAudio) {
-          final source = await WsMediaFetcher.acquirePlaybackSource(
-            filePath: widget.url!, wsClient: ref.read(webSocketClientProvider),
-            mimeType: mediaPlaybackMimeType(widget.fileName, fallback: widget.fileType.isAudio ? "audio/mp4" : "video/mp4"),
-            e2eeFileKey: fileKey,
-          );
-          if (!mounted || generation != _sourceGeneration) {
-            await source.close(); return;
-          }
-          _streamPlayback = source;
-          setState(() => _fetching = false);
+      if (widget.fileType.isVideo || widget.fileType.isAudio) {
+        final source = await WsMediaFetcher.acquirePlaybackSource(
+          filePath: widget.url!,
+          wsClient: ref.read(webSocketClientProvider),
+          mimeType: mediaPlaybackMimeType(
+            widget.fileName,
+            fallback: widget.fileType.isAudio ? 'audio/mp4' : 'video/mp4',
+          ),
+          e2eeFileKey: fileKey,
+        );
+        if (!mounted || generation != _sourceGeneration) {
+          await source.close();
           return;
         }
-        if (!kIsWeb && widget.fileType.isPdf && fileKey != null) {
-          final lifetime = _previewLifetime;
-          await WsMediaFetcher.withSecretStreamExport(filePath: widget.url!,
-            e2eeFileKey: fileKey, consume: (path) async {
-              if (!mounted || generation != _sourceGeneration) return;
-              setState(() { _streamPdfPath = path; _fetching = false; });
-              await lifetime.future;
+        _streamPlayback = source;
+        setState(() => _fetching = false);
+        return;
+      }
+      if (!kIsWeb &&
+          widget.url!.startsWith('nios-stream://') &&
+          widget.fileType.isPdf &&
+          fileKey != null) {
+        final lifetime = _previewLifetime;
+        await WsMediaFetcher.withSecretStreamExport(
+          filePath: widget.url!,
+          e2eeFileKey: fileKey,
+          consume: (path) async {
+            if (!mounted || generation != _sourceGeneration) return;
+            setState(() {
+              _streamPdfPath = path;
+              _fetching = false;
             });
-          return;
-        }
+            await lifetime.future;
+          },
+        );
+        return;
       }
       final Uint8List bytes = await WsMediaFetcher.fetchAndDecryptMedia(
         filePath: widget.url!,
@@ -177,6 +189,7 @@ class _NativeFileViewerScreenState extends ConsumerState<NativeFileViewerScreen>
       return;
     }
     final Uint8List? data = _fetchedBytes ?? widget.bytes;
+    final String? localPath = _streamPlayback?.filePath ?? widget.localPath;
     if (data != null) {
       final String tempDir = (await getTemporaryDirectory()).path;
       final String filePath = '$tempDir/${widget.fileName}';
@@ -188,10 +201,10 @@ class _NativeFileViewerScreenState extends ConsumerState<NativeFileViewerScreen>
           text: widget.fileName,
         ),
       );
-    } else if (widget.localPath != null) {
+    } else if (localPath != null) {
       await SharePlus.instance.share(
         ShareParams(
-          files: <XFile>[XFile(widget.localPath!)],
+          files: <XFile>[XFile(localPath)],
           text: widget.fileName,
         ),
       );
@@ -213,6 +226,7 @@ class _NativeFileViewerScreenState extends ConsumerState<NativeFileViewerScreen>
       return;
     }
     final Uint8List? data = _fetchedBytes ?? widget.bytes;
+    final String? localPath = _streamPlayback?.filePath ?? widget.localPath;
     if (kIsWeb) {
       await saveM3File(context: context, fileName: widget.fileName, fileSize: data?.length ?? 0,
         fileBytes: data, mediaUrl: widget.url, e2eeFileKey: widget.e2eeFileKey,
@@ -228,8 +242,8 @@ class _NativeFileViewerScreenState extends ConsumerState<NativeFileViewerScreen>
         if (mounted) {
           AppToast.showSuccess(context, 'Файл сохранён в $savePath');
         }
-      } else if (widget.localPath != null) {
-        final File src = File(widget.localPath!);
+      } else if (localPath != null) {
+        final File src = File(localPath);
         await src.copy(savePath);
         if (mounted) {
           AppToast.showSuccess(context, 'Файл сохранён в $savePath');
@@ -338,7 +352,8 @@ class _NativeFileViewerScreenState extends ConsumerState<NativeFileViewerScreen>
     }
 
     final Uint8List? resolvedBytes = _fetchedBytes ?? widget.bytes;
-    final String? resolvedLocalPath = _streamPdfPath ?? widget.localPath;
+    final String? resolvedLocalPath =
+        _streamPlayback?.filePath ?? _streamPdfPath ?? widget.localPath;
     final String? resolvedUrl = _streamPlayback?.uri?.toString() ?? widget.url;
     final ft = widget.fileType;
 

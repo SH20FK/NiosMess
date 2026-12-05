@@ -72,7 +72,7 @@ void main() {
     expect(find.text('Привет, группа'), findsOneWidget);
   });
 
-  testWidgets('badges survive on a follow-up bubble whose name is hidden', (
+  testWidgets('badges are hidden along with repeated name on follow-up bubbles', (
     tester,
   ) async {
     await tester.pumpWidget(
@@ -81,7 +81,7 @@ void main() {
     await tester.pump();
 
     expect(find.text(_sasha), findsNothing);
-    expect(find.byType(BadgeChip), findsOneWidget);
+    expect(find.byType(BadgeChip), findsNothing);
   });
 
   testWidgets('own messages never repeat the sender name', (tester) async {

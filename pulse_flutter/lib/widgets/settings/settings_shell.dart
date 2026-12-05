@@ -134,13 +134,23 @@ class SettingsShell extends ConsumerWidget {
                       2,
               toolbarHeight: (MediaQuery.textScalerOf(context).scale(20) + 28)
                   .clamp(64, 112),
-              title: Text(title, style: headingStyle),
+              title: Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.5,
+                  color: scheme.onSurface,
+                ),
+              ),
               centerTitle: false,
               pinned: true,
-              // The bar and the page are one surface: the tonal step is done
-              // by the sections, not by the app bar.
+              // Subtle tonal separation when scrolled under while staying flat.
               backgroundColor: scheme.surfaceContainerLowest,
-              scrolledUnderElevation: 0,
+              surfaceTintColor: scheme.primary,
+              shadowColor: Colors.transparent,
+              scrolledUnderElevation: 1.0,
               actions: actions,
               leading:
                   leading ??

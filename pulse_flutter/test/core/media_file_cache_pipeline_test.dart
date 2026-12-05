@@ -234,6 +234,59 @@ void main() {
   );
 
   test(
+    'terminal 404/403 HTTP download errors do not hit WS fallback and emit unavailability',
+    () async {
+      for (final int statusCode in const <int>[404, 403]) {
+        client.close();
+        requests = 0;
+        client = MockClient.streaming((request, body) async {
+          await body.drain<void>();
+          requests++;
+          return http.StreamedResponse(const Stream<List<int>>.empty(), statusCode);
+        });
+        restore();
+        restore = WsMediaFetcher.debugOverride(
+          cacheManager: raw,
+          playbackCache: playback,
+          httpClient: client,
+          temporaryDirectory: () async => directory,
+        );
+        final events = <(String, bool)>[];
+        final sub = WsMediaFetcher.availabilityChanges.listen(events.add);
+        try {
+          await expectLater(
+            WsMediaFetcher.fetchAndDecryptMedia(
+              filePath: 'media/missing_$statusCode.bin',
+              wsClient: socket,
+            ),
+            throwsA(isA<StateError>()),
+          );
+          await Future<void>.delayed(Duration.zero);
+          expect(requests, 1);
+          expect(socket.wsRequests, 0);
+          expect(
+            events,
+            contains(('media/missing_$statusCode.bin', false)),
+          );
+          expect(
+            WsMediaFetcher.isMediaKnownUnavailable(
+              'media/missing_$statusCode.bin',
+            ),
+            statusCode == 404,
+          );
+        } finally {
+          await sub.cancel();
+        }
+      }
+      await WsMediaFetcher.clearPrivateCache(clearSharedImages: false);
+      expect(
+        WsMediaFetcher.isMediaKnownUnavailable('media/missing_404.bin'),
+        isFalse,
+      );
+    },
+  );
+
+  test(
     'media downloads are globally bounded and duplicate paths share a request',
     () async {
       final gate = Completer<void>();

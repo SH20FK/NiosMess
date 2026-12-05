@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pulse_flutter/core/motion/m3_motion.dart';
 import 'package:pulse_flutter/core/localization/l10n.dart';
 import 'package:pulse_flutter/core/motion/m3_spring_constants.dart';
+import 'package:pulse_flutter/core/utils/haptic_service.dart';
 import 'package:pulse_flutter/core/utils/noto_emoji.dart';
 import 'package:pulse_flutter/models/api/sticker_model.dart';
 import 'package:pulse_flutter/providers/custom_emoji_provider.dart';
@@ -141,53 +142,144 @@ class _ExpressionPickerPanelState extends State<ExpressionPickerPanel> {
                         _expanded ? _collapse() : widget.onClose();
                       }
                     },
-                    child: Row(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        Expanded(
-                          child: Align(
-                            alignment: Alignment.centerLeft,
-                            child: TextButton.icon(
-                              key: const ValueKey('expression-library-toggle'),
-                              onPressed: _expanded
-                                  ? _collapse
-                                  : () => _expand(library: true),
-                              icon: Icon(
-                                _expanded
-                                    ? Icons.keyboard_arrow_down_rounded
-                                    : Icons.expand_less_rounded,
+                        Padding(
+                          padding: const EdgeInsets.only(top: 6, bottom: 2),
+                          child: Container(
+                            width: 36,
+                            height: 4,
+                            decoration: BoxDecoration(
+                              color: scheme.onSurfaceVariant.withValues(
+                                alpha: 0.28,
                               ),
-                              label: Text(
-                                _expanded
-                                    ? context.l10n.pickerCompact
-                                    : context.l10n.pickerLibrary,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
+                              borderRadius: BorderRadius.circular(99),
                             ),
                           ),
                         ),
-                        if (_expanded && !_library)
-                          IconButton(
-                            tooltip: context.l10n.pickerLibrary,
-                            onPressed: () => _expand(library: true),
-                            icon: const Icon(Icons.grid_view_rounded),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
                           ),
-                        if (_mode != ExpressionMode.stickers)
-                          IconButton(
-                            key: const ValueKey('expression-backspace'),
-                            tooltip: context.l10n.commonDelete,
-                            onPressed: widget.onBackspace,
-                            icon: const Icon(
-                              Icons.backspace_outlined,
-                              size: 21,
-                            ),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: Material(
+                                    color: scheme.surfaceContainerHigh,
+                                    shape: const StadiumBorder(),
+                                    clipBehavior: Clip.antiAlias,
+                                    child: InkWell(
+                                      key: const ValueKey(
+                                        'expression-library-toggle',
+                                      ),
+                                      onTap: () {
+                                        HapticService.tap();
+                                        if (_expanded) {
+                                          _collapse();
+                                        } else {
+                                          _expand(library: true);
+                                        }
+                                      },
+                                      child: Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 12,
+                                          vertical: 7,
+                                        ),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Icon(
+                                              _expanded
+                                                  ? Icons
+                                                        .keyboard_arrow_down_rounded
+                                                  : Icons.expand_less_rounded,
+                                              size: 18,
+                                              color: scheme.onSurface,
+                                            ),
+                                            const SizedBox(width: 4),
+                                            Flexible(
+                                              child: Text(
+                                                _expanded
+                                                    ? context.l10n.pickerCompact
+                                                    : context.l10n.pickerLibrary,
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: Theme.of(context)
+                                                    .textTheme
+                                                    .labelMedium
+                                                    ?.copyWith(
+                                                      fontWeight:
+                                                          FontWeight.w700,
+                                                      color: scheme.onSurface,
+                                                    ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              if (_expanded && !_library) ...[
+                                IconButton.filledTonal(
+                                  tooltip: context.l10n.pickerLibrary,
+                                  onPressed: () {
+                                    HapticService.tap();
+                                    _expand(library: true);
+                                  },
+                                  style: IconButton.styleFrom(
+                                    fixedSize: const Size(36, 36),
+                                    backgroundColor:
+                                        scheme.surfaceContainerHigh,
+                                    foregroundColor: scheme.onSurface,
+                                  ),
+                                  icon: const Icon(
+                                    Icons.grid_view_rounded,
+                                    size: 19,
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                              ],
+                              if (_mode != ExpressionMode.stickers) ...[
+                                IconButton.filledTonal(
+                                  key: const ValueKey('expression-backspace'),
+                                  tooltip: context.l10n.commonDelete,
+                                  onPressed: widget.onBackspace,
+                                  style: IconButton.styleFrom(
+                                    fixedSize: const Size(36, 36),
+                                    backgroundColor:
+                                        scheme.surfaceContainerHigh,
+                                    foregroundColor: scheme.onSurface,
+                                  ),
+                                  icon: const Icon(
+                                    Icons.backspace_outlined,
+                                    size: 18,
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                              ],
+                              IconButton.filledTonal(
+                                tooltip: MaterialLocalizations.of(
+                                  context,
+                                ).closeButtonTooltip,
+                                onPressed: () {
+                                  HapticService.tap();
+                                  widget.onClose();
+                                },
+                                style: IconButton.styleFrom(
+                                  fixedSize: const Size(36, 36),
+                                  backgroundColor: scheme.surfaceContainerHigh,
+                                  foregroundColor: scheme.onSurface,
+                                ),
+                                icon: const Icon(Icons.close_rounded, size: 19),
+                              ),
+                            ],
                           ),
-                        IconButton(
-                          tooltip: MaterialLocalizations.of(
-                            context,
-                          ).closeButtonTooltip,
-                          onPressed: widget.onClose,
-                          icon: const Icon(Icons.close_rounded),
                         ),
                       ],
                     ),
@@ -304,32 +396,35 @@ class _ExpressionPickerPanelState extends State<ExpressionPickerPanel> {
                     top: false,
                     child: Padding(
                       padding: const EdgeInsets.fromLTRB(12, 6, 12, 8),
-                      child: SizedBox(
-                        width: double.infinity,
-                        child: SegmentedButton<ExpressionMode>(
-                          key: const ValueKey('expression-mode-tabs'),
-                          showSelectedIcon: false,
-                          style: SegmentedButton.styleFrom(
-                            minimumSize: const Size(48, 48),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 6,
-                              vertical: 8,
-                            ),
-                            textStyle: Theme.of(context).textTheme.labelMedium,
-                          ),
-                          segments: [
-                            for (final mode in ExpressionMode.values)
-                              ButtonSegment(
-                                value: mode,
-                                label: Text(
-                                  _label(context, mode),
-                                  maxLines: 2,
-                                  textAlign: TextAlign.center,
+                      child: Material(
+                        key: const ValueKey('expression-mode-tabs'),
+                        color: scheme.surfaceContainerHigh,
+                        shape: const StadiumBorder(),
+                        child: Padding(
+                          padding: const EdgeInsets.all(4),
+                          child: Row(
+                            children: [
+                              for (final mode in ExpressionMode.values)
+                                Expanded(
+                                  child: _ExpressionPillTab(
+                                    icon: switch (mode) {
+                                      ExpressionMode.emoji =>
+                                        Icons.emoji_emotions_rounded,
+                                      ExpressionMode.custom =>
+                                        Icons.auto_awesome_rounded,
+                                      ExpressionMode.stickers =>
+                                        Icons.sticky_note_2_rounded,
+                                    },
+                                    label: _label(context, mode),
+                                    selected: _mode == mode,
+                                    onTap: () {
+                                      HapticService.tap();
+                                      _select(mode);
+                                    },
+                                  ),
                                 ),
-                              ),
-                          ],
-                          selected: {_mode},
-                          onSelectionChanged: (value) => _select(value.single),
+                            ],
+                          ),
                         ),
                       ),
                     ),
@@ -552,6 +647,67 @@ class _ExpressionLibraryState extends ConsumerState<_ExpressionLibrary> {
                 ),
         ),
       ],
+    );
+  }
+}
+
+class _ExpressionPillTab extends StatelessWidget {
+  const _ExpressionPillTab({
+    required this.icon,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final TextTheme textTheme = Theme.of(context).textTheme;
+
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: context.reduceMotion ? Duration.zero : M3Durations.short4,
+        curve: M3SpringCurves.spatialFast,
+        height: 40,
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        decoration: ShapeDecoration(
+          color: selected ? scheme.primaryContainer : Colors.transparent,
+          shape: const StadiumBorder(),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              icon,
+              size: 17,
+              color: selected
+                  ? scheme.onPrimaryContainer
+                  : scheme.onSurfaceVariant,
+            ),
+            const SizedBox(width: 5),
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: textTheme.labelMedium?.copyWith(
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+                  color: selected
+                      ? scheme.onPrimaryContainer
+                      : scheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

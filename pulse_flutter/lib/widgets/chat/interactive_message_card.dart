@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'package:pulse_flutter/core/motion/m3_motion.dart';
 import 'package:pulse_flutter/core/motion/m3_spring_constants.dart';
+import 'package:pulse_flutter/core/theme/app_typography.dart';
+import 'package:pulse_flutter/core/utils/haptic_service.dart';
 import 'package:pulse_flutter/widgets/chat/custom_emoji_text.dart';
 import 'package:pulse_flutter/core/localization/l10n.dart';
 import 'package:pulse_flutter/widgets/app_dialogs.dart';
@@ -138,13 +140,20 @@ class _InteractiveMessageCardState
       final selected = await AppModal.showSheet<int>(
         context: context,
         maxWidth: 520,
-        title: 'Ответственный за пункт',
+        title: context.l10n.interactiveAssignMemberTooltip,
         builder: (context) => SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               ListTile(
-                title: const Text('Не назначен'),
+                leading: CircleAvatar(
+                  radius: 18,
+                  backgroundColor: Theme.of(
+                    context,
+                  ).colorScheme.surfaceContainerHighest,
+                  child: const Icon(Icons.person_off_outlined, size: 18),
+                ),
+                title: Text(context.l10n.interactiveNoAssignee),
                 onTap: () => Navigator.pop(context, 0),
               ),
               for (final member in members.where((m) => !m.isBanned))
@@ -170,11 +179,11 @@ class _InteractiveMessageCardState
           'action': 'assign',
           'item': item,
           'assignee': selected == 0 ? null : selected,
-        }, 'Ответственный изменён');
+        }, context.l10n.interactiveAssigneeUpdated);
       }
     } catch (_) {
       if (mounted) {
-        AppToast.showError(context, 'Не удалось загрузить участников');
+        AppToast.showError(context, context.l10n.interactiveAssignFailed);
       }
     }
   }
@@ -280,10 +289,12 @@ class _InteractiveMessageCardState
                 ],
               ),
             ),
+            const SizedBox(height: 12),
             Align(
               alignment: Alignment.centerRight,
-              child: TextButton(
+              child: FilledButton.tonal(
                 onPressed: () => Navigator.pop(context),
+                style: FilledButton.styleFrom(shape: const StadiumBorder()),
                 child: Text(
                   MaterialLocalizations.of(context).closeButtonTooltip,
                 ),
@@ -324,289 +335,411 @@ class _InteractiveMessageCardState
     final showResults = mine.isNotEmpty || state.closed;
     final foreground = widget.foreground;
     final theme = Theme.of(context);
-    final label = list
+    final scheme = theme.colorScheme;
+    final typeLabel = list
         ? context.l10n.interactiveList
+        : state.closed
+        ? (quiz
+              ? context.l10n.interactiveQuizClosed
+              : context.l10n.interactivePollClosed)
         : quiz
-        ? context.l10n.interactiveQuiz
-        : context.l10n.interactiveOpenPoll;
-    final localTheme = theme.copyWith(
-      colorScheme: theme.colorScheme.copyWith(
-        onSurface: foreground,
-        primary: foreground,
-        onSurfaceVariant: foreground,
-      ),
-      checkboxTheme: CheckboxThemeData(
-        side: BorderSide(color: foreground),
-        checkColor: WidgetStatePropertyAll(
-          foreground.computeLuminance() > .5
-              ? theme.colorScheme.surface
-              : theme.colorScheme.onSurface,
-        ),
-        fillColor: WidgetStateProperty.resolveWith(
-          (s) => s.contains(WidgetState.selected)
-              ? foreground
-              : Colors.transparent,
-        ),
-      ),
-      textButtonTheme: TextButtonThemeData(
-        style: TextButton.styleFrom(foregroundColor: foreground),
-      ),
-    );
-    return Theme(
-      data: localTheme,
-      child: DefaultTextStyle.merge(
-        style: TextStyle(color: foreground),
-        child: SizedBox(
-          width: 310,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (list) ...[
-                Row(
-                  children: [
-                    InteractiveIcon(
-                      definition.kind,
-                      color: foreground,
-                      size: 18,
+        ? context.l10n.interactiveQuizSingle
+        : definition.multiple
+        ? context.l10n.interactivePollMultiple
+        : context.l10n.interactivePollSingle;
+    final bool canVote = canAct && _selection != null && selected.isNotEmpty;
+
+    return DefaultTextStyle.merge(
+      style: TextStyle(color: foreground),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minWidth: 220, maxWidth: 320),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Wrap(
+              spacing: 6,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                DecoratedBox(
+                  decoration: ShapeDecoration(
+                    color: foreground.withValues(alpha: 0.11),
+                    shape: const StadiumBorder(),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 4,
                     ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        InteractiveIcon(
+                          definition.kind,
+                          color: foreground,
+                          size: 14,
+                        ),
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: Text(
+                            typeLabel,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: foreground,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                if (state.closed && list)
+                  DecoratedBox(
+                    decoration: ShapeDecoration(
+                      color: foreground.withValues(alpha: 0.08),
+                      shape: const StadiumBorder(),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                      child: Text(
+                        context.l10n.interactiveClosed,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: foreground.withValues(alpha: 0.78),
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            CustomEmojiText(
+              definition.title,
+              style: theme.textTheme.titleMedium?.copyWith(
+                color: foreground,
+                fontWeight: FontWeight.w700,
+                height: 1.25,
+              ),
+            ),
+            const SizedBox(height: 10),
+            for (var i = 0; i < definition.items.length; i++) ...[
+              if (i > 0) const SizedBox(height: 6),
+              _InteractiveOptionTile(
+                label: definition.items[i],
+                selected: list
+                    ? (_busy &&
+                              _pendingAction?['action'] == 'check' &&
+                              _pendingAction?['item'] == i
+                          ? _pendingAction!['checked'] == true
+                          : state.checked[i] == true)
+                    : selected.contains(i),
+                isCheckStyle: list || (definition.multiple && !quiz),
+                strikethroughWhenSelected: list,
+                enabled: canAct && (!quiz || mine.isEmpty),
+                percentage: !list && showResults && state.voters > 0
+                    ? state.count(i) / state.voters
+                    : null,
+                correct: quiz && showResults && i == definition.correct,
+                wrong:
+                    quiz &&
+                    showResults &&
+                    mine.contains(i) &&
+                    i != definition.correct,
+                foreground: foreground,
+                assigneeName: list && state.assigned[i] != null
+                    ? (_member(members, state.assigned[i])?.displayName ??
+                          context.l10n.interactiveParticipant)
+                    : (list && state.checked[i] == true
+                          ? state.checkedBy[i]
+                          : null),
+                assigneeAvatar: list && state.assigned[i] != null
+                    ? _member(members, state.assigned[i])?.avatarUrl
+                    : (list ? state.checkedByAvatar[i] : null),
+                onAssign: list && canAct ? () => _assign(i) : null,
+                onTap: () {
+                  HapticService.tap();
+                  if (list) {
+                    _update(
+                      {
+                        'action': 'check',
+                        'item': i,
+                        'checked': state.checked[i] != true,
+                      },
+                      state.checked[i] == true
+                          ? context.l10n.interactiveItemReopened
+                          : context.l10n.interactiveItemCompleted,
+                    );
+                  } else if (quiz) {
+                    _update({
+                      'action': 'vote',
+                      'choices': [i],
+                    }, context.l10n.interactiveQuizAnswer);
+                  } else {
+                    setState(() {
+                      _selection = Set<int>.from(selected);
+                      if (definition.multiple) {
+                        if (!_selection!.add(i)) _selection!.remove(i);
+                      } else {
+                        _selection = {i};
+                      }
+                    });
+                  }
+                },
+              ),
+            ],
+            if (quiz && showResults && mine.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              DecoratedBox(
+                decoration: ShapeDecoration(
+                  color: mine.contains(definition.correct)
+                      ? scheme.primaryContainer
+                      : scheme.errorContainer,
+                  shape: RoundedSuperellipseBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 9,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(
+                            mine.contains(definition.correct)
+                                ? Icons.check_circle_rounded
+                                : Icons.cancel_rounded,
+                            size: 16,
+                            color: mine.contains(definition.correct)
+                                ? scheme.onPrimaryContainer
+                                : scheme.onErrorContainer,
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              mine.contains(definition.correct)
+                                  ? context.l10n.interactiveCorrect
+                                  : context.l10n.interactiveIncorrect,
+                              style: theme.textTheme.labelLarge?.copyWith(
+                                color: mine.contains(definition.correct)
+                                    ? scheme.onPrimaryContainer
+                                    : scheme.onErrorContainer,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (definition.explanation.isNotEmpty) ...[
+                        const SizedBox(height: 4),
+                        CustomEmojiText(
+                          definition.explanation,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: mine.contains(definition.correct)
+                                ? scheme.onPrimaryContainer
+                                : scheme.onErrorContainer,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            ],
+            if (!list && !quiz && !state.closed) ...[
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  FilledButton.tonal(
+                    onPressed: canVote
+                        ? () {
+                            HapticService.confirm();
+                            _update({
+                              'action': 'vote',
+                              'choices': selected.toList()..sort(),
+                            }, context.l10n.interactiveVoteEvent);
+                          }
+                        : null,
+                    style: FilledButton.styleFrom(
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      minimumSize: const Size(0, 36),
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      shape: const StadiumBorder(),
+                      backgroundColor: foreground.withValues(alpha: 0.16),
+                      foregroundColor: foreground,
+                      disabledBackgroundColor: foreground.withValues(
+                        alpha: 0.06,
+                      ),
+                      disabledForegroundColor: foreground.withValues(
+                        alpha: 0.44,
+                      ),
+                    ),
+                    child: Text(
+                      mine.isEmpty
+                          ? context.l10n.interactiveVote
+                          : context.l10n.interactiveChangeVote,
+                    ),
+                  ),
+                  if (mine.isNotEmpty)
+                    FilledButton.tonal(
+                      onPressed: canAct
+                          ? () {
+                              HapticService.tap();
+                              _update({
+                                'action': 'vote',
+                                'choices': <int>[],
+                              }, context.l10n.interactiveVoteRevoked);
+                            }
+                          : null,
+                      style: FilledButton.styleFrom(
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        minimumSize: const Size(0, 36),
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        shape: const StadiumBorder(),
+                        backgroundColor: foreground.withValues(alpha: 0.08),
+                        foregroundColor: foreground.withValues(alpha: 0.86),
+                      ),
+                      child: Text(context.l10n.interactiveRevoke),
+                    ),
+                ],
+              ),
+            ],
+            if (_busy)
+              Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: Row(
+                  children: [
+                    AppLoadingIndicator(size: 16, color: foreground),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        label,
-                        style: theme.textTheme.labelMedium?.copyWith(
-                          color: foreground,
+                        context.l10n.interactiveSaving,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: foreground.withValues(alpha: 0.8),
                         ),
                       ),
                     ),
-                    if (state.closed)
-                      Text(
-                        context.l10n.interactiveClosed,
-                        style: theme.textTheme.labelMedium?.copyWith(
-                          color: foreground,
-                        ),
-                      ),
                   ],
                 ),
-                const SizedBox(height: 8),
-                CustomEmojiText(
-                  definition.title,
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    color: foreground,
-                  ),
-                ),
-                const SizedBox(height: 8),
-              ] else ...[
-                CustomEmojiText(
-                  definition.title,
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    color: foreground,
-                    fontWeight: FontWeight.w600,
-                    height: 1.35,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  state.closed
-                      ? quiz
-                            ? context.l10n.interactiveQuizClosed
-                            : context.l10n.interactivePollClosed
-                      : quiz
-                      ? context.l10n.interactiveQuizSingle
-                      : definition.multiple
-                      ? context.l10n.interactivePollMultiple
-                      : context.l10n.interactivePollSingle,
-                  style: theme.textTheme.bodySmall?.copyWith(color: foreground),
-                ),
-                const SizedBox(height: 12),
-              ],
-              for (var i = 0; i < definition.items.length; i++)
-                if (list)
-                  _choice(
-                    label: definition.items[i],
-                    selected:
-                        _busy &&
-                            _pendingAction?['action'] == 'check' &&
-                            _pendingAction?['item'] == i
-                        ? _pendingAction!['checked'] == true
-                        : state.checked[i] == true,
-                    enabled: canAct && (!quiz || mine.isEmpty),
-                    percentage: !list && showResults && state.voters > 0
-                        ? state.count(i) / state.voters
-                        : null,
-                    helper: state.assigned[i] != null
-                        ? 'Ответственный: ${_member(members, state.assigned[i])?.displayName ?? 'Участник'}'
-                        : list && state.checked[i] == true
-                        ? state.checkedBy[i]
-                        : quiz && showResults && i == definition.correct
-                        ? context.l10n.interactiveCorrectAnswerLabel
-                        : null,
-                    helperAvatar: state.assigned[i] != null
-                        ? _member(members, state.assigned[i])?.avatarUrl
-                        : list
-                        ? state.checkedByAvatar[i]
-                        : null,
-                    helperIsPerson:
-                        list &&
-                        (state.assigned[i] != null || state.checked[i] == true),
-                    onAssign: canAct ? () => _assign(i) : null,
-                    onTap: () {
-                      if (list) {
-                        _update(
-                          {
-                            'action': 'check',
-                            'item': i,
-                            'checked': state.checked[i] != true,
-                          },
-                          state.checked[i] == true
-                              ? context.l10n.interactiveItemReopened
-                              : context.l10n.interactiveItemCompleted,
-                        );
-                      } else if (quiz) {
-                        _update({
-                          'action': 'vote',
-                          'choices': [i],
-                        }, context.l10n.interactiveQuizAnswer);
-                      } else {
-                        setState(() {
-                          _selection = Set<int>.from(selected);
-                          if (definition.multiple) {
-                            if (!_selection!.add(i)) _selection!.remove(i);
-                          } else {
-                            _selection = {i};
-                          }
-                        });
-                      }
-                    },
-                    foreground: foreground,
-                  )
-                else
-                  _ballotChoice(
-                    label: definition.items[i],
-                    selected: selected.contains(i),
-                    multiple: definition.multiple && !quiz,
-                    enabled: canAct && (!quiz || mine.isEmpty),
-                    percentage: showResults && state.voters > 0
-                        ? state.count(i) / state.voters
-                        : null,
-                    correct: quiz && showResults && i == definition.correct,
-                    wrong:
-                        quiz &&
-                        showResults &&
-                        mine.contains(i) &&
-                        i != definition.correct,
-                    foreground: foreground,
-                    onTap: () {
-                      if (quiz) {
-                        _update({
-                          'action': 'vote',
-                          'choices': [i],
-                        }, context.l10n.interactiveQuizAnswer);
-                      } else {
-                        setState(() {
-                          _selection = Set<int>.from(selected);
-                          if (definition.multiple) {
-                            if (!_selection!.add(i)) _selection!.remove(i);
-                          } else {
-                            _selection = {i};
-                          }
-                        });
-                      }
-                    },
-                  ),
-              if (quiz && showResults && mine.isNotEmpty) ...[
-                const SizedBox(height: 8),
-                Text(
-                  mine.contains(definition.correct)
-                      ? context.l10n.interactiveCorrect
-                      : context.l10n.interactiveIncorrect,
-                  style: theme.textTheme.labelLarge?.copyWith(
-                    color: foreground,
-                  ),
-                ),
-                if (definition.explanation.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: CustomEmojiText(definition.explanation),
-                  ),
-              ],
-              if (!list && !quiz && !state.closed)
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Wrap(
-                    children: [
-                      TextButton(
-                        onPressed:
-                            canAct && _selection != null && selected.isNotEmpty
-                            ? () => _update({
-                                'action': 'vote',
-                                'choices': selected.toList()..sort(),
-                              }, context.l10n.interactiveVoteEvent)
-                            : null,
-                        child: Text(
-                          mine.isEmpty
-                              ? context.l10n.interactiveVote
-                              : context.l10n.interactiveChangeVote,
+              ),
+            const SizedBox(height: 10),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Expanded(
+                  child: events.hasError
+                      ? Align(
+                          alignment: Alignment.centerLeft,
+                          child: FilledButton.tonal(
+                            onPressed: () =>
+                                ref.invalidate(interactiveEventsProvider(key)),
+                            style: FilledButton.styleFrom(
+                              minimumSize: const Size(0, 34),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                              ),
+                              shape: const StadiumBorder(),
+                              backgroundColor: foreground.withValues(
+                                alpha: 0.12,
+                              ),
+                              foregroundColor: foreground,
+                            ),
+                            child: Text(context.l10n.interactiveLoadRetry),
+                          ),
+                        )
+                      : events.isLoading
+                      ? Text(
+                          context.l10n.interactiveLoading,
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: foreground.withValues(alpha: 0.72),
+                          ),
+                        )
+                      : message.id <= 0
+                      ? Text(
+                          context.l10n.interactiveAfterSend,
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: foreground.withValues(alpha: 0.72),
+                          ),
+                        )
+                      : list
+                      ? Text(
+                          context.l10n.interactiveCompletedCount(
+                            state.checked.values.where((v) => v).length,
+                            definition.items.length,
+                          ),
+                          style: AppTypography.tabular(
+                            theme.textTheme.labelSmall ??
+                                const TextStyle(fontSize: 11),
+                          ).copyWith(
+                            color: foreground.withValues(alpha: 0.84),
+                            fontWeight: FontWeight.w600,
+                          ),
+                        )
+                      : Align(
+                          alignment: Alignment.centerLeft,
+                          child: Material(
+                            color: foreground.withValues(
+                              alpha: ready && state.voters > 0 ? 0.11 : 0.06,
+                            ),
+                            shape: const StadiumBorder(),
+                            clipBehavior: Clip.antiAlias,
+                            child: InkWell(
+                              onTap: ready && state.voters > 0
+                                  ? () => _showVoters(state)
+                                  : null,
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 5,
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      Icons.people_outline_rounded,
+                                      size: 14,
+                                      color: foreground.withValues(alpha: 0.82),
+                                    ),
+                                    const SizedBox(width: 5),
+                                    Flexible(
+                                      child: Text(
+                                        context.l10n.interactiveVoterCount(
+                                          state.voters,
+                                        ),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: AppTypography.tabular(
+                                          theme.textTheme.labelSmall ??
+                                              const TextStyle(fontSize: 11),
+                                        ).copyWith(
+                                          color: foreground.withValues(
+                                            alpha: 0.86,
+                                          ),
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
                         ),
-                      ),
-                      if (mine.isNotEmpty)
-                        TextButton(
-                          onPressed: canAct
-                              ? () => _update({
-                                  'action': 'vote',
-                                  'choices': <int>[],
-                                }, context.l10n.interactiveVoteRevoked)
-                              : null,
-                          child: Text(context.l10n.interactiveRevoke),
-                        ),
-                    ],
-                  ),
                 ),
-              if (_busy)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  child: Row(
-                    children: [
-                      const AppLoadingIndicator(size: 18),
-                      const SizedBox(width: 8),
-                      Expanded(child: Text(context.l10n.interactiveSaving)),
-                    ],
-                  ),
-                ),
-              if (events.hasError)
-                TextButton(
-                  onPressed: () =>
-                      ref.invalidate(interactiveEventsProvider(key)),
-                  child: Text(context.l10n.interactiveLoadRetry),
-                )
-              else if (events.isLoading)
-                Padding(
-                  padding: EdgeInsets.symmetric(vertical: 8),
-                  child: Text(context.l10n.interactiveLoading),
-                )
-              else if (message.id <= 0)
-                Text(context.l10n.interactiveAfterSend)
-              else if (list)
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Text(
-                    context.l10n.interactiveCompletedCount(
-                      state.checked.values.where((v) => v).length,
-                      definition.items.length,
-                    ),
-                  ),
-                )
-              else
-                TextButton(
-                  onPressed: ready && state.voters > 0
-                      ? () => _showVoters(state)
-                      : null,
-                  child: Text(context.l10n.interactiveVoterCount(state.voters)),
-                ),
-              if (me == message.senderId && !state.closed && ready)
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: TextButton(
+                if (me == message.senderId && !state.closed && ready) ...[
+                  const SizedBox(width: 8),
+                  FilledButton.tonal(
                     onPressed: canAct
                         ? () async {
                             final ok = await showAppConfirmDialog(
@@ -625,242 +758,290 @@ class _InteractiveMessageCardState
                             }
                           }
                         : null,
+                    style: FilledButton.styleFrom(
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      minimumSize: const Size(0, 34),
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      shape: const StadiumBorder(),
+                      backgroundColor: foreground.withValues(alpha: 0.14),
+                      foregroundColor: foreground,
+                    ),
                     child: Text(context.l10n.interactiveFinish),
                   ),
-                ),
-            ],
-          ),
+                ],
+              ],
+            ),
+          ],
         ),
       ),
     );
   }
+}
 
-  Widget _ballotChoice({
-    required String label,
-    required bool selected,
-    required bool multiple,
-    required bool enabled,
-    required bool correct,
-    required bool wrong,
-    required VoidCallback onTap,
-    required Color foreground,
-    double? percentage,
-  }) {
-    final results = percentage != null;
-    final duration = context.reduceMotion
+class _InteractiveOptionTile extends StatelessWidget {
+  const _InteractiveOptionTile({
+    required this.label,
+    required this.selected,
+    required this.isCheckStyle,
+    required this.strikethroughWhenSelected,
+    required this.enabled,
+    required this.correct,
+    required this.wrong,
+    required this.foreground,
+    required this.onTap,
+    this.percentage,
+    this.assigneeName,
+    this.assigneeAvatar,
+    this.onAssign,
+  });
+
+  final String label;
+  final bool selected;
+  final bool isCheckStyle;
+  final bool strikethroughWhenSelected;
+  final bool enabled;
+  final bool correct;
+  final bool wrong;
+  final Color foreground;
+  final VoidCallback onTap;
+  final double? percentage;
+  final String? assigneeName;
+  final String? assigneeAvatar;
+  final VoidCallback? onAssign;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final ColorScheme scheme = theme.colorScheme;
+    final bool results = percentage != null;
+    final Duration duration = context.reduceMotion
         ? Duration.zero
-        : M3Durations.effectsFast;
-    final icon = correct
-        ? 'check'
+        : M3Durations.effectsDefault;
+
+    final Color contentFg = correct
+        ? scheme.onPrimaryContainer
         : wrong
-        ? 'incorrect'
-        : multiple
-        ? selected
-              ? 'checked'
-              : 'unchecked'
+        ? scheme.onErrorContainer
+        : foreground;
+    final Color indicatorAccent = correct
+        ? scheme.primary
+        : wrong
+        ? scheme.error
+        : foreground;
+    final Color tileBg = correct
+        ? scheme.primaryContainer
+        : wrong
+        ? scheme.errorContainer
         : selected
-        ? 'selected'
-        : 'answer';
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: enabled ? onTap : null,
-          borderRadius: BorderRadius.circular(6),
-          child: Semantics(
-            selected: selected,
-            enabled: enabled,
-            button: true,
-            label: [
-              label,
-              if (correct) context.l10n.interactiveCorrectAnswerLabel,
-              if (wrong) context.l10n.interactiveYourWrongAnswer,
-            ].join(', '),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 2),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.only(top: 2),
-                        child: InteractiveIcon(
-                          icon,
-                          size: 20,
-                          color: foreground,
+        ? foreground.withValues(alpha: 0.14)
+        : foreground.withValues(alpha: 0.07);
+
+    final bool highlighted = selected || correct || wrong;
+    final ShapeBorder tileShape = RoundedSuperellipseBorder(
+      borderRadius: BorderRadius.circular(14),
+      side: highlighted
+          ? BorderSide(
+              color: indicatorAccent.withValues(
+                alpha: (correct || wrong) ? 0.72 : 0.45,
+              ),
+              width: 1.3,
+            )
+          : BorderSide.none,
+    );
+
+    final Color indicatorBg = (selected || correct || wrong)
+        ? indicatorAccent
+        : Colors.transparent;
+    final Color indicatorIconColor = correct
+        ? scheme.onPrimary
+        : wrong
+        ? scheme.onError
+        : (foreground.computeLuminance() > 0.5
+              ? scheme.surface
+              : scheme.onSurface);
+    final ShapeBorder indicatorShape = isCheckStyle
+        ? RoundedSuperellipseBorder(
+            borderRadius: BorderRadius.circular(7),
+            side: (selected || correct || wrong)
+                ? BorderSide.none
+                : BorderSide(
+                    color: foreground.withValues(alpha: 0.45),
+                    width: 1.6,
+                  ),
+          )
+        : CircleBorder(
+            side: (selected || correct || wrong)
+                ? BorderSide.none
+                : BorderSide(
+                    color: foreground.withValues(alpha: 0.45),
+                    width: 1.6,
+                  ),
+          );
+
+    return Material(
+      color: tileBg,
+      shape: tileShape,
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: enabled ? onTap : null,
+        child: Semantics(
+          selected: selected,
+          enabled: enabled,
+          button: true,
+          label: [
+            label,
+            if (correct) context.l10n.interactiveCorrectAnswerLabel,
+            if (wrong) context.l10n.interactiveYourWrongAnswer,
+          ].join(', '),
+          child: Stack(
+            children: [
+              if (results)
+                Positioned.fill(
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: TweenAnimationBuilder<double>(
+                      tween: Tween<double>(begin: 0, end: percentage!.clamp(0, 1)),
+                      duration: duration,
+                      curve: M3SpringCurves.spatialFast,
+                      builder: (context, value, _) => FractionallySizedBox(
+                        widthFactor: value,
+                        heightFactor: 1,
+                        child: ColoredBox(
+                          color: indicatorAccent.withValues(alpha: 0.14),
                         ),
                       ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                    ),
+                  ),
+                ),
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        AnimatedContainer(
+                          duration: duration,
+                          width: 22,
+                          height: 22,
+                          decoration: ShapeDecoration(
+                            color: indicatorBg,
+                            shape: indicatorShape,
+                          ),
+                          child: (selected || correct || wrong)
+                              ? Icon(
+                                  wrong
+                                      ? Icons.close_rounded
+                                      : Icons.check_rounded,
+                                  size: 15,
+                                  color: indicatorIconColor,
+                                )
+                              : null,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              CustomEmojiText(
+                                label,
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  color: strikethroughWhenSelected && selected
+                                      ? contentFg.withValues(alpha: 0.72)
+                                      : contentFg,
+                                  fontWeight: (selected || correct)
+                                      ? FontWeight.w600
+                                      : FontWeight.w400,
+                                  decoration: strikethroughWhenSelected && selected
+                                      ? TextDecoration.lineThrough
+                                      : null,
+                                  decorationColor: contentFg.withValues(
+                                    alpha: 0.6,
+                                  ),
+                                ),
+                              ),
+                              if (correct || wrong) ...[
+                                const SizedBox(height: 2),
+                                Text(
+                                  correct
+                                      ? context.l10n.interactiveCorrectAnswerLabel
+                                      : context.l10n.interactiveYourAnswer,
+                                  style: theme.textTheme.labelSmall?.copyWith(
+                                    color: contentFg.withValues(alpha: 0.85),
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                        if (onAssign != null)
+                          IconButton(
+                            tooltip: context.l10n.interactiveAssignMemberTooltip,
+                            onPressed: onAssign,
+                            visualDensity: VisualDensity.compact,
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(
+                              minWidth: 32,
+                              minHeight: 32,
+                            ),
+                            icon: InteractiveIcon(
+                              'assign',
+                              color: contentFg.withValues(alpha: 0.82),
+                              size: 18,
+                            ),
+                          ),
+                        if (results) ...[
+                          const SizedBox(width: 8),
+                          Text(
+                            '${(percentage! * 100).round()}%',
+                            style: AppTypography.tabular(
+                              theme.textTheme.labelMedium ??
+                                  const TextStyle(fontSize: 12),
+                            ).copyWith(
+                              color: contentFg,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                    if (assigneeName != null &&
+                        assigneeName!.trim().isNotEmpty) ...[
+                      const SizedBox(height: 6),
+                      Padding(
+                        padding: const EdgeInsets.only(left: 32),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
                           children: [
-                            CustomEmojiText(
-                              label,
-                              style: TextStyle(
-                                color: foreground,
-                                fontWeight: selected || correct
-                                    ? FontWeight.w600
-                                    : FontWeight.w400,
+                            PulseAvatar(
+                              name: assigneeName!,
+                              avatarUrl: assigneeAvatar,
+                              radius: 10,
+                            ),
+                            const SizedBox(width: 6),
+                            Flexible(
+                              child: CustomEmojiText(
+                                assigneeName!,
+                                maxLines: 1,
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  color: contentFg.withValues(alpha: 0.84),
+                                  fontWeight: FontWeight.w600,
+                                ),
                               ),
                             ),
-                            if (correct || wrong) ...[
-                              const SizedBox(height: 2),
-                              Text(
-                                correct
-                                    ? context.l10n.interactiveCorrectAnswerLabel
-                                    : context.l10n.interactiveYourAnswer,
-                                style: Theme.of(context).textTheme.bodySmall
-                                    ?.copyWith(color: foreground),
-                              ),
-                            ],
                           ],
                         ),
                       ),
-                      if (results) ...[
-                        const SizedBox(width: 12),
-                        Text(
-                          '${(percentage * 100).round()}%',
-                          style: TextStyle(
-                            color: foreground,
-                            fontFeatures: const [FontFeature.tabularFigures()],
-                          ),
-                        ),
-                      ],
                     ],
-                  ),
-                  if (results)
-                    Padding(
-                      padding: const EdgeInsets.only(left: 32, top: 8),
-                      child: TweenAnimationBuilder<double>(
-                        tween: Tween(begin: percentage, end: percentage),
-                        duration: duration,
-                        builder: (_, value, _) => SizedBox(
-                          height: 4,
-                          width: double.infinity,
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              color: foreground.withValues(alpha: .12),
-                              borderRadius: BorderRadius.circular(2),
-                            ),
-                            child: Align(
-                              alignment: Alignment.centerLeft,
-                              child: FractionallySizedBox(
-                                widthFactor: value.clamp(0, 1),
-                                child: DecoratedBox(
-                                  decoration: BoxDecoration(
-                                    color: foreground,
-                                    borderRadius: BorderRadius.circular(2),
-                                  ),
-                                  child: const SizedBox.expand(),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
+                  ],
+                ),
               ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _choice({
-    required String label,
-    required bool selected,
-    required bool enabled,
-    required VoidCallback onTap,
-    required Color foreground,
-    double? percentage,
-    String? helper,
-    String? helperAvatar,
-    bool helperIsPerson = false,
-    VoidCallback? onAssign,
-  }) {
-    final duration = context.reduceMotion
-        ? Duration.zero
-        : M3Durations.effectsDefault;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 2),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: enabled ? onTap : null,
-          borderRadius: BorderRadius.circular(8),
-          child: Semantics(
-            selected: selected,
-            enabled: enabled,
-            button: true,
-            label: label,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 6),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      IgnorePointer(
-                        child: Checkbox(value: selected, onChanged: (_) {}),
-                      ),
-                      Expanded(child: CustomEmojiText(label)),
-                      if (onAssign != null)
-                        IconButton(
-                          tooltip: 'Назначить ответственного',
-                          onPressed: onAssign,
-                          icon: InteractiveIcon(
-                            'assign',
-                            color: foreground,
-                            size: 18,
-                          ),
-                        ),
-                      if (percentage != null)
-                        Padding(
-                          padding: const EdgeInsets.only(left: 8),
-                          child: Text('${(percentage * 100).round()}%'),
-                        ),
-                    ],
-                  ),
-                  if (helper != null && helper.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(left: 48),
-                      child: helperIsPerson
-                          ? Row(
-                              children: [
-                                PulseAvatar(
-                                  name: helper,
-                                  avatarUrl: helperAvatar,
-                                  radius: 10,
-                                ),
-                                const SizedBox(width: 6),
-                                Expanded(child: CustomEmojiText(helper)),
-                              ],
-                            )
-                          : CustomEmojiText(helper),
-                    ),
-                  if (percentage != null)
-                    Padding(
-                      padding: const EdgeInsets.only(left: 48),
-                      child: TweenAnimationBuilder<double>(
-                        tween: Tween(begin: 0, end: percentage),
-                        duration: duration,
-                        builder: (_, value, _) => AppLoadingIndicator(
-                          value: value,
-                          minHeight: 3,
-                          color: foreground,
-                          backgroundColor: foreground.withValues(alpha: .15),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
+            ],
           ),
         ),
       ),

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import 'package:pulse_flutter/core/motion/m3_motion.dart';
 import 'package:pulse_flutter/core/motion/m3_spring_constants.dart';
+import 'package:pulse_flutter/core/theme/app_typography.dart';
 import 'package:pulse_flutter/core/theme/expressive_tokens.dart';
 import 'package:pulse_flutter/widgets/common/touch_container.dart';
 import 'package:pulse_flutter/widgets/motion/m3_reaction_burst.dart';
@@ -55,8 +56,11 @@ class _BubbleReactionChipState extends State<BubbleReactionChip> {
     final ColorScheme scheme = theme.colorScheme;
     final bool reduceMotion = context.reduceMotion;
     final TextStyle? style = theme.textTheme.labelSmall?.copyWith(
-      fontWeight: FontWeight.w600,
+      fontWeight: FontWeight.w700,
     );
+    final TextStyle? countStyle = style != null
+        ? AppTypography.tabular(style)
+        : null;
     final VoidCallback? onTap = widget.onTap;
 
     return TweenAnimationBuilder<double>(
@@ -78,31 +82,29 @@ class _BubbleReactionChipState extends State<BubbleReactionChip> {
                   _burst.currentState?.fire();
                   onTap();
                 },
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-            decoration: BoxDecoration(
-              color: scheme.surfaceContainerHigh,
-              borderRadius: AppRadii.fullRadius,
-              border: Border.all(
-                color: scheme.outlineVariant.withValues(alpha: 0.25),
-                width: 0.75,
-              ),
+          child: DecoratedBox(
+            decoration: ShapeDecoration(
+              color: scheme.surfaceContainerHighest.withValues(alpha: 0.88),
+              shape: const StadiumBorder(),
             ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                Text(widget.label, style: style),
-                const SizedBox(width: 4),
-                AnimatedSwitcher(
-                  duration: reduceMotion ? Duration.zero : M3Durations.short4,
-                  transitionBuilder: _counterTransition,
-                  child: Text(
-                    '${widget.count}',
-                    key: ValueKey<int>(widget.count),
-                    style: style,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  Text(widget.label, style: style),
+                  const SizedBox(width: 5),
+                  AnimatedSwitcher(
+                    duration: reduceMotion ? Duration.zero : M3Durations.short4,
+                    transitionBuilder: _counterTransition,
+                    child: Text(
+                      '${widget.count}',
+                      key: ValueKey<int>(widget.count),
+                      style: countStyle,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

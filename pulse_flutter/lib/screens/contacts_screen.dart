@@ -54,6 +54,8 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
   String _searchQuery = '';
   String? _openingUsername;
   List<ApiChatSummary>? _cachedDirectContacts;
+  List<ApiChatSummary>? _lastGroupedInput;
+  Map<String, List<ApiChatSummary>>? _lastGroupedOutput;
   late final ContactsCacheSync _contactsCache;
 
   @override
@@ -80,6 +82,9 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
   Map<String, List<ApiChatSummary>> _groupAlphabetically(
     List<ApiChatSummary> chats,
   ) {
+    if (identical(_lastGroupedInput, chats) && _lastGroupedOutput != null) {
+      return _lastGroupedOutput!;
+    }
     final Map<String, List<ApiChatSummary>> grouped =
         <String, List<ApiChatSummary>>{};
 
@@ -107,6 +112,8 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
           a.name.toLowerCase().compareTo(b.name.toLowerCase()));
       result[k] = list;
     }
+    _lastGroupedInput = chats;
+    _lastGroupedOutput = result;
     return result;
   }
 

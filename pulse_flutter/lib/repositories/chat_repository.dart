@@ -21,6 +21,13 @@ import 'package:pulse_flutter/models/api/upload_models.dart';
 import 'package:pulse_flutter/services/public_media_upload_service.dart';
 import 'package:pulse_flutter/providers/web_socket_provider.dart';
 
+class _NonRetryableUploadException extends ApiException {
+  const _NonRetryableUploadException({
+    required super.statusCode,
+    required super.message,
+  });
+}
+
 class ChatRepository {
   const ChatRepository(this._ref);
 
@@ -486,6 +493,33 @@ class ChatRepository {
   /// `MIN_PARALLEL_CHUNK_SIZE` (262144) in the deployed `fast_uploads.py`.
   static const int _uploadChunkSize = 256 * 1024;
 
+  static bool _isNonRetryableUploadStatus(int statusCode) =>
+      statusCode == 400 ||
+      statusCode == 401 ||
+      statusCode == 403 ||
+      statusCode == 413 ||
+      statusCode == 415 ||
+      statusCode == 422;
+
+  static String _extractUploadErrorDetail(String body, int statusCode) {
+    final String trimmed = body.trim();
+    if (trimmed.isNotEmpty) {
+      try {
+        final dynamic decoded = jsonDecode(trimmed);
+        if (decoded is Map) {
+          final dynamic detail =
+              decoded['detail'] ?? decoded['message'] ?? decoded['error'];
+          if (detail != null && detail.toString().trim().isNotEmpty) {
+            return detail.toString().trim();
+          }
+        }
+      } catch (_) {}
+      if (trimmed.length <= 240) return trimmed;
+      return '${trimmed.substring(0, 240)}...';
+    }
+    return 'HTTP $statusCode';
+  }
+
   Future<String> uploadStreamInChunks({
     Uint8List? bytes,
     String? filePath,
@@ -535,6 +569,7 @@ class ChatRepository {
             e is UploadCancelledException) {
           throw const UploadCancelledException();
         }
+        if (e is _NonRetryableUploadException) rethrow;
         debugPrint(
           '[chat_repository] Fast HTTP upload failed ($e), falling back to WS chunked upload...',
         );
@@ -568,6 +603,7 @@ class ChatRepository {
           e is UploadCancelledException) {
         throw const UploadCancelledException();
       }
+      if (e is _NonRetryableUploadException) rethrow;
       debugPrint(
         '[chat_repository] Parallel upload failed ($e), falling back to single HTTP upload...',
       );
@@ -589,6 +625,7 @@ class ChatRepository {
             e2 is UploadCancelledException) {
           throw const UploadCancelledException();
         }
+        if (e2 is _NonRetryableUploadException) rethrow;
         debugPrint(
           '[chat_repository] HTTP fallback failed ($e2), falling back to WS chunked upload...',
         );
@@ -643,6 +680,15 @@ class ChatRepository {
 
       cancellationToken?.throwIfCancelled();
       if (initResp.statusCode != 200) {
+        if (_isNonRetryableUploadStatus(initResp.statusCode)) {
+          throw _NonRetryableUploadException(
+            statusCode: initResp.statusCode,
+            message: _extractUploadErrorDetail(
+              initResp.body,
+              initResp.statusCode,
+            ),
+          );
+        }
         throw Exception(
           'Parallel init failed: ${initResp.statusCode} ${initResp.body}',
         );
@@ -770,6 +816,15 @@ class ChatRepository {
               }
               final respBody = await streamedResp.stream.bytesToString();
               if (streamedResp.statusCode != 200) {
+                if (_isNonRetryableUploadStatus(streamedResp.statusCode)) {
+                  throw _NonRetryableUploadException(
+                    statusCode: streamedResp.statusCode,
+                    message: _extractUploadErrorDetail(
+                      respBody,
+                      streamedResp.statusCode,
+                    ),
+                  );
+                }
                 throw Exception(
                   'Chunk $idx failed (${streamedResp.statusCode}): $respBody',
                 );
@@ -782,6 +837,10 @@ class ChatRepository {
               }
               if (cancellationToken?.isCancelled == true) {
                 throw const UploadCancelledException();
+              }
+              if (err is _NonRetryableUploadException ||
+                  err is UploadCancelledException) {
+                rethrow;
               }
               attempt++;
               if (attempt >= 3) rethrow;
@@ -807,6 +866,15 @@ class ChatRepository {
           .timeout(const Duration(seconds: 30));
 
       if (completeResp.statusCode != 200) {
+        if (_isNonRetryableUploadStatus(completeResp.statusCode)) {
+          throw _NonRetryableUploadException(
+            statusCode: completeResp.statusCode,
+            message: _extractUploadErrorDetail(
+              completeResp.body,
+              completeResp.statusCode,
+            ),
+          );
+        }
         throw Exception(
           'Upload complete failed (${completeResp.statusCode}): ${completeResp.body}',
         );
@@ -862,6 +930,7 @@ class ChatRepository {
             e is UploadCancelledException) {
           throw const UploadCancelledException();
         }
+        if (e is _NonRetryableUploadException) rethrow;
       }
     }
     return _httpMultipartUpload(
@@ -1019,13 +1088,26 @@ class ChatRepository {
     cancellationToken?.addListener(cancelHandler);
 
     try {
-      final streamedResponse = await client.send(request);
+      final streamedResponse = await client
+          .send(request)
+          .timeout(const Duration(minutes: 10));
       cancellationToken?.throwIfCancelled();
       onStageChanged?.call(UploadStage.processing);
-      final response = await http.Response.fromStream(streamedResponse);
+      final response = await http.Response.fromStream(
+        streamedResponse,
+      ).timeout(const Duration(seconds: 60));
       cancellationToken?.throwIfCancelled();
 
       if (response.statusCode != 200) {
+        if (_isNonRetryableUploadStatus(response.statusCode)) {
+          throw _NonRetryableUploadException(
+            statusCode: response.statusCode,
+            message: _extractUploadErrorDetail(
+              response.body,
+              response.statusCode,
+            ),
+          );
+        }
         throw Exception(
           'Upload failed: ${response.statusCode} ${response.body}',
         );

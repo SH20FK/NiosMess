@@ -1,15 +1,22 @@
+import 'dart:convert';
+import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pulse_flutter/core/network/ws_media_fetcher.dart';
+import 'package:pulse_flutter/core/performance/adaptive_performance_provider.dart';
+import 'package:pulse_flutter/l10n/app_localizations.dart';
 import 'package:pulse_flutter/models/api/auth_models.dart';
 import 'package:pulse_flutter/models/api/chat_summary_model.dart';
 import 'package:pulse_flutter/models/api/message_model.dart';
 import 'package:pulse_flutter/models/live_location.dart';
 import 'package:pulse_flutter/providers/auth_provider.dart';
 import 'package:pulse_flutter/providers/backend_chat_provider.dart';
+import 'package:pulse_flutter/providers/connectivity_provider.dart';
 import 'package:pulse_flutter/providers/live_location_provider.dart';
 import 'package:pulse_flutter/widgets/chat/file_request_action.dart';
 import 'package:pulse_flutter/widgets/chat/live_location_card.dart';
+import 'package:pulse_flutter/widgets/chat/video_message_preview.dart';
 
 class _Auth extends AuthNotifier {
   @override
@@ -20,6 +27,17 @@ class _Auth extends AuthNotifier {
       username: 'fixture',
       displayName: 'Fixture',
     ),
+  );
+}
+
+class _Perf extends AdaptivePerformanceNotifier {
+  @override
+  AdaptivePerformanceState build() => const AdaptivePerformanceState(
+    mode: PerformanceMode.balanced,
+    targetFps: 60,
+    targetFrameBudgetMs: 16.67,
+    recentJankRatio: 0,
+    isDegraded: false,
   );
 }
 
@@ -128,4 +146,52 @@ void main() {
       },
     );
   }
+
+  testWidgets(
+    'video preview hides play icon and shows retention unavailable card on 404',
+    (tester) async {
+      final oldLoader = WsMediaFetcher.secretStreamPlaybackLoader;
+      WsMediaFetcher.secretStreamPlaybackLoader = (path, key) async {
+        throw StateError('MEDIA_HTTP_404');
+      };
+      addTearDown(() => WsMediaFetcher.secretStreamPlaybackLoader = oldLoader);
+
+      final String keyB64 = base64Encode(Uint8List(32));
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            adaptivePerformanceProvider.overrideWith(_Perf.new),
+            autoDownloadAllowedProvider.overrideWith((ref, type) => true),
+          ],
+          child: MaterialApp(
+            locale: const Locale('ru'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: Center(
+                child: SizedBox(
+                  width: 280,
+                  child: VideoMessagePreview(
+                    url: 'nios-stream://expired/video404',
+                    fileKey: keyB64,
+                    duration: 15,
+                    onOpen: () {},
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+
+      expect(find.byIcon(Icons.cloud_off_rounded), findsOneWidget);
+      expect(find.byIcon(Icons.play_arrow_rounded), findsNothing);
+      expect(find.text('Видео недоступно'), findsOneWidget);
+      expect(find.text('Срок хранения истёк'), findsOneWidget);
+      expect(find.text('00:15'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

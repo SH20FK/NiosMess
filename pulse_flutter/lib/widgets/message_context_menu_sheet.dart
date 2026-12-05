@@ -7,10 +7,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pulse_flutter/core/localization/l10n.dart';
 import 'package:pulse_flutter/core/motion/m3_spring_constants.dart';
 import 'package:pulse_flutter/core/motion/tri_sync.dart';
+import 'package:pulse_flutter/core/theme/expressive_tokens.dart';
 import 'package:pulse_flutter/core/utils/datetime_helpers.dart';
 import 'package:pulse_flutter/core/utils/haptic_service.dart';
 import 'package:pulse_flutter/models/api/message_model.dart';
 import 'package:pulse_flutter/widgets/common/touch_container.dart';
+import 'package:pulse_flutter/widgets/motion/m3_press_scale.dart';
 import 'package:pulse_flutter/widgets/motion/m3_staggered_list.dart';
 
 enum MessageActionType {
@@ -83,11 +85,15 @@ class MessageContextMenuSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
+    final List<_MessageActionSpec> actions = _collectStandardActions(
+      context,
+      scheme,
+    );
 
     // SingleChildScrollView allows smooth scrolling on text scale 2.0 / landscape.
     // Bottom padding is managed by AppModal, eliminating duplicate SafeArea insets.
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(14, 4, 14, 16),
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -96,35 +102,47 @@ class MessageContextMenuSheet extends StatelessWidget {
           _MessagePreviewCard(message: message, isMine: isMine),
           const SizedBox(height: 10),
 
-          // 2. Horizontal Quick Reactions (48dp touch targets, semantics, clean circles)
+          // 2. Horizontal Quick Reactions Dock
           _ReactionsRow(
             scheme: scheme,
             onReact: onReact,
             onShowAllReactions: onShowAllReactions,
           ),
-          const SizedBox(height: 10),
-          Divider(
-            height: 1,
-            color: scheme.outlineVariant.withValues(alpha: 0.2),
-          ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 12),
 
-          // 3. Flat Action List
-          ..._buildStandardActions(context, scheme),
+          // 3. M3E Contained Asymmetric Action Group
+          for (int i = 0; i < actions.length; i++) ...<Widget>[
+            _ActionListTile(
+              icon: actions[i].icon,
+              leading: actions[i].leading,
+              title: actions[i].title,
+              subtitle: actions[i].subtitle,
+              enabled: actions[i].enabled,
+              onTap: actions[i].onTap,
+              borderRadius: BorderRadius.vertical(
+                top: Radius.circular(i == 0 ? 22 : 6),
+                bottom: Radius.circular(i == actions.length - 1 ? 22 : 6),
+              ),
+            ),
+            if (i < actions.length - 1) const SizedBox(height: 2),
+          ],
 
-          // 4. Destructive Action (separate last row on error tonal background)
+          // 4. Destructive Action (standalone tonal superellipse tile)
           ..._buildDestructiveActions(context, scheme),
         ],
       ),
     );
   }
 
-  List<Widget> _buildStandardActions(BuildContext context, ColorScheme scheme) {
-    final List<Widget> list = <Widget>[];
+  List<_MessageActionSpec> _collectStandardActions(
+    BuildContext context,
+    ColorScheme scheme,
+  ) {
+    final List<_MessageActionSpec> list = <_MessageActionSpec>[];
 
     // Reply
     list.add(
-      _ActionListTile(
+      _MessageActionSpec(
         icon: Icons.reply_rounded,
         title: context.l10n.chatReply,
         onTap: () {
@@ -143,7 +161,7 @@ class MessageContextMenuSheet extends StatelessWidget {
         !message.isDeleted &&
         message.id > 0) {
       list.add(
-        _ActionListTile(
+        _MessageActionSpec(
           icon: Icons.file_download_outlined,
           leading: SvgPicture.string(
             '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 3v6h-6"/></svg>',
@@ -163,7 +181,7 @@ class MessageContextMenuSheet extends StatelessWidget {
     if (message.content.trim().isNotEmpty && !message.isDeleted) {
       if (isSecret) {
         list.add(
-          _ActionListTile(
+          _MessageActionSpec(
             icon: Icons.copy_rounded,
             title: context.l10n.chatCopyText,
             subtitle: context.l10n.chatCopyBlockedSecretChat,
@@ -173,7 +191,7 @@ class MessageContextMenuSheet extends StatelessWidget {
         );
       } else {
         list.add(
-          _ActionListTile(
+          _MessageActionSpec(
             icon: Icons.copy_rounded,
             title: context.l10n.chatCopyText,
             onTap: () {
@@ -190,7 +208,7 @@ class MessageContextMenuSheet extends StatelessWidget {
     // Forward (with honest secret chat explanation if disabled)
     if (isSecret) {
       list.add(
-        _ActionListTile(
+        _MessageActionSpec(
           icon: Icons.forward_rounded,
           title: context.l10n.chatResendTo,
           subtitle: context.l10n.chatForwardBlockedSecretChat,
@@ -200,7 +218,7 @@ class MessageContextMenuSheet extends StatelessWidget {
       );
     } else {
       list.add(
-        _ActionListTile(
+        _MessageActionSpec(
           icon: Icons.forward_rounded,
           title: context.l10n.chatResendTo,
           onTap: () {
@@ -218,7 +236,7 @@ class MessageContextMenuSheet extends StatelessWidget {
         message.id > 0 &&
         (!message.isE2ee || message.isDecrypted)) {
       list.add(
-        _ActionListTile(
+        _MessageActionSpec(
           icon: Icons.bookmark_border,
           leading: const ProductivityIcon('bookmark'),
           title: context.l10n.chatSaveToSaved,
@@ -231,7 +249,7 @@ class MessageContextMenuSheet extends StatelessWidget {
         ),
       );
       list.add(
-        _ActionListTile(
+        _MessageActionSpec(
           icon: Icons.notifications_none,
           leading: const ProductivityIcon('bell'),
           title: context.l10n.chatRemind,
@@ -244,7 +262,7 @@ class MessageContextMenuSheet extends StatelessWidget {
     // Comments for channel
     if (isChannel) {
       list.add(
-        _ActionListTile(
+        _MessageActionSpec(
           icon: Icons.forum_outlined,
           title: context.l10n.commentsTitle,
           onTap: () {
@@ -263,7 +281,7 @@ class MessageContextMenuSheet extends StatelessWidget {
         message.content.trim().isNotEmpty &&
         InteractiveMessage.parse(message.content) == null) {
       list.add(
-        _ActionListTile(
+        _MessageActionSpec(
           icon: Icons.edit_outlined,
           title: context.l10n.chatEdit,
           onTap: () {
@@ -288,48 +306,40 @@ class MessageContextMenuSheet extends StatelessWidget {
     if (isMine || amAdminOrOwner) {
       list.add(
         Padding(
-          padding: const EdgeInsets.only(top: 4),
-          child: Container(
-            decoration: BoxDecoration(
-              color: scheme.errorContainer.withValues(alpha: 0.35),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: scheme.error.withValues(alpha: 0.2)),
-            ),
-            child: _ActionListTile(
-              icon: Icons.delete_outline_rounded,
-              title: context.l10n.chatDelete,
-              color: scheme.error,
-              onTap: () {
-                Navigator.of(
-                  context,
-                ).pop(const MessageActionResult(MessageActionType.delete));
-                onDelete?.call();
-              },
-            ),
+          padding: const EdgeInsets.only(top: 10),
+          child: _ActionListTile(
+            icon: Icons.delete_outline_rounded,
+            title: context.l10n.chatDelete,
+            color: scheme.onErrorContainer,
+            tileColor: scheme.errorContainer,
+            iconContainerColor: scheme.error.withValues(alpha: 0.14),
+            borderRadius: BorderRadius.circular(20),
+            onTap: () {
+              Navigator.of(
+                context,
+              ).pop(const MessageActionResult(MessageActionType.delete));
+              onDelete?.call();
+            },
           ),
         ),
       );
     } else {
       list.add(
         Padding(
-          padding: const EdgeInsets.only(top: 4),
-          child: Container(
-            decoration: BoxDecoration(
-              color: scheme.errorContainer.withValues(alpha: 0.25),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: scheme.error.withValues(alpha: 0.15)),
-            ),
-            child: _ActionListTile(
-              icon: Icons.flag_outlined,
-              title: context.l10n.reportMessage,
-              color: scheme.error,
-              onTap: () {
-                Navigator.of(
-                  context,
-                ).pop(const MessageActionResult(MessageActionType.report));
-                onReport?.call();
-              },
-            ),
+          padding: const EdgeInsets.only(top: 10),
+          child: _ActionListTile(
+            icon: Icons.flag_outlined,
+            title: context.l10n.reportMessage,
+            color: scheme.onErrorContainer,
+            tileColor: scheme.errorContainer.withValues(alpha: 0.72),
+            iconContainerColor: scheme.error.withValues(alpha: 0.14),
+            borderRadius: BorderRadius.circular(20),
+            onTap: () {
+              Navigator.of(
+                context,
+              ).pop(const MessageActionResult(MessageActionType.report));
+              onReport?.call();
+            },
           ),
         ),
       );
@@ -337,6 +347,24 @@ class MessageContextMenuSheet extends StatelessWidget {
 
     return list;
   }
+}
+
+class _MessageActionSpec {
+  const _MessageActionSpec({
+    required this.icon,
+    required this.title,
+    required this.onTap,
+    this.leading,
+    this.subtitle,
+    this.enabled = true,
+  });
+
+  final IconData icon;
+  final Widget? leading;
+  final String title;
+  final String? subtitle;
+  final bool enabled;
+  final VoidCallback onTap;
 }
 
 class _QuickReaction {
@@ -430,57 +458,59 @@ class _MessagePreviewCard extends StatelessWidget {
       );
     }
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
+    return DecoratedBox(
+      decoration: ShapeDecoration(
         color: scheme.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: scheme.outlineVariant.withValues(alpha: 0.16),
-        ),
+        shape: AppShape.cardBorder(),
       ),
-      child: Row(
-        children: <Widget>[
-          Container(
-            width: 3,
-            height: 32,
-            decoration: BoxDecoration(
-              color: isMine ? scheme.primary : scheme.secondary,
-              borderRadius: BorderRadius.circular(2),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        child: Row(
+          children: <Widget>[
+            Container(
+              width: 3.5,
+              height: 34,
+              decoration: BoxDecoration(
+                color: isMine ? scheme.primary : scheme.secondary,
+                borderRadius: BorderRadius.circular(99),
+              ),
             ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                if (previewText.isNotEmpty)
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  if (previewText.isNotEmpty)
+                    Text(
+                      previewText,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: textTheme.bodySmall?.copyWith(
+                        fontWeight: FontWeight.w600,
+                        height: 1.25,
+                      ),
+                    ),
+                  const SizedBox(height: 2),
                   Text(
-                    previewText,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: textTheme.bodySmall?.copyWith(
-                      fontWeight: FontWeight.w500,
-                      height: 1.2,
+                    formatMessageTime(message.resolvedSentAt),
+                    style: textTheme.labelSmall?.copyWith(
+                      fontSize: 10,
+                      color: scheme.onSurfaceVariant.withValues(alpha: 0.72),
+                      fontFeatures: const <FontFeature>[
+                        FontFeature.tabularFigures(),
+                      ],
                     ),
                   ),
-                const SizedBox(height: 2),
-                Text(
-                  formatMessageTime(message.resolvedSentAt),
-                  style: textTheme.labelSmall?.copyWith(
-                    fontSize: 10,
-                    color: scheme.onSurfaceVariant.withValues(alpha: 0.6),
-                  ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-          if (thumbnail != null) ...<Widget>[
-            const SizedBox(width: 8),
-            thumbnail,
+            if (thumbnail != null) ...<Widget>[
+              const SizedBox(width: 10),
+              thumbnail,
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
@@ -499,68 +529,80 @@ class _ReactionsRow extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-        children: <Widget>[
-          for (final (int index, _QuickReaction reaction)
-              in MessageContextMenuSheet._quickReactions.indexed)
-            _staggered(
-              index,
-              Semantics(
-              button: true,
-              label: context.l10n.chatReactionLabel(reaction.emoji),
-              child: TouchContainer(
-                onTap: () {
-                  TriSync.reaction(ref: ref, context: context);
-                  Navigator.of(context).pop(
-                    MessageActionResult(
-                      MessageActionType.react,
-                      emoji: reaction.emoji,
+    return Material(
+      color: scheme.surfaceContainerHigh,
+      shape: const StadiumBorder(),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: <Widget>[
+            for (final (int index, _QuickReaction reaction)
+                in MessageContextMenuSheet._quickReactions.indexed)
+              _staggered(
+                index,
+                Semantics(
+                  button: true,
+                  label: context.l10n.chatReactionLabel(reaction.emoji),
+                  child: TouchContainer(
+                    onTap: () {
+                      TriSync.reaction(ref: ref, context: context);
+                      Navigator.of(context).pop(
+                        MessageActionResult(
+                          MessageActionType.react,
+                          emoji: reaction.emoji,
+                        ),
+                      );
+                      onReact?.call(reaction.emoji);
+                    },
+                    borderRadius: BorderRadius.circular(22),
+                    width: 44,
+                    height: 44,
+                    child: Center(
+                      child: Text(
+                        reaction.emoji,
+                        style: const TextStyle(fontSize: 22),
+                      ),
                     ),
-                  );
-                  onReact?.call(reaction.emoji);
-                },
-                borderRadius: BorderRadius.circular(24),
-                width: 48,
-                height: 48,
-                child: Center(
-                  child: Text(
-                    reaction.emoji,
-                    style: const TextStyle(fontSize: 22),
+                  ),
+                ),
+              ),
+            _staggered(
+              MessageContextMenuSheet._quickReactions.length,
+              Semantics(
+                button: true,
+                label: context.l10n.chatChooseReaction,
+                child: Material(
+                  color: scheme.primaryContainer,
+                  shape: const CircleBorder(),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: () {
+                      TriSync.pop(ref: ref, context: context);
+                      Navigator.of(context).pop(
+                        const MessageActionResult(
+                          MessageActionType.showAllReactions,
+                        ),
+                      );
+                      onShowAllReactions?.call();
+                    },
+                    child: SizedBox(
+                      width: 40,
+                      height: 40,
+                      child: Center(
+                        child: Icon(
+                          Icons.add_rounded,
+                          size: 20,
+                          color: scheme.onPrimaryContainer,
+                        ),
+                      ),
+                    ),
                   ),
                 ),
               ),
             ),
-            ),
-          _staggered(
-            MessageContextMenuSheet._quickReactions.length,
-            Semantics(
-            button: true,
-            label: context.l10n.chatChooseReaction,
-            child: TouchContainer(
-              onTap: () {
-                TriSync.pop(ref: ref, context: context);
-                Navigator.of(context).pop(
-                  const MessageActionResult(MessageActionType.showAllReactions),
-                );
-                onShowAllReactions?.call();
-              },
-              borderRadius: BorderRadius.circular(24),
-              width: 48,
-              height: 48,
-              child: Center(
-                child: Icon(Icons.add_rounded, size: 22, color: scheme.primary),
-              ),
-            ),
-          ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -576,12 +618,15 @@ class _ReactionsRow extends ConsumerWidget {
   );
 }
 
-class _ActionListTile extends StatelessWidget {
+class _ActionListTile extends StatefulWidget {
   const _ActionListTile({
     required this.icon,
     required this.title,
     required this.onTap,
+    required this.borderRadius,
     this.color,
+    this.tileColor,
+    this.iconContainerColor,
     this.subtitle,
     this.enabled = true,
     this.leading,
@@ -591,48 +636,99 @@ class _ActionListTile extends StatelessWidget {
   final Widget? leading;
   final String title;
   final VoidCallback onTap;
+  final BorderRadius borderRadius;
   final Color? color;
+  final Color? tileColor;
+  final Color? iconContainerColor;
   final String? subtitle;
   final bool enabled;
 
   @override
+  State<_ActionListTile> createState() => _ActionListTileState();
+}
+
+class _ActionListTileState extends State<_ActionListTile> {
+  bool _pressed = false;
+
+  @override
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
-    final Color fg = !enabled
+    final TextTheme textTheme = Theme.of(context).textTheme;
+    final Color fg = !widget.enabled
         ? scheme.onSurface.withValues(alpha: 0.38)
-        : (color ?? scheme.onSurface);
+        : (widget.color ?? scheme.onSurface);
 
-    return Material(
-      type: MaterialType.transparency,
-      child: ListTile(
-        leading: leading ?? Icon(icon, color: fg, size: 20),
-        title: Text(
-          title,
-          style: TextStyle(
-            color: fg,
-            fontSize: 14,
-            fontWeight: FontWeight.w500,
+    return M3PressScale(
+      pressed: _pressed && widget.enabled,
+      scale: 0.985,
+      child: Material(
+        color: widget.tileColor ?? scheme.surfaceContainerHigh,
+        shape: RoundedSuperellipseBorder(borderRadius: widget.borderRadius),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onHighlightChanged: (bool highlighted) {
+            if (_pressed != highlighted && mounted) {
+              setState(() => _pressed = highlighted);
+            }
+          },
+          onTap: widget.enabled
+              ? () {
+                  HapticService.tap();
+                  widget.onTap();
+                }
+              : null,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+            child: Row(
+              children: <Widget>[
+                DecoratedBox(
+                  decoration: ShapeDecoration(
+                    color:
+                        widget.iconContainerColor ??
+                        scheme.surfaceContainerHighest,
+                    shape: AppRadii.superellipse(11),
+                  ),
+                  child: SizedBox(
+                    width: 34,
+                    height: 34,
+                    child: Center(
+                      child:
+                          widget.leading ??
+                          Icon(widget.icon, color: fg, size: 19),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      Text(
+                        widget.title,
+                        style: textTheme.bodyMedium?.copyWith(
+                          color: fg,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      if (widget.subtitle != null) ...<Widget>[
+                        const SizedBox(height: 1),
+                        Text(
+                          widget.subtitle!,
+                          style: textTheme.labelSmall?.copyWith(
+                            color: scheme.onSurfaceVariant.withValues(
+                              alpha: 0.72,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
-        subtitle: subtitle != null
-            ? Text(
-                subtitle!,
-                style: TextStyle(
-                  color: scheme.onSurfaceVariant.withValues(alpha: 0.6),
-                  fontSize: 11,
-                ),
-              )
-            : null,
-        enabled: enabled,
-        visualDensity: const VisualDensity(horizontal: 0, vertical: -2),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 0),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        onTap: enabled
-            ? () {
-                HapticService.tap();
-                onTap();
-              }
-            : null,
       ),
     );
   }

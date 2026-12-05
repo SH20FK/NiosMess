@@ -95,104 +95,113 @@ class _MediaAlbumBubbleState extends ConsumerState<MediaAlbumBubble> {
   @override
   Widget build(BuildContext context) => MediaPlaybackVisibility(
     onChanged: _visibility,
-    child: SizedBox(
-      width: 320,
-      height: 230,
-      child: _images == null
-          ? Center(
-              child: TextButton.icon(
-                onPressed: _load,
-                icon: const Icon(Icons.photo_library_outlined),
-                label: Text(context.l10n.chatAlbumOpen),
-              ),
-            )
-          : FutureBuilder<List<AlbumImage>>(
-              future: _images,
-              builder: (context, snapshot) {
-                if (snapshot.hasError) {
-                  return Center(
-                    child: TextButton.icon(
-                      onPressed: () {
-                        setState(() => _images = null);
-                        _load();
-                      },
-                      icon: const Icon(Icons.refresh_rounded),
-                      label: Text(context.l10n.commonRetry),
-                    ),
-                  );
-                }
-                final images = snapshot.data;
-                if (images == null) {
-                  return const Center(child: AppLoadingIndicator(size: 32));
-                }
-                return ClipRRect(
-                  borderRadius: BorderRadius.circular(20),
-                  child: Column(
-                    children: [
-                      for (
-                        var row = 0;
-                        row < (images.length > 2 ? 2 : 1);
-                        row++
-                      )
-                        Expanded(
-                          child: Row(
-                            children: [
-                              for (var col = 0; col < 2; col++)
-                                Expanded(
-                                  child: Padding(
-                                    padding: const EdgeInsets.all(1),
-                                    child: row * 2 + col >= images.length
-                                        ? const SizedBox.shrink()
-                                        : InkWell(
-                                            onTap: () =>
-                                                _open(images, row * 2 + col),
-                                            child: Stack(
-                                              fit: StackFit.expand,
-                                              children: [
-                                                _AlbumPhoto(
-                                                  bytes: images[row * 2 + col]
-                                                      .bytes,
-                                                  decodeWidth: 640,
-                                                  fit: BoxFit.cover,
-                                                ),
-                                                if (row * 2 + col == 3 &&
-                                                    images.length > 4)
-                                                  Center(
-                                                    child: Container(
-                                                      padding:
-                                                          const EdgeInsets.all(
-                                                            12,
-                                                          ),
-                                                      decoration: BoxDecoration(
-                                                        color: Theme.of(context)
-                                                            .colorScheme
-                                                            .surfaceContainerHigh,
-                                                        borderRadius:
-                                                            BorderRadius.circular(
-                                                              24,
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 320),
+      child: SizedBox(
+        height: 230,
+        child: _images == null
+            ? Center(
+                child: FilledButton.tonalIcon(
+                  onPressed: _load,
+                  style: FilledButton.styleFrom(shape: const StadiumBorder()),
+                  icon: const Icon(Icons.photo_library_outlined, size: 18),
+                  label: Text(context.l10n.chatAlbumOpen),
+                ),
+              )
+            : FutureBuilder<List<AlbumImage>>(
+                future: _images,
+                builder: (context, snapshot) {
+                  if (snapshot.hasError) {
+                    return Center(
+                      child: FilledButton.tonalIcon(
+                        onPressed: () {
+                          setState(() => _images = null);
+                          _load();
+                        },
+                        style: FilledButton.styleFrom(
+                          shape: const StadiumBorder(),
+                        ),
+                        icon: const Icon(Icons.refresh_rounded, size: 18),
+                        label: Text(context.l10n.commonRetry),
+                      ),
+                    );
+                  }
+                  final images = snapshot.data;
+                  if (images == null) {
+                    return const Center(child: AppLoadingIndicator(size: 32));
+                  }
+                  final int rows = images.length > 2 ? 2 : 1;
+                  final int cols = images.length == 1 ? 1 : 2;
+                  return ClipRRect(
+                    borderRadius: BorderRadius.circular(18),
+                    child: Column(
+                      children: [
+                        for (var row = 0; row < rows; row++)
+                          Expanded(
+                            child: Row(
+                              children: [
+                                for (var col = 0; col < cols; col++)
+                                  Expanded(
+                                    child: Padding(
+                                      padding: const EdgeInsets.all(1),
+                                      child: row * cols + col >= images.length
+                                          ? const SizedBox.shrink()
+                                          : InkWell(
+                                              onTap: () => _open(
+                                                images,
+                                                row * cols + col,
+                                              ),
+                                              child: Stack(
+                                                fit: StackFit.expand,
+                                                children: [
+                                                  _AlbumPhoto(
+                                                    bytes:
+                                                        images[row * cols + col]
+                                                            .bytes,
+                                                    decodeWidth: 640,
+                                                    fit: BoxFit.cover,
+                                                  ),
+                                                  if (row * cols + col == 3 &&
+                                                      images.length > 4)
+                                                    Center(
+                                                      child: DecoratedBox(
+                                                        decoration:
+                                                            ShapeDecoration(
+                                                              color: Theme.of(
+                                                                context,
+                                                              ).colorScheme.surfaceContainerHigh.withValues(alpha: 0.92),
+                                                              shape:
+                                                                  const StadiumBorder(),
                                                             ),
-                                                      ),
-                                                      child: Text(
-                                                        '+${images.length - 4}',
-                                                        style: Theme.of(
-                                                          context,
-                                                        ).textTheme.titleLarge,
+                                                        child: Padding(
+                                                          padding:
+                                                              const EdgeInsets.symmetric(
+                                                                horizontal: 14,
+                                                                vertical: 8,
+                                                              ),
+                                                          child: Text(
+                                                            '+${images.length - 4}',
+                                                            style: Theme.of(
+                                                              context,
+                                                            ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+                                                          ),
+                                                        ),
                                                       ),
                                                     ),
-                                                  ),
-                                              ],
+                                                ],
+                                              ),
                                             ),
-                                          ),
+                                    ),
                                   ),
-                                ),
-                            ],
+                              ],
+                            ),
                           ),
-                        ),
-                    ],
-                  ),
-                );
-              },
-            ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+      ),
     ),
   );
 

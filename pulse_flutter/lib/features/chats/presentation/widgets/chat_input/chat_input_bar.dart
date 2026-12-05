@@ -29,6 +29,7 @@ import 'package:pulse_flutter/widgets/pulse_loading_indicator.dart';
 import 'package:pulse_flutter/core/theme/expressive_tokens.dart';
 import 'package:pulse_flutter/core/utils/app_toast.dart';
 import 'package:pulse_flutter/widgets/common/touch_container.dart';
+import 'package:pulse_flutter/widgets/motion/m3_press_scale.dart';
 import 'package:pulse_flutter/widgets/motion/m3_spring_switcher.dart';
 
 
@@ -184,6 +185,9 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar>
 
   @override
   void dispose() {
+    if (_isRecording || _isStartingRecording) {
+      unawaited(VoiceRecorderService.cancelRecording());
+    }
     WidgetsBinding.instance.removeObserver(this);
     _handoffTimer?.cancel();
     widget.inputController.removeListener(_onTextChanged);
@@ -321,24 +325,21 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar>
                               ? Duration.zero
                               : M3Durations.short4,
                           curve: M3SpringCurves.expressiveStandard,
-                          decoration: BoxDecoration(
+                          decoration: ShapeDecoration(
                             color: _isFocused
-                                ? scheme.surfaceContainerHighest
-                                : scheme.surfaceContainerHigh,
-                            borderRadius: BorderRadius.circular(
-                              (widget.editingMessageId != null ||
-                                      widget.replyToMessageId != null)
-                                  ? 24
-                                  : 28,
-                            ),
-                            border: _isFocused
-                                ? Border.all(
-                                    color: scheme.primary.withValues(
-                                      alpha: 0.45,
-                                    ),
-                                    width: 1.5,
+                                ? Color.alphaBlend(
+                                    scheme.primary.withValues(alpha: 0.045),
+                                    scheme.surfaceContainerHighest,
                                   )
-                                : null,
+                                : scheme.surfaceContainerHigh,
+                            shape: RoundedSuperellipseBorder(
+                              borderRadius: BorderRadius.circular(
+                                (widget.editingMessageId != null ||
+                                        widget.replyToMessageId != null)
+                                    ? 22
+                                    : 28,
+                              ),
+                            ),
                           ),
                           clipBehavior: Clip.antiAlias,
                           child: Column(
@@ -352,94 +353,112 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar>
                                     : M3Durations.short4,
                                 curve: M3SpringCurves.expressiveDecel,
                                 child: widget.editingMessageId != null
-                                    ? Container(
+                                    ? Padding(
                                         padding: const EdgeInsets.fromLTRB(
-                                          12,
-                                          8,
-                                          4,
                                           6,
+                                          6,
+                                          6,
+                                          0,
                                         ),
-                                        decoration: BoxDecoration(
-                                          color: scheme.primaryContainer
-                                              .withValues(alpha: 0.45),
-                                          border: Border(
-                                            bottom: BorderSide(
-                                              color: scheme.outlineVariant
-                                                  .withValues(alpha: 0.2),
+                                        child: DecoratedBox(
+                                          decoration: ShapeDecoration(
+                                            color: scheme.primaryContainer
+                                                .withValues(alpha: 0.55),
+                                            shape: RoundedSuperellipseBorder(
+                                              borderRadius:
+                                                  BorderRadius.circular(18),
                                             ),
                                           ),
-                                        ),
-                                        child: Row(
-                                          children: <Widget>[
-                                            Container(
-                                              width: 3,
-                                              height: 28,
-                                              decoration: BoxDecoration(
-                                                color: scheme.primary,
-                                                borderRadius:
-                                                    BorderRadius.circular(2),
-                                              ),
+                                          child: Padding(
+                                            padding: const EdgeInsets.fromLTRB(
+                                              10,
+                                              7,
+                                              4,
+                                              7,
                                             ),
-                                            const SizedBox(width: 8),
-                                            Icon(
-                                              Icons.edit_rounded,
-                                              size: 16,
-                                              color: scheme.primary,
-                                            ),
-                                            const SizedBox(width: 6),
-                                            Expanded(
-                                              child: Column(
-                                                crossAxisAlignment:
-                                                    CrossAxisAlignment.start,
-                                                mainAxisSize: MainAxisSize.min,
-                                                children: <Widget>[
-                                                  Text(
-                                                    context
-                                                        .l10n
-                                                        .chatEditingMessage,
-                                                    style: textTheme.labelSmall
-                                                        ?.copyWith(
-                                                          color: scheme.primary,
-                                                          fontWeight:
-                                                              FontWeight.w600,
+                                            child: Row(
+                                              children: <Widget>[
+                                                Container(
+                                                  width: 3.5,
+                                                  height: 28,
+                                                  decoration: BoxDecoration(
+                                                    color: scheme.primary,
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                          99,
                                                         ),
                                                   ),
-                                                  Text(
-                                                    (widget.editingOriginalText ??
-                                                                '')
-                                                            .length >
-                                                        80
-                                                        ? '${(widget.editingOriginalText ?? '').substring(0, 80)}...'
-                                                        : (widget.editingOriginalText ??
-                                                              ''),
-                                                    maxLines: 1,
-                                                    overflow:
-                                                        TextOverflow.ellipsis,
-                                                    style: textTheme.bodySmall
-                                                        ?.copyWith(
-                                                          color: scheme
-                                                              .onSurfaceVariant,
-                                                        ),
+                                                ),
+                                                const SizedBox(width: 8),
+                                                Icon(
+                                                  Icons.edit_rounded,
+                                                  size: 16,
+                                                  color: scheme.primary,
+                                                ),
+                                                const SizedBox(width: 6),
+                                                Expanded(
+                                                  child: Column(
+                                                    crossAxisAlignment:
+                                                        CrossAxisAlignment
+                                                            .start,
+                                                    mainAxisSize:
+                                                        MainAxisSize.min,
+                                                    children: <Widget>[
+                                                      Text(
+                                                        context
+                                                            .l10n
+                                                            .chatEditingMessage,
+                                                        style: textTheme
+                                                            .labelSmall
+                                                            ?.copyWith(
+                                                              color: scheme
+                                                                  .primary,
+                                                              fontWeight:
+                                                                  FontWeight
+                                                                      .w700,
+                                                            ),
+                                                      ),
+                                                      Text(
+                                                        (widget.editingOriginalText ??
+                                                                    '')
+                                                                .length >
+                                                            80
+                                                            ? '${(widget.editingOriginalText ?? '').substring(0, 80)}...'
+                                                            : (widget.editingOriginalText ??
+                                                                  ''),
+                                                        maxLines: 1,
+                                                        overflow: TextOverflow
+                                                            .ellipsis,
+                                                        style: textTheme
+                                                            .bodySmall
+                                                            ?.copyWith(
+                                                              color: scheme
+                                                                  .onSurfaceVariant,
+                                                            ),
+                                                      ),
+                                                    ],
                                                   ),
-                                                ],
-                                              ),
-                                            ),
-                                            IconButton(
-                                              onPressed: widget.onCancelEdit,
-                                              icon: const Icon(
-                                                Icons.close_rounded,
-                                              ),
-                                              tooltip:
-                                                  context.l10n.chatEditCancel,
-                                              iconSize: 18,
-                                              constraints:
-                                                  const BoxConstraints.tightFor(
-                                                    width: 32,
-                                                    height: 32,
+                                                ),
+                                                IconButton(
+                                                  onPressed:
+                                                      widget.onCancelEdit,
+                                                  icon: const Icon(
+                                                    Icons.close_rounded,
                                                   ),
-                                              padding: EdgeInsets.zero,
+                                                  tooltip: context
+                                                      .l10n
+                                                      .chatEditCancel,
+                                                  iconSize: 18,
+                                                  constraints:
+                                                      const BoxConstraints.tightFor(
+                                                        width: 32,
+                                                        height: 32,
+                                                      ),
+                                                  padding: EdgeInsets.zero,
+                                                ),
+                                              ],
                                             ),
-                                          ],
+                                          ),
                                         ),
                                       )
                                     : const SizedBox.shrink(),
@@ -453,66 +472,78 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar>
                                     : M3Durations.short4,
                                 curve: M3SpringCurves.expressiveDecel,
                                 child: widget.replyToMessageId != null
-                                    ? Container(
+                                    ? Padding(
                                         padding: const EdgeInsets.fromLTRB(
-                                          12,
-                                          8,
-                                          4,
                                           6,
+                                          6,
+                                          6,
+                                          0,
                                         ),
-                                        decoration: BoxDecoration(
-                                          color: scheme.surfaceContainerHighest
-                                              .withValues(alpha: 0.6),
-                                          border: Border(
-                                            bottom: BorderSide(
-                                              color: scheme.outlineVariant
-                                                  .withValues(alpha: 0.2),
+                                        child: DecoratedBox(
+                                          decoration: ShapeDecoration(
+                                            color: scheme.surfaceContainer,
+                                            shape: RoundedSuperellipseBorder(
+                                              borderRadius:
+                                                  BorderRadius.circular(18),
                                             ),
                                           ),
-                                        ),
-                                        child: Row(
-                                          children: <Widget>[
-                                            Container(
-                                              width: 3,
-                                              height: 24,
-                                              decoration: BoxDecoration(
-                                                color: scheme.primary,
-                                                borderRadius:
-                                                    BorderRadius.circular(2),
-                                              ),
+                                          child: Padding(
+                                            padding: const EdgeInsets.fromLTRB(
+                                              10,
+                                              7,
+                                              4,
+                                              7,
                                             ),
-                                            const SizedBox(width: 8),
-                                            Icon(
-                                              Icons.reply_rounded,
-                                              size: 16,
-                                              color: scheme.primary,
-                                            ),
-                                            const SizedBox(width: 6),
-                                            Expanded(
-                                              child: Text(
-                                                widget.replyPreviewText ??
-                                                    context.l10n.chatReply,
-                                                maxLines: 2,
-                                                overflow: TextOverflow.ellipsis,
-                                                style: textTheme.bodySmall,
-                                              ),
-                                            ),
-                                            IconButton(
-                                              onPressed: widget.onClearReply,
-                                              icon: const Icon(
-                                                Icons.close_rounded,
-                                              ),
-                                              tooltip:
-                                                  context.l10n.chatCancelReply,
-                                              iconSize: 18,
-                                              constraints:
-                                                  const BoxConstraints.tightFor(
-                                                    width: 32,
-                                                    height: 32,
+                                            child: Row(
+                                              children: <Widget>[
+                                                Container(
+                                                  width: 3.5,
+                                                  height: 24,
+                                                  decoration: BoxDecoration(
+                                                    color: scheme.primary,
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                          99,
+                                                        ),
                                                   ),
-                                              padding: EdgeInsets.zero,
+                                                ),
+                                                const SizedBox(width: 8),
+                                                Icon(
+                                                  Icons.reply_rounded,
+                                                  size: 16,
+                                                  color: scheme.primary,
+                                                ),
+                                                const SizedBox(width: 6),
+                                                Expanded(
+                                                  child: Text(
+                                                    widget.replyPreviewText ??
+                                                        context.l10n.chatReply,
+                                                    maxLines: 2,
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
+                                                    style: textTheme.bodySmall,
+                                                  ),
+                                                ),
+                                                IconButton(
+                                                  onPressed:
+                                                      widget.onClearReply,
+                                                  icon: const Icon(
+                                                    Icons.close_rounded,
+                                                  ),
+                                                  tooltip: context
+                                                      .l10n
+                                                      .chatCancelReply,
+                                                  iconSize: 18,
+                                                  constraints:
+                                                      const BoxConstraints.tightFor(
+                                                        width: 32,
+                                                        height: 32,
+                                                      ),
+                                                  padding: EdgeInsets.zero,
+                                                ),
+                                              ],
                                             ),
-                                          ],
+                                          ),
                                         ),
                                       )
                                     : const SizedBox.shrink(),

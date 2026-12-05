@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'package:pulse_flutter/core/motion/m3_motion.dart';
+import 'package:pulse_flutter/core/motion/m3_spring_constants.dart';
 import 'package:pulse_flutter/widgets/chat/custom_emoji_text.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
@@ -6,10 +9,15 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:photo_manager/photo_manager.dart';
 import 'package:pulse_flutter/core/localization/l10n.dart';
 import 'package:pulse_flutter/core/modal/app_modal.dart';
+import 'package:pulse_flutter/core/theme/expressive_tokens.dart';
 import 'package:pulse_flutter/core/utils/app_toast.dart';
 import 'package:pulse_flutter/core/utils/file_type_detector.dart';
 import 'package:pulse_flutter/core/utils/haptic_service.dart';
+import 'package:pulse_flutter/widgets/chat/interactive_composer.dart';
+import 'package:pulse_flutter/widgets/chat/live_location_card.dart';
+import 'package:pulse_flutter/widgets/chat_productivity.dart';
 import 'package:pulse_flutter/widgets/media_grid_picker.dart';
+import 'package:pulse_flutter/widgets/motion/m3_press_scale.dart';
 import 'package:pulse_flutter/widgets/pulse_loading_indicator.dart';
 import 'package:pulse_flutter/widgets/quick_camera_capture_screen.dart';
 import 'package:universal_io/io.dart';
@@ -59,7 +67,13 @@ class M3FilePickerResult {
 /// quick camera capture tile, full gallery album access, document/audio pickers, and polls.
 Future<List<M3FilePickerResult>?> showM3FilePicker(
   BuildContext context, {
+  int? chatId,
+  Future<void> Function(String content)? onSubmitInteractive,
+  Future<void> Function(Duration duration)? onShareLiveLocation,
+  bool showScheduledMessages = false,
   ValueChanged<String>? onOpenInteractive,
+  VoidCallback? onShareLocation,
+  VoidCallback? onScheduledMessages,
 }) async {
   if (kIsWeb) {
     try {
@@ -93,14 +107,38 @@ Future<List<M3FilePickerResult>?> showM3FilePicker(
     context: context,
     showDragHandle: true,
     builder: (BuildContext ctx) => M3AttachmentBottomSheet(
+      chatId: chatId,
+      onSubmitInteractive: onSubmitInteractive,
+      onShareLiveLocation: onShareLiveLocation,
+      showScheduledMessages: showScheduledMessages,
       onOpenInteractive: onOpenInteractive,
+      onShareLocation: onShareLocation,
+      onScheduledMessages: onScheduledMessages,
     ),
   );
 }
 
+enum _AttachmentSheetPage { home, albums, interactive, location, scheduled }
+
 class M3AttachmentBottomSheet extends StatefulWidget {
-  const M3AttachmentBottomSheet({this.onOpenInteractive, super.key});
+  const M3AttachmentBottomSheet({
+    this.chatId,
+    this.onSubmitInteractive,
+    this.onShareLiveLocation,
+    this.showScheduledMessages = false,
+    this.onOpenInteractive,
+    this.onShareLocation,
+    this.onScheduledMessages,
+    super.key,
+  });
+
+  final int? chatId;
+  final Future<void> Function(String content)? onSubmitInteractive;
+  final Future<void> Function(Duration duration)? onShareLiveLocation;
+  final bool showScheduledMessages;
   final ValueChanged<String>? onOpenInteractive;
+  final VoidCallback? onShareLocation;
+  final VoidCallback? onScheduledMessages;
 
   @override
   State<M3AttachmentBottomSheet> createState() =>
@@ -109,6 +147,7 @@ class M3AttachmentBottomSheet extends StatefulWidget {
 
 class _M3AttachmentBottomSheetState extends State<M3AttachmentBottomSheet>
     with WidgetsBindingObserver {
+  _AttachmentSheetPage _page = _AttachmentSheetPage.home;
   final List<AssetEntity> _recentAssets = <AssetEntity>[];
   final List<AssetEntity> _selectedAssets = <AssetEntity>[];
   final TextEditingController _captionController = CustomEmojiTextController();
@@ -453,10 +492,59 @@ class _M3AttachmentBottomSheetState extends State<M3AttachmentBottomSheet>
     Navigator.of(context).pop(<M3FilePickerResult>[result]);
   }
 
-  void _openPoll() {
+  void _goHome() {
     HapticService.tap();
+    setState(() => _page = _AttachmentSheetPage.home);
+  }
+
+  void _openInteractive(String kind) {
+    HapticService.tap();
+    if (widget.onSubmitInteractive != null) {
+      setState(() => _page = _AttachmentSheetPage.interactive);
+      return;
+    }
     Navigator.of(context).pop();
-    widget.onOpenInteractive?.call('poll');
+    widget.onOpenInteractive?.call(kind);
+  }
+
+  void _openShareLocation() {
+    HapticService.tap();
+    if (widget.onShareLiveLocation != null) {
+      setState(() => _page = _AttachmentSheetPage.location);
+      return;
+    }
+    Navigator.of(context).pop();
+    widget.onShareLocation?.call();
+  }
+
+  void _openScheduledMessages() {
+    HapticService.tap();
+    if (widget.showScheduledMessages) {
+      setState(() => _page = _AttachmentSheetPage.scheduled);
+      return;
+    }
+    Navigator.of(context).pop();
+    widget.onScheduledMessages?.call();
+  }
+
+  void _handleAlbumResults(List<MediaGridPickerResult> results) {
+    if (!mounted) return;
+    final List<M3FilePickerResult> converted = results
+        .where((MediaGridPickerResult r) => r.filePath.isNotEmpty)
+        .map(
+          (MediaGridPickerResult r) => M3FilePickerResult(
+            filePath: r.filePath,
+            fileName: r.fileName,
+            fileSize: r.fileSize,
+            mediaSubtype: r.sendAsDocument ? 'document' : 'media',
+            caption: r.caption,
+            sendAsDocument: r.sendAsDocument,
+          ),
+        )
+        .toList();
+    if (converted.isNotEmpty) {
+      Navigator.of(context).pop(converted);
+    }
   }
 
   Future<void> _openFullGallery() async {
@@ -467,35 +555,7 @@ class _M3AttachmentBottomSheetState extends State<M3AttachmentBottomSheet>
       await _pickFile(type: FileType.media, mediaSubtype: 'media');
       return;
     }
-
-    final List<MediaGridPickerResult>? results =
-        await AppModal.showSheet<List<MediaGridPickerResult>?>(
-          context: context,
-          showDragHandle: true,
-          builder: (BuildContext ctx) => SizedBox(
-            height: MediaQuery.sizeOf(ctx).height * 0.50,
-            child: const MediaGridPicker(),
-          ),
-        );
-
-    if (results == null || results.isEmpty || !mounted) return;
-
-    final List<M3FilePickerResult> converted = results
-        .where((r) => r.filePath.isNotEmpty)
-        .map(
-          (r) => M3FilePickerResult(
-            filePath: r.filePath,
-            fileName: r.fileName,
-            fileSize: r.fileSize,
-            mediaSubtype: r.sendAsDocument ? 'document' : 'media',
-            caption: r.caption,
-            sendAsDocument: r.sendAsDocument,
-          ),
-        )
-        .toList();
-
-    if (converted.isEmpty || !mounted) return;
-    Navigator.of(context).pop(converted);
+    setState(() => _page = _AttachmentSheetPage.albums);
   }
 
   Future<void> _pickFile({
@@ -624,34 +684,83 @@ class _M3AttachmentBottomSheetState extends State<M3AttachmentBottomSheet>
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     final bool hasSelection = _selectedAssets.isNotEmpty;
-    final double maxSheetHeight = MediaQuery.sizeOf(context).height * 0.50;
+    final bool isRu = context.l10n.localeName == 'ru';
+    final bool hasPoll =
+        widget.onSubmitInteractive != null || widget.onOpenInteractive != null;
+    final bool hasLocation =
+        widget.onShareLiveLocation != null || widget.onShareLocation != null;
+    final bool hasScheduled =
+        widget.showScheduledMessages || widget.onScheduledMessages != null;
+    final bool scheduledInTopDock = !hasPoll && hasScheduled;
+    final List<
+      ({
+        IconData icon,
+        String label,
+        Color badgeBg,
+        Color badgeFg,
+        VoidCallback onTap,
+      })
+    >
+    secondaryActions = [
+      if (hasLocation)
+        (
+          icon: Icons.location_on_rounded,
+          label: isRu ? 'Геопозиция' : 'Location',
+          badgeBg: scheme.primaryContainer,
+          badgeFg: scheme.onPrimaryContainer,
+          onTap: _openShareLocation,
+        ),
+      if (hasScheduled && !scheduledInTopDock)
+        (
+          icon: Icons.schedule_rounded,
+          label: isRu
+              ? (hasLocation
+                    ? 'Отложенные'
+                    : context.l10n.inboxScheduledMessages)
+              : 'Scheduled',
+          badgeBg: scheme.secondaryContainer,
+          badgeFg: scheme.onSecondaryContainer,
+          onTap: _openScheduledMessages,
+        ),
+    ];
+    final bool hasExtraRow = secondaryActions.isNotEmpty;
 
-    return SafeArea(
-      child: SizedBox(
-        height: maxSheetHeight,
-        child: Column(
-          children: <Widget>[
-            // ── Category Pills Row ──────────────────────────────────────
+    final Widget homeView = Column(
+      children: <Widget>[
+            // ── M3E Connected Category Dock ─────────────────────────────
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              child: Row(
-                children: <Widget>[
-                  Expanded(
-                    child: _CategoryActionPill(
+              padding: EdgeInsets.fromLTRB(14, 4, 14, hasExtraRow ? 6 : 10),
+              child: Builder(
+                builder: (BuildContext context) {
+                  final List<Widget> pills = <Widget>[];
+                  final List<
+                    ({
+                      IconData icon,
+                      String label,
+                      Color tileColor,
+                      Color badgeColor,
+                      Color iconColor,
+                      Color textColor,
+                      VoidCallback onTap,
+                    })
+                  >
+                  specs = [
+                    (
                       icon: Icons.photo_library_rounded,
                       label: context.l10n.filePickerGallery,
-                      color: scheme.primaryContainer,
+                      tileColor: scheme.primaryContainer,
+                      badgeColor: scheme.primary.withValues(alpha: 0.14),
                       iconColor: scheme.onPrimaryContainer,
+                      textColor: scheme.onPrimaryContainer,
                       onTap: _openFullGallery,
                     ),
-                  ),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: _CategoryActionPill(
+                    (
                       icon: Icons.insert_drive_file_rounded,
                       label: context.l10n.filePickerDocument,
-                      color: scheme.secondaryContainer,
+                      tileColor: scheme.surfaceContainerHigh,
+                      badgeColor: scheme.secondaryContainer,
                       iconColor: scheme.onSecondaryContainer,
+                      textColor: scheme.onSurface,
                       onTap: () => _pickFile(
                         type: FileType.custom,
                         allowedExtensions: const <String>[
@@ -667,59 +776,153 @@ class _M3AttachmentBottomSheetState extends State<M3AttachmentBottomSheet>
                         mediaSubtype: 'media',
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: _CategoryActionPill(
+                    (
                       icon: Icons.music_note_rounded,
                       label: context.l10n.filePickerAudio,
-                      color: scheme.tertiaryContainer,
+                      tileColor: scheme.surfaceContainerHigh,
+                      badgeColor: scheme.tertiaryContainer,
                       iconColor: scheme.onTertiaryContainer,
+                      textColor: scheme.onSurface,
                       onTap: () => _pickFile(
                         type: FileType.audio,
                         mediaSubtype: 'media',
                       ),
                     ),
-                  ),
-                  if (widget.onOpenInteractive != null) ...[
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: _CategoryActionPill(
+                    if (hasPoll)
+                      (
                         icon: Icons.poll_rounded,
                         label: context.l10n.interactivePoll,
-                        color: scheme.surfaceContainerHighest,
-                        iconColor: scheme.primary,
-                        onTap: _openPoll,
+                        tileColor: scheme.surfaceContainerHigh,
+                        badgeColor: scheme.primaryContainer,
+                        iconColor: scheme.onPrimaryContainer,
+                        textColor: scheme.onSurface,
+                        onTap: () => _openInteractive('poll'),
+                      )
+                    else if (scheduledInTopDock)
+                      (
+                        icon: Icons.schedule_rounded,
+                        label: isRu ? 'Отложенные' : 'Scheduled',
+                        tileColor: scheme.surfaceContainerHigh,
+                        badgeColor: scheme.secondaryContainer,
+                        iconColor: scheme.onSecondaryContainer,
+                        textColor: scheme.onSurface,
+                        onTap: _openScheduledMessages,
                       ),
-                    ),
-                  ],
-                ],
+                  ];
+
+                  for (int i = 0; i < specs.length; i++) {
+                    final spec = specs[i];
+                    final BorderRadius radius = BorderRadius.horizontal(
+                      left: Radius.circular(i == 0 ? 20 : 8),
+                      right: Radius.circular(i == specs.length - 1 ? 20 : 8),
+                    );
+                    pills.add(
+                      Expanded(
+                        child: _CategoryActionPill(
+                          icon: spec.icon,
+                          label: spec.label,
+                          color: spec.tileColor,
+                          badgeColor: spec.badgeColor,
+                          iconColor: spec.iconColor,
+                          textColor: spec.textColor,
+                          borderRadius: radius,
+                          onTap: spec.onTap,
+                        ),
+                      ),
+                    );
+                    if (i < specs.length - 1) {
+                      pills.add(const SizedBox(width: 4));
+                    }
+                  }
+                  return Row(children: pills);
+                },
               ),
             ),
+
+            if (hasExtraRow)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
+                child: Row(
+                  children: <Widget>[
+                    for (int i = 0; i < secondaryActions.length; i++) ...<Widget>[
+                      Expanded(
+                        child: _SecondaryAttachTile(
+                          icon: secondaryActions[i].icon,
+                          label: secondaryActions[i].label,
+                          badgeColor: secondaryActions[i].badgeBg,
+                          iconColor: secondaryActions[i].badgeFg,
+                          showChevron: secondaryActions.length == 1,
+                          borderRadius: BorderRadius.horizontal(
+                            left: Radius.circular(i == 0 ? 18 : 8),
+                            right: Radius.circular(
+                              i == secondaryActions.length - 1 ? 18 : 8,
+                            ),
+                          ),
+                          onTap: secondaryActions[i].onTap,
+                        ),
+                      ),
+                      if (i < secondaryActions.length - 1)
+                        const SizedBox(width: 4),
+                    ],
+                  ],
+                ),
+              ),
 
             // ── Recent Media Strip / Grid ──────────────────────────────
             if (!kIsWeb && _hasPermission) ...<Widget>[
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                padding: const EdgeInsets.fromLTRB(16, 2, 14, 10),
                 child: Row(
                   children: <Widget>[
-                    Text(
-                      context.l10n.filePickerRecentMedia,
-                      style: TextStyle(
-                        color: scheme.onSurfaceVariant,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
+                    Expanded(
+                      child: Text(
+                        context.l10n.filePickerRecentMedia,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                          color: scheme.onSurface,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
-                    const Spacer(),
-                    GestureDetector(
-                      onTap: _openFullGallery,
-                      child: Text(
-                        context.l10n.filePickerAllAlbums,
-                        style: TextStyle(
-                          color: scheme.primary,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
+                    const SizedBox(width: 8),
+                    Flexible(
+                      fit: FlexFit.loose,
+                      child: Material(
+                        color: scheme.secondaryContainer.withValues(alpha: 0.72),
+                        shape: const StadiumBorder(),
+                        clipBehavior: Clip.antiAlias,
+                        child: InkWell(
+                          onTap: () {
+                            HapticService.tap();
+                            _openFullGallery();
+                          },
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(11, 5, 7, 5),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: <Widget>[
+                                Flexible(
+                                  child: Text(
+                                    context.l10n.filePickerAllAlbums,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: Theme.of(context).textTheme.labelMedium
+                                        ?.copyWith(
+                                          color: scheme.onSecondaryContainer,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                  ),
+                                ),
+                                const SizedBox(width: 2),
+                                Icon(
+                                  Icons.chevron_right_rounded,
+                                  size: 16,
+                                  color: scheme.onSecondaryContainer,
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
                       ),
                     ),
@@ -731,73 +934,80 @@ class _M3AttachmentBottomSheetState extends State<M3AttachmentBottomSheet>
                     ? const Center(child: AppLoadingIndicator(size: 32))
                     : _recentAssets.isEmpty
                     ? Center(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: <Widget>[
-                            Icon(
-                              Icons.photo_library_outlined,
-                              size: 36,
-                              color: scheme.onSurfaceVariant.withValues(
-                                alpha: 0.5,
+                        child: SingleChildScrollView(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 8,
+                          ),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: <Widget>[
+                              Icon(
+                                Icons.photo_library_outlined,
+                                size: 36,
+                                color: scheme.onSurfaceVariant.withValues(
+                                  alpha: 0.5,
+                                ),
                               ),
-                            ),
-                            const SizedBox(height: 8),
-                            Text(
-                              _isLimited
-                                  ? context.l10n.filePickerLimitedPhotosOnly
-                                  : context.l10n.filePickerNoRecentMedia,
-                              style: TextStyle(
-                                color: scheme.onSurfaceVariant,
-                                fontSize: 13,
+                              const SizedBox(height: 8),
+                              Text(
+                                _isLimited
+                                    ? context.l10n.filePickerLimitedPhotosOnly
+                                    : context.l10n.filePickerNoRecentMedia,
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  color: scheme.onSurfaceVariant,
+                                  fontSize: 13,
+                                ),
                               ),
-                            ),
-                            const SizedBox(height: 8),
-                            Wrap(
-                              spacing: 8,
-                              runSpacing: 8,
-                              alignment: WrapAlignment.center,
-                              children: <Widget>[
-                                if (_isLimited)
+                              const SizedBox(height: 8),
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 8,
+                                alignment: WrapAlignment.center,
+                                children: <Widget>[
+                                  if (_isLimited)
+                                    FilledButton.tonalIcon(
+                                      onPressed: _manageLimitedSelection,
+                                      icon: const Icon(
+                                        Icons.add_photo_alternate_rounded,
+                                        size: 16,
+                                      ),
+                                      label: Text(
+                                        context.l10n.filePickerPickPhoto,
+                                      ),
+                                    ),
                                   FilledButton.tonalIcon(
-                                    onPressed: _manageLimitedSelection,
+                                    onPressed: _openCamera,
                                     icon: const Icon(
-                                      Icons.add_photo_alternate_rounded,
+                                      Icons.camera_alt_rounded,
                                       size: 16,
                                     ),
-                                    label: Text(
-                                      context.l10n.filePickerPickPhoto,
+                                    label: Text(context.l10n.filePickerCamera),
+                                  ),
+                                  FilledButton.icon(
+                                    onPressed: () => _pickFile(
+                                      type: FileType.media,
+                                      mediaSubtype: 'media',
                                     ),
+                                    icon: const Icon(
+                                      Icons.folder_open_rounded,
+                                      size: 16,
+                                    ),
+                                    label: Text(context.l10n.filePickerExplorer),
                                   ),
-                                FilledButton.tonalIcon(
-                                  onPressed: _openCamera,
-                                  icon: const Icon(
-                                    Icons.camera_alt_rounded,
-                                    size: 16,
+                                  TextButton.icon(
+                                    onPressed: _loadRecentMedia,
+                                    icon: const Icon(
+                                      Icons.refresh_rounded,
+                                      size: 16,
+                                    ),
+                                    label: Text(context.l10n.commonRetry),
                                   ),
-                                  label: Text(context.l10n.filePickerCamera),
-                                ),
-                                FilledButton.icon(
-                                  onPressed: () => _pickFile(
-                                    type: FileType.media,
-                                    mediaSubtype: 'media',
-                                  ),
-                                  icon: const Icon(
-                                    Icons.folder_open_rounded,
-                                    size: 16,
-                                  ),
-                                  label: Text(context.l10n.filePickerExplorer),
-                                ),
-                                TextButton.icon(
-                                  onPressed: _loadRecentMedia,
-                                  icon: const Icon(
-                                    Icons.refresh_rounded,
-                                    size: 16,
-                                  ),
-                                  label: Text(context.l10n.commonRetry),
-                                ),
-                              ],
-                            ),
-                          ],
+                                ],
+                              ),
+                            ],
+                          ),
                         ),
                       )
                     : GridView.builder(
@@ -936,6 +1146,7 @@ class _M3AttachmentBottomSheetState extends State<M3AttachmentBottomSheet>
                               controller: _captionController,
                               style: TextStyle(color: scheme.onSurface),
                               decoration: InputDecoration(
+                                filled: false,
                                 hintText: context.l10n.filePickerCaptionHint,
                                 hintStyle: TextStyle(
                                   color: scheme.onSurfaceVariant.withValues(
@@ -1010,55 +1221,274 @@ class _M3AttachmentBottomSheetState extends State<M3AttachmentBottomSheet>
               ),
             const SizedBox(height: 8),
           ],
-        ),
+    );
+
+    return SafeArea(
+      child: LayoutBuilder(
+        builder: (BuildContext context, BoxConstraints constraints) {
+          final double screenHeight = MediaQuery.sizeOf(context).height;
+          final double maxAllowed = constraints.maxHeight.isFinite
+              ? constraints.maxHeight
+              : screenHeight * 0.90;
+          final double desiredFraction = switch (_page) {
+            _AttachmentSheetPage.home => hasExtraRow ? 0.54 : 0.50,
+            _AttachmentSheetPage.location => screenHeight < 700 ? 0.78 : 0.58,
+            _AttachmentSheetPage.albums => 0.80,
+            _AttachmentSheetPage.scheduled => 0.78,
+            _AttachmentSheetPage.interactive => 0.88,
+          };
+          final double targetHeight = (screenHeight * desiredFraction).clamp(
+            220.0,
+            maxAllowed,
+          );
+
+          final Widget activeChild = switch (_page) {
+            _AttachmentSheetPage.home => KeyedSubtree(
+              key: const ValueKey<String>('attach-home'),
+              child: homeView,
+            ),
+            _AttachmentSheetPage.albums => KeyedSubtree(
+              key: const ValueKey<String>('attach-albums'),
+              child: MediaGridPicker(
+                embedded: true,
+                onBack: _goHome,
+                onClose: () => Navigator.of(context).pop(),
+                onSelected: _handleAlbumResults,
+              ),
+            ),
+            _AttachmentSheetPage.interactive => KeyedSubtree(
+              key: const ValueKey<String>('attach-interactive'),
+              child: InteractiveComposerView(
+                kind: 'poll',
+                embedded: true,
+                onBack: _goHome,
+                onClose: () => Navigator.of(context).pop(),
+                onSubmit: (String content) {
+                  Navigator.of(context).pop();
+                  unawaited(widget.onSubmitInteractive!(content));
+                },
+              ),
+            ),
+            _AttachmentSheetPage.location => KeyedSubtree(
+              key: const ValueKey<String>('attach-location'),
+              child: LiveLocationComposerView(
+                onBack: _goHome,
+                onClose: () => Navigator.of(context).pop(),
+                onSelectDuration: (Duration duration) {
+                  Navigator.of(context).pop();
+                  unawaited(widget.onShareLiveLocation!(duration));
+                },
+              ),
+            ),
+            _AttachmentSheetPage.scheduled => KeyedSubtree(
+              key: const ValueKey<String>('attach-scheduled'),
+              child: ScheduledMessagesScreen(
+                chatId: widget.chatId,
+                onBack: _goHome,
+                onClose: () => Navigator.of(context).pop(),
+              ),
+            ),
+          };
+
+          return AnimatedContainer(
+            duration: context.reduceMotion
+                ? Duration.zero
+                : M3Durations.medium2,
+            curve: M3SpringCurves.spatialDefault,
+            height: targetHeight,
+            child: AnimatedSwitcher(
+              duration: context.reduceMotion
+                  ? Duration.zero
+                  : M3Durations.short4,
+              switchInCurve: M3SpringCurves.effectsDefault,
+              switchOutCurve: M3SpringCurves.effectsFast,
+              layoutBuilder: (
+                Widget? currentChild,
+                List<Widget> previousChildren,
+              ) {
+                return Stack(
+                  fit: StackFit.expand,
+                  children: <Widget>[
+                    ...previousChildren,
+                    ?currentChild,
+                  ],
+                );
+              },
+              child: activeChild,
+            ),
+          );
+        },
       ),
     );
   }
 }
 
-class _CategoryActionPill extends StatelessWidget {
+class _CategoryActionPill extends StatefulWidget {
   const _CategoryActionPill({
     required this.icon,
     required this.label,
     required this.color,
+    required this.badgeColor,
     required this.iconColor,
+    required this.textColor,
+    required this.borderRadius,
     required this.onTap,
   });
 
   final IconData icon;
   final String label;
   final Color color;
+  final Color badgeColor;
   final Color iconColor;
+  final Color textColor;
+  final BorderRadius borderRadius;
   final VoidCallback onTap;
 
   @override
+  State<_CategoryActionPill> createState() => _CategoryActionPillState();
+}
+
+class _CategoryActionPillState extends State<_CategoryActionPill> {
+  bool _pressed = false;
+
+  @override
   Widget build(BuildContext context) {
-    return Material(
-      color: color,
-      borderRadius: BorderRadius.circular(18),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(18),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              Icon(icon, color: iconColor, size: 24),
-              const SizedBox(height: 6),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  label,
-                  style: TextStyle(
-                    color: iconColor,
-                    fontWeight: FontWeight.w600,
-                    fontSize: 12,
+    return M3PressScale(
+      pressed: _pressed,
+      scale: 0.96,
+      child: Material(
+        color: widget.color,
+        shape: RoundedSuperellipseBorder(borderRadius: widget.borderRadius),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onHighlightChanged: (bool highlighted) {
+            if (_pressed != highlighted && mounted) {
+              setState(() => _pressed = highlighted);
+            }
+          },
+          onTap: () {
+            HapticService.tap();
+            widget.onTap();
+          },
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 4),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                DecoratedBox(
+                  decoration: ShapeDecoration(
+                    color: widget.badgeColor,
+                    shape: AppRadii.superellipse(12),
                   ),
-                  maxLines: 1,
+                  child: SizedBox(
+                    width: 34,
+                    height: 34,
+                    child: Icon(
+                      widget.icon,
+                      color: widget.iconColor,
+                      size: 19,
+                    ),
+                  ),
                 ),
-              ),
-            ],
+                const SizedBox(height: 6),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    widget.label,
+                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                      color: widget.textColor,
+                      fontWeight: FontWeight.w700,
+                    ),
+                    maxLines: 1,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SecondaryAttachTile extends StatefulWidget {
+  const _SecondaryAttachTile({
+    required this.icon,
+    required this.label,
+    required this.badgeColor,
+    required this.iconColor,
+    required this.borderRadius,
+    required this.onTap,
+    this.showChevron = false,
+  });
+
+  final IconData icon;
+  final String label;
+  final Color badgeColor;
+  final Color iconColor;
+  final BorderRadius borderRadius;
+  final VoidCallback onTap;
+  final bool showChevron;
+
+  @override
+  State<_SecondaryAttachTile> createState() => _SecondaryAttachTileState();
+}
+
+class _SecondaryAttachTileState extends State<_SecondaryAttachTile> {
+  bool _pressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    return M3PressScale(
+      pressed: _pressed,
+      scale: 0.97,
+      child: Material(
+        color: scheme.surfaceContainerHigh,
+        shape: RoundedSuperellipseBorder(borderRadius: widget.borderRadius),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onHighlightChanged: (bool highlighted) {
+            if (_pressed != highlighted && mounted) {
+              setState(() => _pressed = highlighted);
+            }
+          },
+          onTap: widget.onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+            child: Row(
+              children: <Widget>[
+                DecoratedBox(
+                  decoration: ShapeDecoration(
+                    color: widget.badgeColor,
+                    shape: AppRadii.superellipse(10),
+                  ),
+                  child: SizedBox(
+                    width: 28,
+                    height: 28,
+                    child: Icon(widget.icon, size: 16, color: widget.iconColor),
+                  ),
+                ),
+                const SizedBox(width: 9),
+                Expanded(
+                  child: Text(
+                    widget.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                      color: scheme.onSurface,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                if (widget.showChevron)
+                  Icon(
+                    Icons.chevron_right_rounded,
+                    size: 18,
+                    color: scheme.onSurfaceVariant,
+                  ),
+              ],
+            ),
           ),
         ),
       ),
@@ -1075,33 +1505,35 @@ class _CameraCaptureTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: scheme.surfaceContainerHighest,
-      borderRadius: BorderRadius.circular(12),
+      color: scheme.surfaceContainerHigh,
+      shape: AppShape.mediaBorder(),
+      clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: <Widget>[
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: scheme.primary.withValues(alpha: 0.15),
-                shape: BoxShape.circle,
+            DecoratedBox(
+              decoration: ShapeDecoration(
+                color: scheme.primaryContainer,
+                shape: AppRadii.superellipse(14),
               ),
-              child: Icon(
-                Icons.camera_alt_rounded,
-                color: scheme.primary,
-                size: 26,
+              child: SizedBox(
+                width: 44,
+                height: 44,
+                child: Icon(
+                  Icons.camera_alt_rounded,
+                  color: scheme.onPrimaryContainer,
+                  size: 22,
+                ),
               ),
             ),
             const SizedBox(height: 6),
             Text(
               context.l10n.filePickerCamera,
-              style: TextStyle(
+              style: Theme.of(context).textTheme.labelMedium?.copyWith(
                 color: scheme.onSurface,
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
+                fontWeight: FontWeight.w700,
               ),
             ),
           ],
@@ -1111,7 +1543,7 @@ class _CameraCaptureTile extends StatelessWidget {
   }
 }
 
-class _RecentAssetThumbnailTile extends StatelessWidget {
+class _RecentAssetThumbnailTile extends StatefulWidget {
   const _RecentAssetThumbnailTile({
     required this.asset,
     required this.isSelected,
@@ -1129,18 +1561,46 @@ class _RecentAssetThumbnailTile extends StatelessWidget {
   final VoidCallback onToggleSelect;
 
   @override
+  State<_RecentAssetThumbnailTile> createState() =>
+      _RecentAssetThumbnailTileState();
+}
+
+class _RecentAssetThumbnailTileState extends State<_RecentAssetThumbnailTile> {
+  late Future<Uint8List?> _thumbFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _thumbFuture = widget.asset.thumbnailDataWithSize(
+      const ThumbnailSize(250, 250),
+    );
+  }
+
+  @override
+  void didUpdateWidget(covariant _RecentAssetThumbnailTile oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.asset.id != widget.asset.id) {
+      _thumbFuture = widget.asset.thumbnailDataWithSize(
+        const ThumbnailSize(250, 250),
+      );
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final AssetEntity asset = widget.asset;
+    final bool isSelected = widget.isSelected;
+    final int selectedNumber = widget.selectedNumber;
+    final ColorScheme scheme = widget.scheme;
     return ClipRRect(
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(16),
       child: Stack(
         fit: StackFit.expand,
         children: <Widget>[
           GestureDetector(
-            onTap: onTap,
+            onTap: widget.onTap,
             child: FutureBuilder<Uint8List?>(
-              future: asset.thumbnailDataWithSize(
-                const ThumbnailSize(250, 250),
-              ),
+              future: _thumbFuture,
               builder: (BuildContext context, AsyncSnapshot<Uint8List?> snap) {
                 if (snap.connectionState == ConnectionState.done &&
                     snap.data != null) {
@@ -1185,7 +1645,7 @@ class _RecentAssetThumbnailTile extends StatelessWidget {
             top: 4,
             right: 4,
             child: GestureDetector(
-              onTap: onToggleSelect,
+              onTap: widget.onToggleSelect,
               child: Container(
                 width: 26,
                 height: 26,
@@ -1248,6 +1708,8 @@ class _RecentPreviewScreenState extends State<_RecentPreviewScreen> {
   late final PageController _pageController;
   late int _currentIndex;
   final TextEditingController _captionController = CustomEmojiTextController();
+  final Map<String, Future<Uint8List?>> _previewFutures =
+      <String, Future<Uint8List?>>{};
   bool _sendAsDocument = false;
 
   @override
@@ -1292,8 +1754,11 @@ class _RecentPreviewScreenState extends State<_RecentPreviewScreen> {
                     minScale: 1.0,
                     maxScale: 4.0,
                     child: FutureBuilder<Uint8List?>(
-                      future: asset.thumbnailDataWithSize(
-                        const ThumbnailSize(1920, 1920),
+                      future: _previewFutures.putIfAbsent(
+                        asset.id,
+                        () => asset.thumbnailDataWithSize(
+                          const ThumbnailSize(1920, 1920),
+                        ),
                       ),
                       builder:
                           (

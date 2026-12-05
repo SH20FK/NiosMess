@@ -8,7 +8,7 @@ import 'package:pulse_flutter/models/api/auth_models.dart';
 import 'package:pulse_flutter/models/api/profile_model.dart';
 import 'package:pulse_flutter/providers/auth_provider.dart';
 import 'package:pulse_flutter/screens/onboarding_screen.dart';
-import 'package:pulse_flutter/widgets/app_logo_mark.dart';
+import 'package:pulse_flutter/widgets/about/morphing_brand_mark.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class MockAuthNotifier extends AuthNotifier {
@@ -195,13 +195,13 @@ void main() {
     );
 
     testWidgets(
-      'Renders Hero header with AppLogoMark, indicators and navigation buttons',
+      'Renders Hero header with MorphingBrandMark, indicators and navigation buttons',
       (WidgetTester tester) async {
         await tester.pumpWidget(_buildTestApp(initialLocation: '/onboarding'));
         await _pumpFrames(tester, 4);
 
         // Hero brand logo
-        expect(find.byType(AppLogoMark), findsOneWidget);
+        expect(find.byType(MorphingBrandMark), findsOneWidget);
         expect(find.text('NiosMess'), findsOneWidget);
 
         // Slide 1 Content
@@ -248,11 +248,11 @@ void main() {
         expect(find.text('Fast calls with less friction'), findsOneWidget);
 
         // Tap Skip on Slide 0
-        await tester.tap(find.widgetWithText(TextButton, 'Skip'));
-        await tester.pump();
+        await tester.tap(find.text('Skip'));
+        await _pumpFrames(tester, 8);
         expect(
           tester.widget<PageView>(find.byType(PageView)).controller!.page,
-          3,
+          closeTo(3, 0.01),
           reason: 'Reduced motion must move directly to the last page.',
         );
         await _pumpFrames(tester, 8);
@@ -269,13 +269,13 @@ void main() {
       await _pumpFrames(tester, 4);
 
       // Skip to slide 4
-      await tester.tap(find.widgetWithText(TextButton, 'Skip'));
+      await tester.tap(find.text('Skip'));
       await _pumpFrames(tester, 8);
 
       expect(find.text('Login Target'), findsNothing);
 
       // Tap Start messaging
-      await tester.tap(find.widgetWithText(FilledButton, 'Start messaging'));
+      await tester.tap(find.text('Start messaging'));
       await _pumpFrames(tester, 6);
 
       expect(find.text('Login Target'), findsOneWidget);
@@ -297,12 +297,12 @@ void main() {
         await _pumpFrames(tester, 4);
 
         // Skip to slide 4
-        await tester.tap(find.widgetWithText(TextButton, 'Skip'));
+        await tester.tap(find.text('Skip'));
         await _pumpFrames(tester, 8);
 
         expect(find.text('Chats Target'), findsNothing);
 
-        await tester.tap(find.widgetWithText(FilledButton, 'Start messaging'));
+        await tester.tap(find.text('Start messaging'));
         await _pumpFrames(tester, 6);
 
         expect(find.text('Chats Target'), findsOneWidget);

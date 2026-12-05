@@ -136,7 +136,7 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('badges stay on every bubble while the name is shown once', (
+  testWidgets('badges and sender name appear once at the top of a sender run', (
     tester,
   ) async {
     await tester.pumpWidget(
@@ -159,7 +159,7 @@ void main() {
     await tester.pump();
 
     expect(find.text(_sasha), findsOneWidget);
-    expect(find.byType(BadgeChip), findsNWidgets(2));
+    expect(find.byType(BadgeChip), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());
   });

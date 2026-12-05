@@ -211,8 +211,8 @@ void main() {
         find.byKey(const ValueKey<String>('chat-filter-folders')),
         findsOneWidget,
       );
-      // Pills and the app bar share the 16 dp text column.
-      expect(tester.getTopLeft(find.byKey(allKey)).dx, 16);
+      // Pills use 12 dp edge padding matching M3E list cards.
+      expect(tester.getTopLeft(find.byKey(allKey)).dx, 12);
     });
 
     testWidgets('selection swaps the fill and keeps the pill width stable', (
@@ -227,18 +227,21 @@ void main() {
       final double widthBefore = tester.getSize(find.byKey(unreadKey)).width;
       expect(
         pillDecoration(tester, unreadKey).color,
-        Colors.transparent,
+        scheme.surfaceContainerLow,
       );
-      expect(pillDecoration(tester, allKey).color, scheme.secondaryContainer);
+      expect(pillDecoration(tester, allKey).color, scheme.primaryContainer);
 
       await tester.tap(find.byKey(unreadKey));
       await tester.pumpAndSettle();
 
       expect(
         pillDecoration(tester, unreadKey).color,
-        scheme.secondaryContainer,
+        scheme.primaryContainer,
       );
-      expect(pillDecoration(tester, allKey).color, Colors.transparent);
+      expect(
+        pillDecoration(tester, allKey).color,
+        scheme.surfaceContainerLow,
+      );
       // The selected weight is constant (w600), so the row never reflows.
       expect(tester.getSize(find.byKey(unreadKey)).width, widthBefore);
     });
@@ -293,7 +296,7 @@ void main() {
       ).colorScheme;
       expect(
         pillDecoration(tester, groupsKey).color,
-        scheme.secondaryContainer,
+        scheme.primaryContainer,
       );
 
       // The overflow menu is gone: the remaining types are pills in the row.
@@ -304,11 +307,11 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         pillDecoration(tester, groupsKey).color,
-        Colors.transparent,
+        scheme.surfaceContainerLow,
       );
       expect(
         pillDecoration(tester, channelsKey).color,
-        scheme.secondaryContainer,
+        scheme.primaryContainer,
       );
     });
 
@@ -343,15 +346,18 @@ void main() {
       expect(ring(allKey), isNull);
       expect(ring(unreadKey), isA<ShapeDecoration>());
       // Moving the focus selects nothing yet.
-      expect(pillDecoration(tester, allKey).color, scheme.secondaryContainer);
+      expect(pillDecoration(tester, allKey).color, scheme.primaryContainer);
 
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await tester.pumpAndSettle();
       expect(
         pillDecoration(tester, unreadKey).color,
-        scheme.secondaryContainer,
+        scheme.primaryContainer,
       );
-      expect(pillDecoration(tester, allKey).color, Colors.transparent);
+      expect(
+        pillDecoration(tester, allKey).color,
+        scheme.surfaceContainerLow,
+      );
       // The touch target is the same 48 dp with or without the ring.
       expect(tester.getSize(find.byKey(unreadKey)).height, 48);
       expect(tester.takeException(), isNull);

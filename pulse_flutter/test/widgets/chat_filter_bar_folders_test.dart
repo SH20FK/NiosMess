@@ -135,7 +135,7 @@ void main() {
       isA<ShapeDecoration>().having(
         (ShapeDecoration d) => d.color,
         'fill',
-        scheme.secondaryContainer,
+        scheme.primaryContainer,
       ),
     );
   });

@@ -4,6 +4,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:pulse_flutter/core/performance/adaptive_performance_provider.dart';
+import 'package:pulse_flutter/core/theme/app_symbols.dart';
 import 'package:pulse_flutter/core/theme/app_theme.dart';
 import 'package:pulse_flutter/l10n/app_localizations.dart';
 import 'package:pulse_flutter/models/api/auth_models.dart';
@@ -435,7 +436,7 @@ void main() {
       expect(find.text('Sergey Dev'), findsOneWidget);
 
       // 2. Like first post
-      final likeFinder = find.byIcon(Icons.favorite_border_rounded).first;
+      final likeFinder = find.byIcon(AppSymbols.favorite).first;
       await tester.tap(likeFinder);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));

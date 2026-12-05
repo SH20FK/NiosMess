@@ -22,6 +22,7 @@ import 'package:pulse_flutter/widgets/chat/sticker_set_details_sheet.dart';
 import 'package:go_router/go_router.dart';
 import 'package:pulse_flutter/core/utils/app_toast.dart';
 import 'package:pulse_flutter/features/chats/presentation/widgets/message_bubble/message_bubble.dart';
+import 'package:pulse_flutter/widgets/chat/bubble/bubble_event_pill.dart';
 import 'package:pulse_flutter/widgets/pulse_avatar.dart';
 
 class ChatMessageList extends ConsumerStatefulWidget {
@@ -711,10 +712,9 @@ class _ChatMessageListState extends ConsumerState<ChatMessageList>
           rawText.startsWith('📞');
 
       if (isCallMessage) {
-        final Widget callPill = _CallEventPill(
+        final Widget callPill = CallEventPill(
           message: message,
           formattedTime: formatMessageTime(message.sentAt),
-          isMine: isMine,
         );
         return RepaintBoundary(
           key: ValueKey<int>(_rowId(message)),
@@ -729,10 +729,8 @@ class _ChatMessageListState extends ConsumerState<ChatMessageList>
         );
       }
 
-      final bool isScreenshotMsg =
-          message.isSystemEvent && message.systemEventType == 'screenshot';
-      if (message.isSystemEvent || isScreenshotMsg) {
-        final Widget systemPill = _SystemEventPill(
+      if (message.isSystemEvent) {
+        final Widget systemPill = SystemEventPill(
           message: message,
           formattedTime: formatMessageTime(message.sentAt),
         );
@@ -821,7 +819,7 @@ class _ChatMessageListState extends ConsumerState<ChatMessageList>
                 knownSetId: targetSetId,
               );
             } else {
-              AppToast.showError(context, 'Стикерпак не найден');
+              AppToast.showError(context, context.l10n.chatStickerPackNotFound);
             }
           },
           mediaDuration: mediaDuration,
@@ -832,7 +830,6 @@ class _ChatMessageListState extends ConsumerState<ChatMessageList>
           onOpenComments: widget.onOpenComments != null
               ? () => widget.onOpenComments!(message)
               : null,
-          animate: shouldAnimate,
           isSending: isLocalSending,
           isFailed: message.isFailed,
           onRetrySend: () => widget.onRetrySend(message),
@@ -1122,157 +1119,5 @@ class _HistoryAnchorBox extends RenderProxyBox {
   void detach() {
     if (identical(registry[messageId], this)) registry.remove(messageId);
     super.detach();
-  }
-}
-
-class _CallEventPill extends StatelessWidget {
-  const _CallEventPill({
-    required this.message,
-    required this.formattedTime,
-    required this.isMine,
-  });
-
-  final ApiMessage message;
-  final String formattedTime;
-  final bool isMine;
-
-  @override
-  Widget build(BuildContext context) {
-    final ColorScheme scheme = Theme.of(context).colorScheme;
-    final TextTheme textTheme = Theme.of(context).textTheme;
-    final bool isDark = Theme.of(context).brightness == Brightness.dark;
-
-    final bool isVideo = message.isCallVideo;
-    final bool isMissed = message.isCallMissed;
-
-    final IconData icon = isVideo
-        ? Icons.videocam_rounded
-        : (isMissed ? Icons.phone_missed_rounded : Icons.phone_rounded);
-    final Color iconColor = isMissed ? scheme.error : scheme.primary;
-
-    String cleanText = message.content.trim();
-    if (cleanText.startsWith('📹') || cleanText.startsWith('📞')) {
-      cleanText = cleanText.substring(2).trim();
-    }
-    if (cleanText.isEmpty) {
-      if (isVideo) {
-        cleanText = isMissed ? 'Пропущенный видеозвонок' : 'Видеозвонок';
-      } else {
-        cleanText = isMissed ? 'Пропущенный звонок' : 'Голосовой звонок';
-      }
-    }
-
-    return Center(
-      child: Container(
-        margin: const EdgeInsets.symmetric(vertical: 6),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-        decoration: BoxDecoration(
-          color: isMissed
-              ? scheme.errorContainer.withValues(alpha: isDark ? 0.40 : 0.60)
-              : (isDark
-                    ? scheme.surfaceContainerHighest.withValues(alpha: 0.60)
-                    : scheme.surfaceContainerHigh.withValues(alpha: 0.80)),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: isMissed
-                ? scheme.error.withValues(alpha: 0.25)
-                : scheme.outlineVariant.withValues(alpha: 0.25),
-            width: 0.8,
-          ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            Icon(icon, size: 16, color: iconColor),
-            const SizedBox(width: 8),
-            Text(
-              cleanText,
-              style: textTheme.labelMedium?.copyWith(
-                fontWeight: FontWeight.w600,
-                color: isMissed ? scheme.onErrorContainer : scheme.onSurface,
-              ),
-            ),
-            const SizedBox(width: 8),
-            Text(
-              formattedTime,
-              style: textTheme.labelSmall?.copyWith(
-                fontSize: 11,
-                color: isMissed
-                    ? scheme.onErrorContainer.withValues(alpha: 0.70)
-                    : scheme.onSurfaceVariant.withValues(alpha: 0.75),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _SystemEventPill extends StatelessWidget {
-  const _SystemEventPill({required this.message, required this.formattedTime});
-
-  final ApiMessage message;
-  final String formattedTime;
-
-  @override
-  Widget build(BuildContext context) {
-    final ColorScheme scheme = Theme.of(context).colorScheme;
-    final TextTheme textTheme = Theme.of(context).textTheme;
-    final bool isDark = Theme.of(context).brightness == Brightness.dark;
-
-    final String text = message.content.isNotEmpty
-        ? message.content
-        : 'Системное уведомление';
-
-    final bool isScreenshot =
-        message.isSystemEvent && message.systemEventType == 'screenshot';
-    final IconData icon = isScreenshot
-        ? Icons.camera_alt_outlined
-        : Icons.info_outline_rounded;
-    final Color iconColor = isScreenshot ? scheme.error : scheme.primary;
-
-    return Center(
-      child: Container(
-        margin: const EdgeInsets.symmetric(vertical: 6, horizontal: 16),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-        decoration: BoxDecoration(
-          color: isDark
-              ? scheme.surfaceContainerHighest.withValues(alpha: 0.60)
-              : scheme.surfaceContainerHigh.withValues(alpha: 0.80),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: isScreenshot
-                ? scheme.error.withValues(alpha: 0.35)
-                : scheme.outlineVariant.withValues(alpha: 0.25),
-            width: 0.8,
-          ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            Icon(icon, size: 16, color: iconColor),
-            const SizedBox(width: 8),
-            Flexible(
-              child: Text(
-                text,
-                style: textTheme.labelMedium?.copyWith(
-                  fontWeight: FontWeight.w600,
-                  color: scheme.onSurface,
-                ),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Text(
-              formattedTime,
-              style: textTheme.labelSmall?.copyWith(
-                fontSize: 11,
-                color: scheme.onSurfaceVariant.withValues(alpha: 0.75),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
   }
 }

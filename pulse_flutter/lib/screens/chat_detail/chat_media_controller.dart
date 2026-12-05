@@ -3,8 +3,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:pulse_flutter/core/localization/l10n.dart';
 import 'package:pulse_flutter/core/modal/app_modal.dart';
 import 'package:pulse_flutter/core/network/web_socket_client.dart';
+import 'package:pulse_flutter/core/theme/expressive_tokens.dart';
 import 'package:pulse_flutter/core/utils/app_toast.dart';
 import 'package:pulse_flutter/core/utils/file_opener.dart';
+import 'package:pulse_flutter/core/utils/haptic_service.dart';
 import 'package:pulse_flutter/models/api/message_model.dart';
 import 'package:pulse_flutter/screens/chat_detail/chat_message_presenter.dart';
 import 'package:pulse_flutter/screens/media_viewer_screen.dart';
@@ -189,71 +191,147 @@ class ChatMediaController {
         : _presenter.mediaLabel(message, mediaUrl ?? '');
     final AppLocalizations l10n = _l10n();
 
+    final List<({IconData icon, String label, VoidCallback onTap})> standard = [
+      (
+        icon: Icons.save_alt_rounded,
+        label: l10n.mediaActionSave,
+        onTap: () {
+          dismiss();
+          if (mediaUrl == null) return;
+          saveM3File(
+            context: context,
+            fileName: fileName,
+            fileSize: message.mediaSize ?? 0,
+            mediaUrl: mediaUrl,
+            e2eeFileKey: message.e2eeFileKey,
+            wsClient: _wsClient(),
+          );
+        },
+      ),
+      (
+        icon: Icons.forward_rounded,
+        label: l10n.chatResendTo,
+        onTap: () {
+          dismiss();
+          _forward(message);
+        },
+      ),
+      (
+        icon: Icons.copy_rounded,
+        label: l10n.mediaActionCopy,
+        onTap: () async {
+          final String copyLabel = l10n.mediaActionCopy;
+          dismiss();
+          if (mediaUrl == null) return;
+          await Clipboard.setData(ClipboardData(text: mediaUrl));
+          if (context.mounted) AppToast.showInfo(context, copyLabel);
+        },
+      ),
+      (
+        icon: Icons.open_in_new_rounded,
+        label: l10n.mediaActionOpenIn,
+        onTap: () {
+          dismiss();
+          if (mediaUrl == null) return;
+          FileOpener.openUrl(context, mediaUrl);
+        },
+      ),
+    ];
+
     return SafeArea(
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
         child: Column(
           mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
-            ListTile(
-              leading: const Icon(Icons.save_alt_rounded),
-              title: Text(l10n.mediaActionSave),
-              onTap: () {
-                dismiss();
-                if (mediaUrl == null) return;
-                saveM3File(
-                  context: context,
-                  fileName: fileName,
-                  fileSize: message.mediaSize ?? 0,
-                  mediaUrl: mediaUrl,
-                  e2eeFileKey: message.e2eeFileKey,
-                  wsClient: _wsClient(),
-                );
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.forward_rounded),
-              title: Text(l10n.chatResendTo),
-              onTap: () {
-                dismiss();
-                _forward(message);
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.copy_rounded),
-              title: Text(l10n.mediaActionCopy),
-              onTap: () async {
-                final String copyLabel = l10n.mediaActionCopy;
-                dismiss();
-                if (mediaUrl == null) return;
-                await Clipboard.setData(ClipboardData(text: mediaUrl));
-                if (context.mounted) AppToast.showInfo(context, copyLabel);
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.open_in_new_rounded),
-              title: Text(l10n.mediaActionOpenIn),
-              onTap: () {
-                dismiss();
-                if (mediaUrl == null) return;
-                FileOpener.openUrl(context, mediaUrl);
-              },
-            ),
-            if (isMine || amAdminOrOwner)
-              ListTile(
-                leading: Icon(
-                  Icons.delete_outline_rounded,
-                  color: scheme.error,
+            for (int i = 0; i < standard.length; i++) ...<Widget>[
+              Material(
+                color: scheme.surfaceContainerHigh,
+                shape: RoundedSuperellipseBorder(
+                  borderRadius: BorderRadius.vertical(
+                    top: Radius.circular(i == 0 ? 22 : 6),
+                    bottom: Radius.circular(i == standard.length - 1 ? 22 : 6),
+                  ),
                 ),
-                title: Text(
-                  l10n.chatDelete,
-                  style: TextStyle(color: scheme.error),
+                clipBehavior: Clip.antiAlias,
+                child: ListTile(
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 2,
+                  ),
+                  leading: DecoratedBox(
+                    decoration: ShapeDecoration(
+                      color: scheme.surfaceContainerHighest,
+                      shape: AppRadii.superellipse(11),
+                    ),
+                    child: SizedBox(
+                      width: 34,
+                      height: 34,
+                      child: Icon(
+                        standard[i].icon,
+                        size: 19,
+                        color: scheme.onSurface,
+                      ),
+                    ),
+                  ),
+                  title: Text(
+                    standard[i].label,
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  onTap: () {
+                    HapticService.tap();
+                    standard[i].onTap();
+                  },
                 ),
-                onTap: () {
-                  dismiss();
-                  _delete(message);
-                },
               ),
+              if (i < standard.length - 1) const SizedBox(height: 2),
+            ],
+            if (isMine || amAdminOrOwner) ...<Widget>[
+              const SizedBox(height: 10),
+              Material(
+                color: scheme.errorContainer,
+                shape: RoundedSuperellipseBorder(
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: ListTile(
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 2,
+                  ),
+                  leading: DecoratedBox(
+                    decoration: ShapeDecoration(
+                      color: scheme.error.withValues(alpha: 0.14),
+                      shape: AppRadii.superellipse(11),
+                    ),
+                    child: SizedBox(
+                      width: 34,
+                      height: 34,
+                      child: Icon(
+                        Icons.delete_outline_rounded,
+                        size: 19,
+                        color: scheme.onErrorContainer,
+                      ),
+                    ),
+                  ),
+                  title: Text(
+                    l10n.chatDelete,
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: scheme.onErrorContainer,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  onTap: () {
+                    HapticService.tap();
+                    dismiss();
+                    _delete(message);
+                  },
+                ),
+              ),
+            ],
           ],
         ),
       ),

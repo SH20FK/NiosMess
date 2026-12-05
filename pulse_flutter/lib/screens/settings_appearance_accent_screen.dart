@@ -413,12 +413,14 @@ class _PaletteChoiceState extends State<_PaletteChoice> {
                 ),
               ),
             ),
-            child: M3Container(
-              Shapes.square,
-              width: widget.size,
-              height: widget.size,
-              color: fill,
-              child: custom
+            child: SizedBox.square(
+              dimension: widget.size,
+              child: M3Container(
+                Shapes.square,
+                width: widget.size,
+                height: widget.size,
+                color: fill,
+                child: custom
                   ? Center(
                       child: Icon(
                         selected ? Icons.check_rounded : Icons.add_rounded,
@@ -494,6 +496,7 @@ class _PaletteChoiceState extends State<_PaletteChoice> {
                           ),
                       ],
                     ),
+              ),
             ),
           ),
         ),

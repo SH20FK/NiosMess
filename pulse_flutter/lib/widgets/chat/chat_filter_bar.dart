@@ -180,15 +180,8 @@ class ChatFilterBar extends ConsumerWidget {
               ),
           ];
 
-    return Container(
+    return SizedBox(
       height: trackHeight,
-      margin: const EdgeInsets.symmetric(horizontal: 8),
-      padding: const EdgeInsets.symmetric(horizontal: 4),
-      decoration: ShapeDecoration(
-        // Recessed tonal rail on surface; active pill pops in secondaryContainer.
-        color: scheme.surfaceContainerLow,
-        shape: const StadiumBorder(),
-      ),
       child: _FilterRail(
         // Filters and search scopes swap inside the same rail.
         child: AnimatedSwitcher(
@@ -203,7 +196,7 @@ class ChatFilterBar extends ConsumerWidget {
             key: ValueKey<bool>(searching),
             children: <Widget>[
               for (int i = 0; i < items.length; i++) ...<Widget>[
-                if (i > 0) const SizedBox(width: 2),
+                if (i > 0) const SizedBox(width: 6),
                 items[i],
               ],
             ],
@@ -301,8 +294,7 @@ class _FilterRailState extends State<_FilterRail> {
                 child: SingleChildScrollView(
                   controller: _controller,
                   scrollDirection: Axis.horizontal,
-                  // 8 margin + 4 rail + 4 here: pills start on the 16 dp column.
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
                   child: widget.child,
                 ),
               ),
@@ -495,7 +487,7 @@ class _FilterPillState extends State<_FilterPill>
             .copyWith(
               fontWeight: FontWeight.w600,
               color: selected
-                  ? scheme.onSecondaryContainer
+                  ? scheme.onPrimaryContainer
                   : scheme.onSurfaceVariant,
             );
 
@@ -543,13 +535,16 @@ class _FilterPillState extends State<_FilterPill>
               ),
               decoration: ShapeDecoration(
                 color: selected
-                    ? scheme.secondaryContainer
-                    : Colors.transparent,
-                shape: selected
-                    ? const StadiumBorder()
-                    : RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
+                    ? scheme.primaryContainer
+                    : scheme.surfaceContainerLow,
+                shape: RoundedSuperellipseBorder(
+                  borderRadius: BorderRadius.circular(selected ? 999 : 14),
+                  side: selected
+                      ? const BorderSide(color: Colors.transparent)
+                      : BorderSide(
+                          color: scheme.outlineVariant.withValues(alpha: 0.32),
+                        ),
+                ),
               ),
               foregroundDecoration: _focusRing
                   ? ShapeDecoration(

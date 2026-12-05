@@ -275,7 +275,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get setupTimezoneChooseManual => 'Можешь сам выбрать';
 
   @override
-  String get setupStartMessaging => 'Напиши кому то';
+  String get setupStartMessaging => 'Начать общение';
 
   @override
   String get languageEnglish => 'English';
@@ -4037,12 +4037,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get aboutThirdPartyLicensesSubtitle => 'Информация об открытых компонентах клиента';
 
   @override
-  String get aboutPortedTitle => 'Код и идеи из exteraGram';
-
-  @override
-  String get aboutPortedSubtitle => 'Не форк — отдельные приёмы и файлы';
-
-  @override
   String get aboutFounderRole => 'Основатель & Главный Архитектор';
 
   @override
@@ -5411,4 +5405,56 @@ class AppLocalizationsRu extends AppLocalizations {
   String get autoDeleteCustom => 'Свой срок';
   @override
   String get autoDeleteUpdated => 'Автоудаление сообщений обновлено';
+  @override
+  String get uploadFailedShort => 'Не удалось отправить';
+  @override
+  String uploadQueuedPosition(int position) => 'В очереди · №$position';
+  @override
+  String get uploadProcessingFile => 'Обработка...';
+  @override
+  String get uploadSendingMessage => 'Отправка...';
+  @override
+  String uploadPercentLoading(int percent) => '$percent% · Загрузка...';
+  @override
+  String get chatRequestFileButton => 'Запросить файл';
+  @override
+  String get liveLocationTitle => 'Геопозиция';
+  @override
+  String get liveLocationActiveBadge => 'В эфире';
+  @override
+  String get liveLocationExpiredBadge => 'Завершена';
+  @override
+  String get liveLocationOpenMap => 'Открыть на карте';
+  @override
+  String get liveLocationStop => 'Остановить';
+  @override
+  String get liveLocationOpenFailed => 'Не удалось открыть карту';
+  @override
+  String liveLocationAccuracyMeters(int meters) => 'Точность ~$meters м';
+  @override
+  String liveLocationUpdatedAgo(String value) => 'Обновлено $value';
+  @override
+  String liveLocationLeftShort(String value) => 'Осталось $value';
+  @override
+  String get callEventMissedVoice => 'Пропущенный звонок';
+  @override
+  String get callEventMissedVideo => 'Пропущенный видеозвонок';
+  @override
+  String get systemEventNotification => 'Системное уведомление';
+  @override
+  String get chatStickerPackNotFound => 'Стикерпак не найден';
+  @override
+  String get chatGoToChatSettings => 'Перейти к настройкам чатов';
+  @override
+  String get interactiveAssignFailed => 'Не удалось загрузить участников';
+  @override
+  String get interactiveAssigneeUpdated => 'Ответственный изменён';
+  @override
+  String get interactiveNoAssignee => 'Без ответственного';
+  @override
+  String get interactiveAssignMemberTooltip => 'Назначить ответственного';
+  @override
+  String get chatVideoUnavailable => 'Видео недоступно';
+  @override
+  String get chatMediaRetentionExpired => 'Срок хранения истёк';
 }

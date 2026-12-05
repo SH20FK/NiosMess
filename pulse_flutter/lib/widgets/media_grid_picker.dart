@@ -33,9 +33,18 @@ class MediaGridPickerResult {
 }
 
 class MediaGridPicker extends StatefulWidget {
-  const MediaGridPicker({this.onSelected, super.key});
+  const MediaGridPicker({
+    this.onSelected,
+    this.onBack,
+    this.onClose,
+    this.embedded = false,
+    super.key,
+  });
 
   final ValueChanged<List<MediaGridPickerResult>>? onSelected;
+  final VoidCallback? onBack;
+  final VoidCallback? onClose;
+  final bool embedded;
 
   @override
   State<MediaGridPicker> createState() => _MediaGridPickerState();
@@ -534,7 +543,9 @@ class _MediaGridPickerState extends State<MediaGridPicker>
                 if (widget.onSelected != null) {
                   widget.onSelected!(<MediaGridPickerResult>[result]);
                 }
-                Navigator.of(context).pop(<MediaGridPickerResult>[result]);
+                if (!widget.embedded) {
+                  Navigator.of(context).pop(<MediaGridPickerResult>[result]);
+                }
               },
           scheme: Theme.of(context).colorScheme,
         ),
@@ -577,7 +588,9 @@ class _MediaGridPickerState extends State<MediaGridPicker>
       if (widget.onSelected != null) {
         widget.onSelected!(results);
       }
-      Navigator.of(context).pop(results);
+      if (!widget.embedded) {
+        Navigator.of(context).pop(results);
+      }
     }
   }
 
@@ -670,7 +683,9 @@ class _MediaGridPickerState extends State<MediaGridPicker>
         if (widget.onSelected != null) {
           widget.onSelected!(results);
         }
-        Navigator.of(context).pop(results);
+        if (!widget.embedded) {
+          Navigator.of(context).pop(results);
+        }
       }
     } catch (e) {
       if (mounted) {
@@ -937,53 +952,78 @@ class _MediaGridPickerState extends State<MediaGridPicker>
       );
     }
 
-    final double maxHeight = MediaQuery.sizeOf(context).height * 0.50;
-
-    return SafeArea(
-      child: SizedBox(
-        height: maxHeight,
-        child: Column(
-          children: <Widget>[
-            Container(
-              padding: const EdgeInsets.fromLTRB(16, 8, 8, 4),
-              child: Row(
-                children: <Widget>[
-                  InkWell(
-                    onTap: _showAlbumSelector,
-                    borderRadius: BorderRadius.circular(12),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 4,
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: <Widget>[
-                          Text(
+    final Widget content = Column(
+      children: <Widget>[
+        Container(
+          padding: const EdgeInsets.fromLTRB(12, 8, 8, 4),
+          child: Row(
+            children: <Widget>[
+              if (widget.onBack != null) ...<Widget>[
+                IconButton.filledTonal(
+                  tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+                  onPressed: () {
+                    HapticService.tap();
+                    widget.onBack!();
+                  },
+                  icon: const Icon(Icons.arrow_back_rounded, size: 20),
+                  style: IconButton.styleFrom(
+                    fixedSize: const Size(36, 36),
+                    backgroundColor: scheme.surfaceContainerHigh,
+                    foregroundColor: scheme.onSurface,
+                  ),
+                ),
+                const SizedBox(width: 6),
+              ],
+              Flexible(
+                child: InkWell(
+                  onTap: _showAlbumSelector,
+                  borderRadius: BorderRadius.circular(12),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 4,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        Flexible(
+                          child: Text(
                             _recentAlbum?.name ??
                                 context.l10n.filePickerGallery,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: textTheme.titleMedium?.copyWith(
                               fontWeight: FontWeight.w700,
                             ),
                           ),
-                          const SizedBox(width: 4),
-                          Icon(
-                            Icons.keyboard_arrow_down_rounded,
-                            color: scheme.onSurfaceVariant,
-                          ),
-                        ],
-                      ),
+                        ),
+                        const SizedBox(width: 4),
+                        Icon(
+                          Icons.keyboard_arrow_down_rounded,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ],
                     ),
                   ),
-                  const Spacer(),
-                  FilledButton.tonalIcon(
-                    onPressed: _openFilePicker,
-                    icon: const Icon(Icons.folder_open_rounded, size: 18),
-                    label: Text(context.l10n.filePickerExplorer),
-                  ),
-                ],
+                ),
               ),
-            ),
+              const SizedBox(width: 8),
+              FilledButton.tonalIcon(
+                onPressed: _openFilePicker,
+                icon: const Icon(Icons.folder_open_rounded, size: 18),
+                label: Text(context.l10n.filePickerExplorer),
+              ),
+              if (widget.onClose != null) ...<Widget>[
+                const SizedBox(width: 4),
+                IconButton(
+                  tooltip: context.l10n.semanticsClose,
+                  onPressed: widget.onClose,
+                  icon: const Icon(Icons.close_rounded),
+                ),
+              ],
+            ],
+          ),
+        ),
             const SizedBox(height: 4),
             if (_isLimited)
               Container(
@@ -1048,6 +1088,7 @@ class _MediaGridPickerState extends State<MediaGridPicker>
                           child: TextField(
                             controller: _captionController,
                             decoration: InputDecoration(
+                              filled: false,
                               hintText: context.l10n.filePickerCaptionHint,
                               border: InputBorder.none,
                               isDense: true,
@@ -1118,7 +1159,18 @@ class _MediaGridPickerState extends State<MediaGridPicker>
                 ),
               ),
           ],
-        ),
+    );
+
+    if (widget.embedded) {
+      return content;
+    }
+
+    final double maxHeight = MediaQuery.sizeOf(context).height * 0.50;
+
+    return SafeArea(
+      child: SizedBox(
+        height: maxHeight,
+        child: content,
       ),
     );
   }
@@ -1388,21 +1440,46 @@ class _MediaPreviewScreenState extends State<_MediaPreviewScreen> {
   }
 }
 
-class _AssetFullView extends StatelessWidget {
+class _AssetFullView extends StatefulWidget {
   const _AssetFullView({required this.asset, required this.scheme});
   final AssetEntity asset;
   final ColorScheme scheme;
 
   @override
+  State<_AssetFullView> createState() => _AssetFullViewState();
+}
+
+class _AssetFullViewState extends State<_AssetFullView> {
+  late Future<Uint8List?> _future;
+
+  @override
+  void initState() {
+    super.initState();
+    _future = widget.asset.thumbnailDataWithSize(
+      const ThumbnailSize(1920, 1920),
+    );
+  }
+
+  @override
+  void didUpdateWidget(covariant _AssetFullView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.asset.id != widget.asset.id) {
+      _future = widget.asset.thumbnailDataWithSize(
+        const ThumbnailSize(1920, 1920),
+      );
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     return FutureBuilder<Uint8List?>(
-      future: asset.thumbnailDataWithSize(const ThumbnailSize(1920, 1920)),
+      future: _future,
       builder: (BuildContext context, AsyncSnapshot<Uint8List?> snapshot) {
         if (snapshot.connectionState == ConnectionState.done &&
             snapshot.data != null) {
           return Image.memory(snapshot.data!, fit: BoxFit.contain);
         }
-        return Center(child: AppLoadingIndicator(color: scheme.onSurface));
+        return Center(child: AppLoadingIndicator(color: widget.scheme.onSurface));
       },
     );
   }

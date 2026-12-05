@@ -173,7 +173,7 @@ void main() {
     final Rect morphBtn = tester.getRect(
       find.byType(MorphingShellActionButton),
     );
-    expect(morphBtn.size, const Size(56, 56));
+    expect(morphBtn.size, const Size(60, 60));
     expect(morphBtn.left, greaterThanOrEqualTo(navPill.right + 8));
   });
 }

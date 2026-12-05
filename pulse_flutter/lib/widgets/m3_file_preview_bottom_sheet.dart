@@ -46,7 +46,7 @@ class M3FilePreviewBottomSheet extends StatelessWidget {
   bool get hasRemoteUrl => (mediaUrl ?? '').trim().isNotEmpty;
   bool get canPreviewNow {
     if (typeInfo.isImage) return hasRemoteUrl || hasBytes || hasLocalPath;
-    if (typeInfo.isVideo) return hasRemoteUrl;
+    if (typeInfo.isVideo) return hasRemoteUrl || hasLocalPath;
     if (typeInfo.isAudio) return hasRemoteUrl || hasLocalPath;
     if (typeInfo.isPdf) return hasRemoteUrl || hasBytes || hasLocalPath;
     final String ext =
@@ -89,11 +89,10 @@ class M3FilePreviewBottomSheet extends StatelessWidget {
                     horizontal: 12,
                     vertical: 10,
                   ),
-                  decoration: BoxDecoration(
+                  decoration: ShapeDecoration(
                     color: colorScheme.surfaceContainerLow,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(
-                      color: colorScheme.outlineVariant.withValues(alpha: 0.18),
+                    shape: RoundedSuperellipseBorder(
+                      borderRadius: BorderRadius.circular(16),
                     ),
                   ),
                   child: Row(
@@ -242,10 +241,11 @@ class M3FilePreviewBottomSheet extends StatelessWidget {
       return;
     }
 
-    if (typeInfo.isVideo && hasRemoteUrl) {
+    if (typeInfo.isVideo && (hasRemoteUrl || hasLocalPath)) {
       await context.push(
         '/file-viewer?name=${Uri.encodeComponent(fileName)}'
-        '&url=${Uri.encodeComponent(mediaUrl!)}',
+        '${hasRemoteUrl ? '&url=${Uri.encodeComponent(mediaUrl!)}' : ''}'
+        '${hasLocalPath ? '&path=${Uri.encodeComponent(filePath!)}' : ''}',
         extra: routeExtra,
       );
       return;

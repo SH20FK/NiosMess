@@ -490,7 +490,7 @@ class _ChatListScreenState extends ConsumerState<ChatListScreen>
   }
 
   Widget _savedShortcut(ColorScheme scheme, bool compact) => SliverPadding(
-    padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
+    padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
     sliver: SliverToBoxAdapter(
       child: ChatTile(
         key: const ValueKey('saved-chat-shortcut'),
@@ -502,6 +502,7 @@ class _ChatListScreenState extends ConsumerState<ChatListScreen>
         avatarColor: scheme.primaryContainer,
         isSaved: true,
         compact: compact,
+        borderRadius: BorderRadius.circular(24),
         onTap: () => openSavedMessages(context, ref),
       ),
     ),
@@ -657,6 +658,28 @@ class _ChatListScreenState extends ConsumerState<ChatListScreen>
           delegate: SliverChildBuilderDelegate(
             (BuildContext context, int index) {
               final ApiChatSummary chat = rows[index];
+              final bool isFeatured = chat.isSaved || chat.isPinned;
+              final bool prevFeatured =
+                  index > 0 && (rows[index - 1].isSaved || rows[index - 1].isPinned);
+              final bool nextFeatured =
+                  index < rows.length - 1 &&
+                  (rows[index + 1].isSaved || rows[index + 1].isPinned);
+
+              final bool isGroupTop =
+                  index == 0 || (isFeatured != prevFeatured);
+              final bool isGroupBottom =
+                  index == rows.length - 1 || (isFeatured != nextFeatured);
+
+              final BorderRadius rowRadius = BorderRadius.vertical(
+                top: Radius.circular(isGroupTop ? 24 : 5),
+                bottom: Radius.circular(isGroupBottom ? 24 : 5),
+              );
+              final double bottomGap = index == rows.length - 1
+                  ? 0
+                  : isGroupBottom
+                  ? 10
+                  : 2;
+
               final Widget item = SwipeActionRow(
                 key: ValueKey<String>('chat_${chat.id}'),
                 // Rows do not travel while chats are being picked.
@@ -679,6 +702,7 @@ class _ChatListScreenState extends ConsumerState<ChatListScreen>
                   label: chat.hasUnread
                       ? context.l10n.deliveryRead
                       : context.l10n.inboxSwipeUnread,
+                  borderRadius: rowRadius,
                 ),
                 onTriggered: chat.hasUnread
                     ? () {
@@ -709,8 +733,12 @@ class _ChatListScreenState extends ConsumerState<ChatListScreen>
                             ? context.l10n.inboxSwipeUnarchive
                             : context.l10n.inboxArchive,
                         atEnd: true,
+                        borderRadius: rowRadius,
                       )
-                    : _MuteSwipeBackdrop(chatId: chat.id),
+                    : _MuteSwipeBackdrop(
+                        chatId: chat.id,
+                        borderRadius: rowRadius,
+                      ),
                 onEndTriggered: chat.isSaved
                     ? null
                     : () {
@@ -828,6 +856,7 @@ class _ChatListScreenState extends ConsumerState<ChatListScreen>
                                 : null
                           : null,
                       chatId: chat.id,
+                      borderRadius: rowRadius,
                       keyMismatch: chat.keyMismatch,
                       isSelected: desktopChatId == chat.id,
                       isPicked: picked,
@@ -892,16 +921,13 @@ class _ChatListScreenState extends ConsumerState<ChatListScreen>
                   index: index,
                   direction: _filterDirection,
                   child: Padding(
-                    // 4 dp gap between Variant C tactile chat cards.
-                    padding: EdgeInsets.only(
-                      bottom: index == rows.length - 1 ? 0 : 4,
-                    ),
+                    padding: EdgeInsets.only(bottom: bottomGap),
                     // A chat that changes place (new message, pin) slides to
                     // its new slot; switching filter or folder does not.
                     child: ReorderSlide(
                       index: index,
                       scope: (filter, selected, rows.isArchive),
-                      gap: 4,
+                      gap: 2,
                       child: item,
                     ),
                   ),

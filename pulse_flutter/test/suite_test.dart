@@ -250,6 +250,8 @@ import 'unit/changelog_format_test.dart' as changelog_format;
 import 'unit/foreground_state_reporter_test.dart' as foreground_state_reporter;
 import 'widgets/settings_about_screen_test.dart'
     as widgets_settings_about_screen;
+import 'widgets/settings_visual_regressions_test.dart'
+    as widgets_settings_visual_regressions;
 import 'widgets/settings_desktop_restructure_test.dart'
     as widgets_settings_desktop_restructure;
 import 'widgets/settings_master_detail_test.dart'
@@ -564,6 +566,7 @@ void main() {
     settings_performance_phase4.main();
     chat_productivity.main();
     widgets_settings_about_screen.main();
+    widgets_settings_visual_regressions.main();
     widgets_settings_desktop_restructure.main();
     widgets_settings_master_detail.main();
     widgets_settings_screens_m3.main();

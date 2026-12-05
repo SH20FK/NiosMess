@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:pulse_flutter/widgets/motion/m3_entrance.dart';
-import 'package:flutter_m3shapes/flutter_m3shapes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
@@ -12,6 +11,8 @@ import 'package:pulse_flutter/core/motion/m3_spring_constants.dart';
 import 'package:pulse_flutter/core/network/ws_media_fetcher.dart';
 import 'package:pulse_flutter/core/services/app_url_launcher.dart';
 import 'package:pulse_flutter/core/storage/chat_media_cache.dart';
+import 'package:pulse_flutter/core/theme/app_typography.dart';
+import 'package:pulse_flutter/core/theme/expressive_tokens.dart';
 import 'package:pulse_flutter/core/utils/app_toast.dart';
 import 'package:pulse_flutter/core/utils/file_opener.dart';
 import 'package:pulse_flutter/core/utils/file_type_detector.dart';
@@ -544,25 +545,19 @@ class _ProfileSharedMediaTabViewState
                 child: AnimatedContainer(
                   duration: M3Durations.medium1,
                   curve: M3SpringCurves.effectsDefault,
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                  decoration: BoxDecoration(
+                  padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
+                  decoration: ShapeDecoration(
                     color: isSelected
                         ? scheme.primaryContainer
-                        : scheme.surfaceContainerHigh.withValues(alpha: 0.6),
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(
-                      color: isSelected
-                          ? scheme.primary.withValues(alpha: 0.28)
-                          : scheme.outlineVariant.withValues(alpha: 0.12),
-                      width: 1,
-                    ),
+                        : scheme.surfaceContainerHigh,
+                    shape: const StadiumBorder(),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Icon(
                         tab.icon,
-                        size: 17,
+                        size: 16,
                         color: isSelected
                             ? scheme.onPrimaryContainer
                             : scheme.onSurfaceVariant,
@@ -584,18 +579,20 @@ class _ProfileSharedMediaTabViewState
                           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                           decoration: BoxDecoration(
                             color: isSelected
-                                ? scheme.primary.withValues(alpha: 0.18)
+                                ? scheme.primary.withValues(alpha: 0.16)
                                 : scheme.surfaceContainerHighest,
                             borderRadius: BorderRadius.circular(10),
                           ),
                           child: Text(
                             '${tab.count}',
-                            style: textTheme.labelSmall?.copyWith(
-                              fontWeight: FontWeight.w700,
-                              fontSize: 11,
-                              color: isSelected
-                                  ? scheme.onPrimaryContainer
-                                  : scheme.onSurfaceVariant,
+                            style: AppTypography.tabular(
+                              (textTheme.labelSmall ?? const TextStyle()).copyWith(
+                                fontWeight: FontWeight.w700,
+                                fontSize: 11,
+                                color: isSelected
+                                    ? scheme.onPrimaryContainer
+                                    : scheme.onSurfaceVariant,
+                              ),
                             ),
                           ),
                         ),
@@ -615,12 +612,9 @@ class _ProfileSharedMediaTabViewState
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       padding: const EdgeInsets.all(28),
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerLow.withValues(alpha: 0.7),
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(
-          color: scheme.outlineVariant.withValues(alpha: 0.16),
-        ),
+      decoration: ShapeDecoration(
+        color: scheme.surfaceContainerLow,
+        shape: AppShape.dialogBorder(),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -740,7 +734,7 @@ class _ProfileSharedMediaTabViewState
                             child: _MediaGridTileWrapper(
                               onTap: () => _openGallery(itemIndex, items),
                               child: ClipRRect(
-                                borderRadius: BorderRadius.circular(14),
+                                borderRadius: BorderRadius.circular(16),
                                 child: isVideo
                                     ? _SharedMediaVideoTile(
                                         item: item,
@@ -757,21 +751,23 @@ class _ProfileSharedMediaTabViewState
                                         memCacheHeight: 280,
                                         fit: BoxFit.cover,
                                         placeholder: (ctx) => Container(
-                                          color: scheme.surfaceContainerHigh.withValues(alpha: 0.6),
+                                          color: scheme.surfaceContainerHigh,
                                           child: Center(
                                             child: Icon(
                                               Icons.photo_outlined,
-                                              color: scheme.onSurfaceVariant.withValues(alpha: 0.35),
+                                              color: scheme.onSurfaceVariant.withValues(alpha: 0.4),
                                               size: 24,
                                             ),
                                           ),
                                         ),
                                         errorWidget: (ctx, err) => Container(
                                           color: scheme.surfaceContainerHigh,
-                                          child: Icon(
-                                            Icons.broken_image_rounded,
-                                            color: scheme.onSurfaceVariant.withValues(alpha: 0.5),
-                                            size: 28,
+                                          child: Center(
+                                            child: Icon(
+                                              Icons.image_not_supported_outlined,
+                                              color: scheme.onSurfaceVariant.withValues(alpha: 0.48),
+                                              size: 26,
+                                            ),
                                           ),
                                         ),
                                       ),
@@ -827,30 +823,32 @@ class _ProfileSharedMediaTabViewState
                 ? ' (${_formatDuration(m.mediaDuration!)})'
                 : '';
 
-            itemWidget = Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: scheme.surfaceContainerHigh.withValues(alpha: 0.5),
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(
-                  color: scheme.outlineVariant.withValues(alpha: 0.2),
-                ),
+            itemWidget = DecoratedBox(
+              decoration: ShapeDecoration(
+                color: scheme.surfaceContainerLow,
+                shape: AppShape.cardBorder(),
               ),
-              child: Row(
-                children: [
-                  M3Container(
-                    Shapes.circle,
-                    width: 46,
-                    height: 46,
-                    color: scheme.primaryContainer,
-                    child: Center(
-                      child: Icon(
-                        Icons.videocam_rounded,
-                        color: scheme.onPrimaryContainer,
-                        size: 24,
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Row(
+                  children: [
+                    DecoratedBox(
+                      decoration: ShapeDecoration(
+                        color: scheme.primaryContainer,
+                        shape: AppRadii.superellipse(14),
+                      ),
+                      child: SizedBox(
+                        width: 46,
+                        height: 46,
+                        child: Center(
+                          child: Icon(
+                            Icons.videocam_rounded,
+                            color: scheme.onPrimaryContainer,
+                            size: 23,
+                          ),
+                        ),
                       ),
                     ),
-                  ),
                   const SizedBox(width: 14),
                   Expanded(
                     child: Column(
@@ -899,46 +897,45 @@ class _ProfileSharedMediaTabViewState
                   ),
                 ],
               ),
+              ),
             );
           } else {
             // Voice Message
-            itemWidget = Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              decoration: BoxDecoration(
-                color: scheme.surfaceContainerHigh.withValues(alpha: 0.5),
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(
-                  color: scheme.outlineVariant.withValues(alpha: 0.2),
-                ),
+            itemWidget = DecoratedBox(
+              decoration: ShapeDecoration(
+                color: scheme.surfaceContainerLow,
+                shape: AppShape.cardBorder(),
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Icon(Icons.mic_rounded, size: 16, color: scheme.primary),
-                      const SizedBox(width: 6),
-                      Text(
-                        DateFormat('d MMMM, HH:mm', locale).format(m.sentAt),
-                        style: textTheme.labelSmall?.copyWith(
-                          color: scheme.onSurfaceVariant,
-                          fontWeight: FontWeight.w600,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(Icons.mic_rounded, size: 16, color: scheme.primary),
+                        const SizedBox(width: 6),
+                        Text(
+                          DateFormat('d MMMM, HH:mm', locale).format(m.sentAt),
+                          style: textTheme.labelSmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 6),
-                  VoiceMessagePlayer(
-                    audioUrl: m.mediaUrl ?? '',
-                    durationSeconds: m.mediaDuration ?? 0,
-                    isMine: false,
-                    scheme: scheme,
-                    chatId: widget.chatId ?? 0,
-                    wsClient: ref.read(webSocketClientProvider),
-                    e2eeFileKey: m.e2eeFileKey,
-                    isE2ee: m.isE2ee,
-                  ),
-                ],
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    VoiceMessagePlayer(
+                      audioUrl: m.mediaUrl ?? '',
+                      durationSeconds: m.mediaDuration ?? 0,
+                      isMine: false,
+                      scheme: scheme,
+                      chatId: widget.chatId ?? 0,
+                      wsClient: ref.read(webSocketClientProvider),
+                      e2eeFileKey: m.e2eeFileKey,
+                    ),
+                  ],
+                ),
               ),
             );
           }
@@ -1018,38 +1015,38 @@ class _ProfileSharedMediaTabViewState
 
           return Padding(
             padding: EdgeInsets.only(bottom: index < items.length - 1 ? 10.0 : 0.0),
-            child: InkWell(
-              onTap: () {
-                HapticService.tap();
-                if (url.isNotEmpty) {
-                  AppUrlLauncher.openUrl(context, url);
-                }
-              },
-              borderRadius: BorderRadius.circular(20),
-              child: Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: scheme.surfaceContainerHigh.withValues(alpha: 0.5),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                    color: scheme.outlineVariant.withValues(alpha: 0.2),
-                  ),
-                ),
-                child: Row(
-                  children: [
-                    M3Container(
-                      Shapes.c9_sided_cookie,
-                      width: 44,
-                      height: 44,
-                      color: scheme.tertiaryContainer,
-                      child: Center(
-                        child: Icon(
-                          Icons.link_rounded,
-                          color: scheme.onTertiaryContainer,
-                          size: 22,
+            child: Material(
+              color: scheme.surfaceContainerLow,
+              shape: AppShape.cardBorder(),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: () {
+                  HapticService.tap();
+                  if (url.isNotEmpty) {
+                    AppUrlLauncher.openUrl(context, url);
+                  }
+                },
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Row(
+                    children: [
+                      DecoratedBox(
+                        decoration: ShapeDecoration(
+                          color: scheme.tertiaryContainer,
+                          shape: AppRadii.superellipse(14),
+                        ),
+                        child: SizedBox(
+                          width: 44,
+                          height: 44,
+                          child: Center(
+                            child: Icon(
+                              Icons.link_rounded,
+                              color: scheme.onTertiaryContainer,
+                              size: 21,
+                            ),
+                          ),
                         ),
                       ),
-                    ),
                     const SizedBox(width: 14),
                     Expanded(
                       child: Column(
@@ -1091,6 +1088,7 @@ class _ProfileSharedMediaTabViewState
                       color: scheme.onSurfaceVariant,
                     ),
                   ],
+                ),
                 ),
               ),
             ),
@@ -1241,33 +1239,35 @@ class _SharedFileTileState extends ConsumerState<_SharedFileTile> {
     final String locale = Localizations.localeOf(context).toString();
     final dateText = DateFormat('d MMM, HH:mm', locale).format(m.sentAt);
 
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerHigh.withValues(alpha: 0.5),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: scheme.outlineVariant.withValues(alpha: 0.2),
-        ),
+    return DecoratedBox(
+      decoration: ShapeDecoration(
+        color: scheme.surfaceContainerLow,
+        shape: AppShape.cardBorder(),
       ),
-      child: Row(
-        children: [
-          M3Container(
-            Shapes.c4_sided_cookie,
-            width: 46,
-            height: 46,
-            color: scheme.secondaryContainer,
-            child: Center(
-              child: Text(
-                ext.length > 4 ? ext.substring(0, 4) : ext,
-                style: TextStyle(
-                  color: scheme.onSecondaryContainer,
-                  fontWeight: FontWeight.w900,
-                  fontSize: 11,
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Row(
+          children: [
+            DecoratedBox(
+              decoration: ShapeDecoration(
+                color: scheme.secondaryContainer,
+                shape: AppRadii.superellipse(14),
+              ),
+              child: SizedBox(
+                width: 46,
+                height: 46,
+                child: Center(
+                  child: Text(
+                    ext.length > 4 ? ext.substring(0, 4) : ext,
+                    style: TextStyle(
+                      color: scheme.onSecondaryContainer,
+                      fontWeight: FontWeight.w900,
+                      fontSize: 11,
+                    ),
+                  ),
                 ),
               ),
             ),
-          ),
           const SizedBox(width: 14),
           Expanded(
             child: Column(
@@ -1319,6 +1319,7 @@ class _SharedFileTileState extends ConsumerState<_SharedFileTile> {
               onPressed: _startDownload,
             ),
         ],
+      ),
       ),
     );
   }

@@ -603,8 +603,15 @@ class _ScheduleEditorState extends State<_ScheduleEditor> {
 }
 
 class ScheduledMessagesScreen extends ConsumerWidget {
-  const ScheduledMessagesScreen({super.key, this.chatId});
+  const ScheduledMessagesScreen({
+    super.key,
+    this.chatId,
+    this.onBack,
+    this.onClose,
+  });
   final int? chatId;
+  final VoidCallback? onBack;
+  final VoidCallback? onClose;
 
   Future<void> _reschedule(
     BuildContext context,
@@ -646,9 +653,10 @@ class ScheduledMessagesScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l = context.l10n;
     final jobs = ref.watch(scheduledChatMessagesProvider(chatId));
-    return Scaffold(
-      appBar: AppBar(title: Text(l.inboxScheduledTitle)),
-      body: jobs.when(
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+
+    final Widget body = jobs.when(
         skipLoadingOnRefresh: false,
         loading: () => const Center(child: AppLoadingIndicator()),
         error: (e, _) => Center(
@@ -660,20 +668,58 @@ class ScheduledMessagesScreen extends ConsumerWidget {
           ),
         ),
         data: (items) => items.isEmpty
-            ? Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(l.inboxScheduleEmpty),
-                    const SizedBox(height: 8),
-                    Text(l.inboxScheduleEmptyHint),
-                    const SizedBox(height: 12),
-                    TextButton(
-                      onPressed: () => Navigator.maybePop(context),
-                      child: Text(l.callBackToChats),
-                    ),
-                  ],
+            ? Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      DecoratedBox(
+                        decoration: ShapeDecoration(
+                          color: scheme.surfaceContainerHigh,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                        ),
+                        child: SizedBox(
+                          width: 60,
+                          height: 60,
+                          child: Icon(
+                            Icons.schedule_rounded,
+                            size: 28,
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      Text(
+                        l.inboxScheduleEmpty,
+                        textAlign: TextAlign.center,
+                        style: textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        l.inboxScheduleEmptyHint,
+                        textAlign: TextAlign.center,
+                        style: textTheme.bodyMedium?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      FilledButton.tonal(
+                        onPressed: onBack ?? () => Navigator.maybePop(context),
+                        child: Text(
+                          onBack != null
+                              ? (l.localeName == 'ru'
+                                  ? 'К вложениям'
+                                  : 'Back to attachments')
+                              : l.callBackToChats,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               )
             : AppRefreshIndicator(
@@ -731,7 +777,67 @@ class ScheduledMessagesScreen extends ConsumerWidget {
                   },
                 ),
               ),
-      ),
+      );
+
+    if (onBack != null) {
+      return Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 10, 8, 8),
+            child: Row(
+              children: [
+                IconButton.filledTonal(
+                  tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+                  onPressed: onBack,
+                  icon: const Icon(Icons.arrow_back_rounded, size: 20),
+                  style: IconButton.styleFrom(
+                    fixedSize: const Size(36, 36),
+                    backgroundColor: scheme.surfaceContainerHigh,
+                    foregroundColor: scheme.onSurface,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: scheme.secondaryContainer,
+                    borderRadius: BorderRadius.circular(11),
+                  ),
+                  child: SizedBox(
+                    width: 36,
+                    height: 36,
+                    child: Icon(
+                      Icons.schedule_rounded,
+                      size: 19,
+                      color: scheme.onSecondaryContainer,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    l.inboxScheduledTitle,
+                    style: textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                if (onClose != null)
+                  IconButton(
+                    tooltip: l.semanticsClose,
+                    onPressed: onClose,
+                    icon: const Icon(Icons.close_rounded),
+                  ),
+              ],
+            ),
+          ),
+          Expanded(child: body),
+        ],
+      );
+    }
+
+    return Scaffold(
+      appBar: AppBar(title: Text(l.inboxScheduledTitle)),
+      body: body,
     );
   }
 }

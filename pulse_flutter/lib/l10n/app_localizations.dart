@@ -7385,8 +7385,6 @@ abstract class AppLocalizations {
   String get aboutChangelogErrorMessage;
   String get aboutThirdPartyLicensesTitle;
   String get aboutThirdPartyLicensesSubtitle;
-  String get aboutPortedTitle;
-  String get aboutPortedSubtitle;
   String get aboutFounderRole;
   String get aboutLeadDevRole;
   String aboutContactDevTooltip(String handle);
@@ -8384,6 +8382,32 @@ abstract class AppLocalizations {
   String get autoDelete30Days;
   String get autoDeleteCustom;
   String get autoDeleteUpdated;
+  String get uploadFailedShort;
+  String uploadQueuedPosition(int position);
+  String get uploadProcessingFile;
+  String get uploadSendingMessage;
+  String uploadPercentLoading(int percent);
+  String get chatRequestFileButton;
+  String get liveLocationTitle;
+  String get liveLocationActiveBadge;
+  String get liveLocationExpiredBadge;
+  String get liveLocationOpenMap;
+  String get liveLocationStop;
+  String get liveLocationOpenFailed;
+  String liveLocationAccuracyMeters(int meters);
+  String liveLocationUpdatedAgo(String value);
+  String liveLocationLeftShort(String value);
+  String get callEventMissedVoice;
+  String get callEventMissedVideo;
+  String get systemEventNotification;
+  String get chatStickerPackNotFound;
+  String get chatGoToChatSettings;
+  String get interactiveAssignFailed;
+  String get interactiveAssigneeUpdated;
+  String get interactiveNoAssignee;
+  String get interactiveAssignMemberTooltip;
+  String get chatVideoUnavailable;
+  String get chatMediaRetentionExpired;
 }
 
 class _AppLocalizationsDelegate

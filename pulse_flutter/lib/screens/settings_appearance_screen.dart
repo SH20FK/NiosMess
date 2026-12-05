@@ -168,7 +168,7 @@ class _AppearanceScreen extends ConsumerWidget {
               AppSpacing.md,
               AppSpacing.lg,
               AppSpacing.md,
-              0,
+              AppSpacing.md,
             ),
             child: _PaletteGrid(
               choices: [
@@ -522,12 +522,14 @@ class _PaletteChoiceState extends State<_PaletteChoice> {
                 ),
               ),
             ),
-            child: M3Container(
-              Shapes.square,
-              width: widget.size,
-              height: widget.size,
-              color: fill,
-              child: custom
+            child: SizedBox.square(
+              dimension: widget.size,
+              child: M3Container(
+                Shapes.square,
+                width: widget.size,
+                height: widget.size,
+                color: fill,
+                child: custom
                   ? Center(
                       child: Icon(
                         selected ? Icons.check_rounded : Icons.add_rounded,
@@ -603,6 +605,7 @@ class _PaletteChoiceState extends State<_PaletteChoice> {
                           ),
                       ],
                     ),
+              ),
             ),
           ),
         ),
@@ -634,6 +637,7 @@ class _ThemeModeSelectorCard extends StatelessWidget {
         ),
         child: Builder(
           builder: (choiceContext) => SettingsChoiceButtons<ThemeMode>(
+            equalWidth: true,
             segments: [
               ButtonSegment<ThemeMode>(
                 value: ThemeMode.system,

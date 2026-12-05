@@ -1,29 +1,26 @@
 import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:pulse_flutter/core/motion/m3_motion.dart';
-import 'package:pulse_flutter/core/localization/l10n.dart';
-import 'package:pulse_flutter/core/motion/m3_spring_constants.dart';
-import 'package:pulse_flutter/providers/ui_settings_provider.dart';
-import 'package:pulse_flutter/widgets/pulse_loading_indicator.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:pulse_flutter/core/localization/l10n.dart';
+import 'package:pulse_flutter/core/services/app_url_launcher.dart';
 import 'package:pulse_flutter/core/utils/app_toast.dart';
 import 'package:pulse_flutter/core/utils/haptic_service.dart';
 import 'package:pulse_flutter/models/api/message_model.dart';
-import 'package:pulse_flutter/core/services/app_url_launcher.dart';
+import 'package:pulse_flutter/providers/ui_settings_provider.dart';
+import 'package:pulse_flutter/widgets/motion/m3_press_scale.dart';
+import 'package:pulse_flutter/widgets/pulse_loading_indicator.dart';
 
 /// Semantic color resolved for an [InlineKeyboardButtonStyle] under Material 3 Expressive.
 class InlineButtonColors {
   const InlineButtonColors({
     required this.background,
     required this.foreground,
-    required this.border,
     required this.ripple,
   });
 
   final Color background;
   final Color foreground;
-  final Color border;
   final Color ripple;
 
   static InlineButtonColors resolve(
@@ -35,76 +32,55 @@ class InlineButtonColors {
     switch (style) {
       case InlineKeyboardButtonStyle.primary:
         return InlineButtonColors(
-          background: scheme.primaryContainer.withValues(
-            alpha: isDark ? 0.85 : 0.95,
-          ),
+          background: scheme.primaryContainer,
           foreground: scheme.onPrimaryContainer,
-          border: scheme.primary.withValues(alpha: 0.35),
-          ripple: scheme.primary.withValues(alpha: 0.15),
+          ripple: scheme.primary.withValues(alpha: 0.14),
         );
 
       case InlineKeyboardButtonStyle.success:
-        const Color successBase = Color(0xFF2E8A7A);
+        const Color successBase = Color(0xFF1B8A6B);
         return InlineButtonColors(
-          background: isDark
-              ? Color.alphaBlend(
-                  successBase.withValues(alpha: 0.22),
-                  scheme.surfaceContainerHigh,
-                )
-              : Color.alphaBlend(
-                  successBase.withValues(alpha: 0.14),
-                  scheme.surfaceContainerHigh,
-                ),
+          background: Color.alphaBlend(
+            successBase.withValues(alpha: isDark ? 0.28 : 0.18),
+            scheme.surfaceContainerHigh,
+          ),
           foreground: isDark
-              ? const Color(0xFF80CBC4)
-              : const Color(0xFF004D40),
-          border: successBase.withValues(alpha: isDark ? 0.45 : 0.35),
-          ripple: successBase.withValues(alpha: 0.15),
+              ? const Color(0xFF8BE0C4)
+              : const Color(0xFF0A4E3B),
+          ripple: successBase.withValues(alpha: 0.16),
         );
 
       case InlineKeyboardButtonStyle.warning:
         const Color warningBase = Color(0xFFD97706);
         return InlineButtonColors(
-          background: isDark
-              ? Color.alphaBlend(
-                  warningBase.withValues(alpha: 0.22),
-                  scheme.surfaceContainerHigh,
-                )
-              : Color.alphaBlend(
-                  warningBase.withValues(alpha: 0.14),
-                  scheme.surfaceContainerHigh,
-                ),
+          background: Color.alphaBlend(
+            warningBase.withValues(alpha: isDark ? 0.26 : 0.16),
+            scheme.surfaceContainerHigh,
+          ),
           foreground: isDark
-              ? const Color(0xFFFBBF24)
-              : const Color(0xFF92400E),
-          border: warningBase.withValues(alpha: isDark ? 0.45 : 0.35),
-          ripple: warningBase.withValues(alpha: 0.15),
+              ? const Color(0xFFFCD34D)
+              : const Color(0xFF78350F),
+          ripple: warningBase.withValues(alpha: 0.16),
         );
 
       case InlineKeyboardButtonStyle.danger:
         return InlineButtonColors(
-          background: scheme.errorContainer.withValues(
-            alpha: isDark ? 0.85 : 0.92,
-          ),
+          background: scheme.errorContainer,
           foreground: scheme.onErrorContainer,
-          border: scheme.error.withValues(alpha: 0.35),
-          ripple: scheme.error.withValues(alpha: 0.15),
+          ripple: scheme.error.withValues(alpha: 0.16),
         );
 
       case InlineKeyboardButtonStyle.defaultStyle:
         return InlineButtonColors(
-          background: scheme.surfaceContainerHigh.withValues(
-            alpha: isDark ? 0.70 : 0.85,
-          ),
+          background: scheme.surfaceContainerHigh,
           foreground: scheme.onSurface,
-          border: scheme.outlineVariant.withValues(alpha: 0.40),
-          ripple: scheme.onSurface.withValues(alpha: 0.12),
+          ripple: scheme.onSurface.withValues(alpha: 0.10),
         );
     }
   }
 }
 
-/// Renders Telegram-style inline keyboard rows with Material 3 Expressive 5-style buttons.
+/// Renders Telegram-style inline keyboard rows as an M3E connected button matrix.
 class InlineKeyboardView extends StatelessWidget {
   const InlineKeyboardView({
     required this.replyMarkup,
@@ -134,7 +110,7 @@ class InlineKeyboardView extends StatelessWidget {
 
     return Container(
       constraints: BoxConstraints(minWidth: 80.0, maxWidth: maxBubbleWidth),
-      margin: const EdgeInsets.only(top: 4),
+      margin: const EdgeInsets.only(top: 5),
       child: LayoutBuilder(
         builder: (context, constraints) {
           final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
@@ -149,46 +125,68 @@ class InlineKeyboardView extends StatelessWidget {
               );
             }
           }
+          final int rowCount = rows.length;
           return Column(
             crossAxisAlignment: isMine
                 ? CrossAxisAlignment.end
                 : CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
-            children: rows
-                .map((List<InlineKeyboardButton> row) {
-                  if (row.isEmpty) return const SizedBox.shrink();
+            children: List<Widget>.generate(rowCount, (int rowIdx) {
+              final List<InlineKeyboardButton> row = rows[rowIdx];
+              if (row.isEmpty) return const SizedBox.shrink();
+              final bool isFirstRow = rowIdx == 0;
+              final bool isLastRow = rowIdx == rowCount - 1;
 
-                  return Padding(
-                    padding: const EdgeInsets.only(bottom: 4),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.max,
-                      children: row
-                          .map((InlineKeyboardButton btn) {
-                            return Expanded(
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 2.0,
-                                ),
-                                child: _InlineButton(
-                                  key: ValueKey((
-                                    btn.text,
-                                    btn.callbackData,
-                                    btn.url,
-                                  )),
-                                  button: btn,
-                                  scheme: scheme,
-                                  textTheme: textTheme,
-                                  onCallbackQuery: onCallbackQuery,
-                                  maxLabelLines: maxLabelLines,
-                                ),
-                              ),
-                            );
-                          })
-                          .toList(growable: false),
-                    ),
-                  );
-                })
-                .toList(growable: false),
+              return Padding(
+                padding: EdgeInsets.only(bottom: isLastRow ? 0 : 3),
+                child: IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    mainAxisSize: MainAxisSize.max,
+                    children: List<Widget>.generate(row.length, (int colIdx) {
+                      final InlineKeyboardButton btn = row[colIdx];
+                      final bool isFirstCol = colIdx == 0;
+                      final bool isLastCol = colIdx == row.length - 1;
+                      final BorderRadius radius = BorderRadius.only(
+                        topLeft: Radius.circular(
+                          isFirstRow && isFirstCol ? 16 : 7,
+                        ),
+                        topRight: Radius.circular(
+                          isFirstRow && isLastCol ? 16 : 7,
+                        ),
+                        bottomLeft: Radius.circular(
+                          isLastRow && isFirstCol ? 16 : 7,
+                        ),
+                        bottomRight: Radius.circular(
+                          isLastRow && isLastCol ? 16 : 7,
+                        ),
+                      );
+                      return Expanded(
+                        child: Padding(
+                          padding: EdgeInsets.only(
+                            left: isFirstCol ? 0 : 1.5,
+                            right: isLastCol ? 0 : 1.5,
+                          ),
+                          child: _InlineButton(
+                            key: ValueKey((
+                              btn.text,
+                              btn.callbackData,
+                              btn.url,
+                            )),
+                            button: btn,
+                            borderRadius: radius,
+                            scheme: scheme,
+                            textTheme: textTheme,
+                            onCallbackQuery: onCallbackQuery,
+                            maxLabelLines: maxLabelLines,
+                          ),
+                        ),
+                      );
+                    }),
+                  ),
+                ),
+              );
+            }),
           );
         },
       ),
@@ -199,6 +197,7 @@ class InlineKeyboardView extends StatelessWidget {
 class _InlineButton extends ConsumerStatefulWidget {
   const _InlineButton({
     required this.button,
+    required this.borderRadius,
     required this.scheme,
     required this.textTheme,
     required this.onCallbackQuery,
@@ -207,6 +206,7 @@ class _InlineButton extends ConsumerStatefulWidget {
   });
 
   final InlineKeyboardButton button;
+  final BorderRadius borderRadius;
   final ColorScheme scheme;
   final TextTheme textTheme;
   final FutureOr<void> Function(String)? onCallbackQuery;
@@ -232,7 +232,10 @@ class _InlineButtonState extends ConsumerState<_InlineButton> {
     }
     return null;
   }
+
   bool _busy = false;
+  bool _pressed = false;
+
   Future<void> _handlePress() async {
     if (_busy) return;
     setState(() => _busy = true);
@@ -272,32 +275,28 @@ class _InlineButtonState extends ConsumerState<_InlineButton> {
       widget.button.buttonStyle,
       widget.scheme,
     );
+    final bool enabled =
+        !_busy && !(widget.button.isCallback && widget.onCallbackQuery == null);
 
     return Tooltip(
       message: widget.button.text,
       waitDuration: const Duration(milliseconds: 700),
-      child: AnimatedScale(
-        scale: _busy ? .98 : 1,
-        duration: context.reduceMotion
-            ? Duration.zero
-            : M3Durations.short3,
-        curve: M3SpringCurves.spatialFast,
+      child: M3PressScale(
+        pressed: _pressed || _busy,
+        scale: 0.965,
         child: Material(
           color: colors.background,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(18),
-            side: BorderSide(color: colors.border, width: 1.0),
-          ),
-          clipBehavior: Clip.none,
+          shape: RoundedSuperellipseBorder(borderRadius: widget.borderRadius),
+          clipBehavior: Clip.antiAlias,
           child: InkWell(
-            borderRadius: BorderRadius.circular(18),
-            onTap:
-                _busy ||
-                    (widget.button.isCallback && widget.onCallbackQuery == null)
-                ? null
-                : _handlePress,
+            onHighlightChanged: (bool highlighted) {
+              if (_pressed != highlighted && mounted) {
+                setState(() => _pressed = highlighted);
+              }
+            },
+            onTap: enabled ? _handlePress : null,
             splashColor: colors.ripple,
-            highlightColor: colors.ripple.withValues(alpha: 0.5),
+            highlightColor: colors.ripple.withValues(alpha: 0.45),
             child: Container(
               constraints: const BoxConstraints(minHeight: 48),
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
@@ -316,10 +315,11 @@ class _InlineButtonState extends ConsumerState<_InlineButton> {
                       maxLines: widget.maxLabelLines,
                       overflow: TextOverflow.ellipsis,
                       textAlign: TextAlign.center,
-                      style: widget.textTheme.labelLarge?.copyWith(
-                        fontWeight: FontWeight.w600,
+                      style: widget.textTheme.labelMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
                         color: colors.foreground,
-                        letterSpacing: 0.1,
+                        letterSpacing: 0.05,
+                        height: 1.15,
                       ),
                     ),
                   ),

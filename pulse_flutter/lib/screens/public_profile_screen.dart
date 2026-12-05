@@ -1,17 +1,16 @@
-import 'package:material_ui/material_ui.dart';
-import 'package:pulse_flutter/widgets/app_dialogs.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_m3shapes/flutter_m3shapes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:pulse_flutter/core/localization/l10n.dart';
+import 'package:pulse_flutter/core/modal/app_modal.dart';
 import 'package:pulse_flutter/core/navigation/direct_chat_navigator.dart';
 import 'package:pulse_flutter/core/services/favorite_contacts_service.dart';
 import 'package:pulse_flutter/core/storage/cache_service.dart';
 import 'package:pulse_flutter/core/theme/expressive_tokens.dart';
-import 'package:pulse_flutter/core/modal/app_modal.dart';
 import 'package:pulse_flutter/core/utils/app_toast.dart';
+import 'package:pulse_flutter/core/utils/bot_detector.dart';
 import 'package:pulse_flutter/core/utils/datetime_helpers.dart';
 import 'package:pulse_flutter/core/utils/haptic_service.dart';
 import 'package:pulse_flutter/models/api/badge_model.dart';
@@ -20,13 +19,14 @@ import 'package:pulse_flutter/models/api/privacy_model.dart';
 import 'package:pulse_flutter/models/api/profile_model.dart';
 import 'package:pulse_flutter/providers/auth_provider.dart';
 import 'package:pulse_flutter/providers/backend_chat_provider.dart';
+import 'package:pulse_flutter/providers/chat_muted_provider.dart';
 import 'package:pulse_flutter/providers/privacy_provider.dart';
 import 'package:pulse_flutter/repositories/auth_repository.dart';
 import 'package:pulse_flutter/repositories/report_repository.dart';
-import 'package:pulse_flutter/core/utils/bot_detector.dart';
-import 'package:pulse_flutter/providers/chat_muted_provider.dart';
 import 'package:pulse_flutter/screens/calls/outgoing_call_screen.dart';
+import 'package:pulse_flutter/widgets/app_dialogs.dart';
 import 'package:pulse_flutter/widgets/badge_chip.dart';
+import 'package:pulse_flutter/widgets/motion/m3_press_scale.dart';
 import 'package:pulse_flutter/widgets/profile/my_qr_code_sheet.dart';
 import 'package:pulse_flutter/widgets/profile/profile_shared_media_tab_view.dart';
 import 'package:pulse_flutter/widgets/profile/working_hours_widget.dart';
@@ -477,25 +477,26 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        // Primary Action: Full-width "Написать" (56dp, pill)
+        // Primary Action: Full-width "Написать" (52dp, Stadium pill)
         SizedBox(
-          height: 56,
+          height: 52,
           child: FilledButton.icon(
-            onPressed: () => _handleMessageTap(profile),
+            onPressed: () {
+              HapticService.tap();
+              _handleMessageTap(profile);
+            },
             style: FilledButton.styleFrom(
               backgroundColor: scheme.primary,
               foregroundColor: scheme.onPrimary,
               elevation: 0,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(radii.full),
-              ),
+              shape: const StadiumBorder(),
             ),
             icon: _messagePhase == ActionPhase.pending
                 ? AppLoadingIndicator(
                     size: 18,
                     color: scheme.onPrimary,
                   )
-                : const Icon(Icons.chat_bubble_rounded, size: 20),
+                : const Icon(Icons.chat_bubble_rounded, size: 19),
             label: Text(
               context.l10n.profileMessage,
               style: textTheme.labelLarge?.copyWith(
@@ -505,9 +506,9 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
             ),
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 8),
 
-        // Secondary Actions: Audio call, Video call, Share / QR
+        // Secondary Actions: M3E Connected Tonal Action Bar
         Row(
           children: <Widget>[
             Expanded(
@@ -516,36 +517,51 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
                 label: context.l10n.profileCall,
                 backgroundColor: scheme.surfaceContainerHigh,
                 foregroundColor: scheme.onSurface,
-                onTap: () => _handleCallTap(profile, isVideo: false),
+                borderRadius: const BorderRadius.horizontal(
+                  left: Radius.circular(20),
+                  right: Radius.circular(8),
+                ),
+                onTap: () {
+                  HapticService.tap();
+                  _handleCallTap(profile, isVideo: false);
+                },
                 scheme: scheme,
                 textTheme: textTheme,
-                radii: radii,
               ),
             ),
-            const SizedBox(width: 10),
+            const SizedBox(width: 4),
             Expanded(
               child: _buildSecondaryActionButton(
                 icon: Icons.videocam_rounded,
                 label: context.l10n.profileVideo,
                 backgroundColor: scheme.surfaceContainerHigh,
                 foregroundColor: scheme.onSurface,
-                onTap: () => _handleCallTap(profile, isVideo: true),
+                borderRadius: BorderRadius.circular(8),
+                onTap: () {
+                  HapticService.tap();
+                  _handleCallTap(profile, isVideo: true);
+                },
                 scheme: scheme,
                 textTheme: textTheme,
-                radii: radii,
               ),
             ),
-            const SizedBox(width: 10),
+            const SizedBox(width: 4),
             Expanded(
               child: _buildSecondaryActionButton(
                 icon: Icons.qr_code_rounded,
                 label: context.l10n.groupProfileShare,
                 backgroundColor: scheme.surfaceContainerHigh,
                 foregroundColor: scheme.onSurface,
-                onTap: () => _handleShareQrTap(profile),
+                borderRadius: const BorderRadius.horizontal(
+                  left: Radius.circular(8),
+                  right: Radius.circular(20),
+                ),
+                onTap: () {
+                  HapticService.tap();
+                  _handleShareQrTap(profile);
+                },
                 scheme: scheme,
                 textTheme: textTheme,
-                radii: radii,
               ),
             ),
           ],
@@ -559,38 +575,19 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
     required String label,
     required Color backgroundColor,
     required Color foregroundColor,
+    required BorderRadius borderRadius,
     required VoidCallback onTap,
     required ColorScheme scheme,
     required TextTheme textTheme,
-    required AppRadiiTheme radii,
   }) {
-    final BorderRadius borderRad = BorderRadius.circular(radii.md);
-    return Material(
-      color: backgroundColor,
-      borderRadius: borderRad,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: borderRad,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 12),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              Icon(icon, size: 20, color: foregroundColor),
-              const SizedBox(height: 4),
-              Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: textTheme.labelSmall?.copyWith(
-                  fontWeight: FontWeight.w600,
-                  color: foregroundColor,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
+    return _ProfileSecondaryActionTile(
+      icon: icon,
+      label: label,
+      backgroundColor: backgroundColor,
+      foregroundColor: foregroundColor,
+      borderRadius: borderRadius,
+      onTap: onTap,
+      textTheme: textTheme,
     );
   }
 
@@ -603,217 +600,239 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
     AppRadiiTheme radii, {
     bool isMe = false,
   }) {
-    final String currentLocale =
-        Localizations.localeOf(context).languageCode;
+    final String currentLocale = Localizations.localeOf(context).languageCode;
+    final List<ApiBadge> infoBadges = profile.badges
+        .where((b) => !BadgeResolver.isStatusBadge(b))
+        .toList(growable: false);
+    final bool hasWorkingHours =
+        profile.workingHours != null && profile.workingHours!.isNotEmpty;
 
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(radii.xl),
-        border: Border.all(
-          color: scheme.outlineVariant.withValues(alpha: 0.35),
-        ),
+    final List<
+      ({
+        IconData icon,
+        Color badgeBg,
+        Color badgeFg,
+        String label,
+        String value,
+        VoidCallback? onTap,
+      })
+    >
+    infoEntries = [
+      (
+        icon: Icons.alternate_email_rounded,
+        badgeBg: scheme.secondaryContainer,
+        badgeFg: scheme.onSecondaryContainer,
+        label: context.l10n.profileUsernameLabel,
+        value: '@${profile.username}',
+        onTap: () {
+          Clipboard.setData(ClipboardData(text: '@${profile.username}'));
+          HapticService.confirm();
+          AppToast.showInfo(context, context.l10n.profileUsernameCopied);
+        },
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          // Bio
-          if (profile.bio.trim().isNotEmpty) ...[
-            Text(
-              context.l10n.profileBioHeader,
-              style: textTheme.labelMedium?.copyWith(
-                color: scheme.onSurfaceVariant,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              profile.bio.trim(),
-              style: textTheme.bodyLarge?.copyWith(
-                color: scheme.onSurface,
-                height: 1.4,
-              ),
-            ),
-            const SizedBox(height: 16),
-            Divider(
-              color: scheme.outlineVariant,
-              height: 1,
-            ),
-            const SizedBox(height: 16),
-          ],
+      if (profile.createdAt != null)
+        (
+          icon: Icons.calendar_today_rounded,
+          badgeBg: scheme.surfaceContainerHigh,
+          badgeFg: scheme.onSurfaceVariant,
+          label: context.l10n.profileRegistrationDate,
+          value: formatProfileCalendarDate(
+            profile.createdAt!,
+            localeCode: currentLocale,
+          ),
+          onTap: null,
+        ),
+      if (profile.phoneNumber != null && profile.phoneNumber!.isNotEmpty)
+        (
+          icon: Icons.phone_rounded,
+          badgeBg: scheme.primaryContainer,
+          badgeFg: scheme.onPrimaryContainer,
+          label: context.l10n.profilePhoneNumber,
+          value: profile.phoneNumber!,
+          onTap: () {
+            Clipboard.setData(ClipboardData(text: profile.phoneNumber!));
+            HapticService.confirm();
+            AppToast.showInfo(context, context.l10n.profilePhoneCopied);
+          },
+        ),
+      if (profile.birthday != null && profile.birthday!.isNotEmpty)
+        (
+          icon: Icons.cake_rounded,
+          badgeBg: scheme.tertiaryContainer,
+          badgeFg: scheme.onTertiaryContainer,
+          label: context.l10n.profileBirthday,
+          value: profile.birthday!,
+          onTap: null,
+        ),
+    ];
 
-          // Username row with copy
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        if (profile.bio.trim().isNotEmpty) ...<Widget>[
+          DecoratedBox(
+            decoration: ShapeDecoration(
+              color: scheme.surfaceContainerLow,
+              shape: AppRadii.superellipse(22),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    context.l10n.profileBioHeader,
+                    style: textTheme.labelMedium?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    profile.bio.trim(),
+                    style: textTheme.bodyMedium?.copyWith(
+                      color: scheme.onSurface,
+                      height: 1.45,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+        ],
+
+        // M3E Contained Asymmetric Info Group
+        for (int i = 0; i < infoEntries.length; i++) ...<Widget>[
           _buildInfoRow(
-            icon: Icons.alternate_email_rounded,
-            label: context.l10n.profileUsernameLabel,
-            value: '@${profile.username}',
+            icon: infoEntries[i].icon,
+            badgeBackgroundColor: infoEntries[i].badgeBg,
+            badgeForegroundColor: infoEntries[i].badgeFg,
+            label: infoEntries[i].label,
+            value: infoEntries[i].value,
+            borderRadius: BorderRadius.vertical(
+              top: Radius.circular(i == 0 ? 22 : 6),
+              bottom: Radius.circular(i == infoEntries.length - 1 ? 22 : 6),
+            ),
             scheme: scheme,
             textTheme: textTheme,
-            radii: radii,
-            onTap: () {
-              Clipboard.setData(ClipboardData(text: '@${profile.username}'));
-              HapticService.confirm();
-              AppToast.showInfo(
-                  context, context.l10n.profileUsernameCopied);
-            },
+            onTap: infoEntries[i].onTap,
           ),
-
-          // Registration Date
-          if (profile.createdAt != null) ...[
-            const SizedBox(height: 14),
-            _buildInfoRow(
-              icon: Icons.calendar_today_rounded,
-              label: context.l10n.profileRegistrationDate,
-              value: formatProfileCalendarDate(
-                profile.createdAt!,
-                localeCode: currentLocale,
-              ),
-              scheme: scheme,
-              textTheme: textTheme,
-              radii: radii,
-            ),
-          ],
-
-          // Phone Number
-          if (profile.phoneNumber != null &&
-              profile.phoneNumber!.isNotEmpty) ...[
-            const SizedBox(height: 14),
-            _buildInfoRow(
-              icon: Icons.phone_rounded,
-              label: context.l10n.profilePhoneNumber,
-              value: profile.phoneNumber!,
-              scheme: scheme,
-              textTheme: textTheme,
-              radii: radii,
-              onTap: () {
-                Clipboard.setData(
-                    ClipboardData(text: profile.phoneNumber!));
-                HapticService.confirm();
-                AppToast.showInfo(context, context.l10n.profilePhoneCopied);
-              },
-            ),
-          ],
-
-          // Birthday
-          if (profile.birthday != null && profile.birthday!.isNotEmpty) ...[
-            const SizedBox(height: 14),
-            _buildInfoRow(
-              icon: Icons.cake_rounded,
-              label: context.l10n.profileBirthday,
-              value: profile.birthday!,
-              scheme: scheme,
-              textTheme: textTheme,
-              radii: radii,
-            ),
-          ],
-
-          // Working Hours
-          if (profile.workingHours != null &&
-              profile.workingHours!.isNotEmpty) ...[
-            const SizedBox(height: 16),
-            WorkingHoursWidget(
-              workingHours: profile.workingHours,
-              isEditable: isMe,
-            ),
-          ],
-
-          // Non-status badges
-          if (profile.badges
-              .where((b) => !BadgeResolver.isStatusBadge(b))
-              .isNotEmpty) ...[
-            const SizedBox(height: 16),
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: profile.badges
-                  .where((b) => !BadgeResolver.isStatusBadge(b))
-                  .map(
-                    (ApiBadge badge) => BadgeChip(
-                      id: badge.id,
-                      name: badge.name,
-                      icon: badge.icon,
-                      color: badge.color,
-                      showName: true,
-                      mode: BadgeDisplayMode.infoLabel,
-                    ),
-                  )
-                  .toList(growable: false),
-            ),
-          ],
+          if (i < infoEntries.length - 1) const SizedBox(height: 2),
         ],
-      ),
+
+        if (hasWorkingHours || infoBadges.isNotEmpty) ...<Widget>[
+          const SizedBox(height: 12),
+          DecoratedBox(
+            decoration: ShapeDecoration(
+              color: scheme.surfaceContainerLow,
+              shape: AppRadii.superellipse(22),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  if (hasWorkingHours)
+                    WorkingHoursWidget(
+                      workingHours: profile.workingHours,
+                      isEditable: isMe,
+                    ),
+                  if (hasWorkingHours && infoBadges.isNotEmpty)
+                    const SizedBox(height: 14),
+                  if (infoBadges.isNotEmpty)
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: infoBadges
+                          .map(
+                            (ApiBadge badge) => BadgeChip(
+                              id: badge.id,
+                              name: badge.name,
+                              icon: badge.icon,
+                              color: badge.color,
+                              showName: true,
+                              mode: BadgeDisplayMode.infoLabel,
+                            ),
+                          )
+                          .toList(growable: false),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ],
     );
   }
 
   Widget _buildInfoRow({
     required IconData icon,
+    required Color badgeBackgroundColor,
+    required Color badgeForegroundColor,
     required String label,
     required String value,
+    required BorderRadius borderRadius,
     required ColorScheme scheme,
     required TextTheme textTheme,
-    required AppRadiiTheme radii,
     VoidCallback? onTap,
   }) {
-    final Widget content = Row(
-      children: <Widget>[
-        M3Container(
-          Shapes.c9_sided_cookie,
-          width: 36,
-          height: 36,
-          color: scheme.surfaceContainerHighest,
-          child: Center(
-            child: Icon(icon, size: 18, color: scheme.primary),
-          ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+    return Material(
+      color: scheme.surfaceContainerLow,
+      shape: RoundedSuperellipseBorder(borderRadius: borderRadius),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+          child: Row(
             children: <Widget>[
-              Text(
-                label,
-                style: textTheme.labelSmall?.copyWith(
+              DecoratedBox(
+                decoration: ShapeDecoration(
+                  color: badgeBackgroundColor,
+                  shape: AppRadii.superellipse(14),
+                ),
+                child: SizedBox(
+                  width: 40,
+                  height: 40,
+                  child: Center(
+                    child: Icon(icon, size: 19, color: badgeForegroundColor),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      label,
+                      style: textTheme.labelMedium?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      value,
+                      style: textTheme.bodyMedium?.copyWith(
+                        color: scheme.onSurface,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (onTap != null)
+                Icon(
+                  Icons.copy_rounded,
+                  size: 18,
                   color: scheme.onSurfaceVariant,
                 ),
-              ),
-              Text(
-                value,
-                style: textTheme.bodyMedium?.copyWith(
-                  color: scheme.onSurface,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
             ],
           ),
         ),
-        if (onTap != null)
-          Icon(
-            Icons.copy_rounded,
-            size: 16,
-            color: scheme.onSurfaceVariant,
-          ),
-      ],
-    );
-
-    if (onTap != null) {
-      final BorderRadius itemRad = BorderRadius.circular(radii.sm);
-      return Material(
-        color: Colors.transparent,
-        borderRadius: itemRad,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: itemRad,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
-            child: content,
-          ),
-        ),
-      );
-    }
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
-      child: content,
+      ),
     );
   }
 
@@ -828,12 +847,10 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
   }) {
     return Container(
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
+      decoration: ShapeDecoration(
         color: scheme.errorContainer,
-        borderRadius: BorderRadius.circular(radii.md),
-        border: Border.all(
-          color: scheme.error,
-          width: 1.2,
+        shape: RoundedSuperellipseBorder(
+          borderRadius: BorderRadius.circular(18),
         ),
       ),
       child: Row(
@@ -916,170 +933,286 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
       context: context,
       builder: (BuildContext ctx) {
         final ColorScheme sheetScheme = Theme.of(ctx).colorScheme;
-        return SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              // 1. Secret chat
-              ListTile(
-                leading: Icon(Icons.lock_rounded, color: sheetScheme.primary),
-                title: Text(context.l10n.profileSecretChat),
-                onTap: () {
-                  Navigator.of(ctx).pop();
-                  _handleSecretChatTap(profile);
-                },
-              ),
-
-              // 2. Mute / Unmute notifications
-              ListTile(
-                leading: Icon(
-                  isMuted
-                      ? Icons.notifications_active_rounded
-                      : Icons.notifications_off_rounded,
-                  color: sheetScheme.onSurface,
-                ),
-                title: Text(
-                  isMuted
-                      ? context.l10n.profileUnmuteNotifications
-                      : context.l10n.profileMuteNotifications,
-                ),
-                onTap: () async {
-                  Navigator.of(ctx).pop();
-                  int? targetChatId = _resolvedChatId;
-                  if (targetChatId == null || targetChatId <= 0) {
-                    final List<ApiChatSummary> chats =
-                        ref.read(chatsProvider).value ?? const <ApiChatSummary>[];
-                    targetChatId = findDirectChatWithUser(
-                      chats,
-                      profile.username,
-                    )?.id;
-                  }
-                  if (targetChatId != null && targetChatId > 0) {
-                    await ref
-                        .read(chatMutedProvider(targetChatId).notifier)
-                        .toggle();
-                    final bool nowMuted = ref
-                            .read(chatMutedProvider(targetChatId))
-                            .value ??
-                        false;
-                    if (mounted) {
-                      setState(() {
-                        _resolvedChatId = targetChatId;
-                        _isMutedLocally = nowMuted;
-                      });
-                      HapticService.tap();
-                      AppToast.showSuccess(
-                        context,
-                        nowMuted
-                            ? context.l10n.profileMuteNotifications
-                            : context.l10n.profileUnmuteNotifications,
-                      );
-                    }
-                  } else {
-                    setState(() {
-                      _isMutedLocally = !_isMutedLocally;
-                    });
-                    HapticService.tap();
-                    AppToast.showSuccess(
-                      context,
-                      _isMutedLocally
-                          ? context.l10n.profileMuteNotifications
-                          : context.l10n.profileUnmuteNotifications,
-                    );
-                  }
-                },
-              ),
-
-              // 3. Add to / Remove from favorites
-              ListTile(
-                leading: Icon(
-                  isFavorite ? Icons.star_rounded : Icons.star_border_rounded,
-                  color: sheetScheme.primary,
-                ),
-                title: Text(
-                  isFavorite
-                      ? context.l10n.profileRemoveFromFavorites
-                      : context.l10n.profileAddToFavorites,
-                ),
-                onTap: () {
-                  Navigator.of(ctx).pop();
-                  ref
-                      .read(favoriteContactsProvider.notifier)
-                      .toggleFavorite(profile.id);
-                  HapticService.confirm();
+        final TextTheme sheetTheme = Theme.of(ctx).textTheme;
+        final List<
+          ({
+            IconData icon,
+            Color badgeBg,
+            Color badgeFg,
+            Color textFg,
+            String label,
+            VoidCallback onTap,
+          })
+        >
+        standardActions = [
+          (
+            icon: Icons.lock_rounded,
+            badgeBg: sheetScheme.primaryContainer,
+            badgeFg: sheetScheme.onPrimaryContainer,
+            textFg: sheetScheme.onSurface,
+            label: context.l10n.profileSecretChat,
+            onTap: () {
+              Navigator.of(ctx).pop();
+              _handleSecretChatTap(profile);
+            },
+          ),
+          (
+            icon: isMuted
+                ? Icons.notifications_active_rounded
+                : Icons.notifications_off_rounded,
+            badgeBg: sheetScheme.surfaceContainerHighest,
+            badgeFg: sheetScheme.onSurfaceVariant,
+            textFg: sheetScheme.onSurface,
+            label: isMuted
+                ? context.l10n.profileUnmuteNotifications
+                : context.l10n.profileMuteNotifications,
+            onTap: () async {
+              Navigator.of(ctx).pop();
+              int? targetChatId = _resolvedChatId;
+              if (targetChatId == null || targetChatId <= 0) {
+                final List<ApiChatSummary> chats =
+                    ref.read(chatsProvider).value ?? const <ApiChatSummary>[];
+                targetChatId = findDirectChatWithUser(
+                  chats,
+                  profile.username,
+                )?.id;
+              }
+              if (targetChatId != null && targetChatId > 0) {
+                await ref
+                    .read(chatMutedProvider(targetChatId).notifier)
+                    .toggle();
+                final bool nowMuted =
+                    ref.read(chatMutedProvider(targetChatId)).value ?? false;
+                if (mounted) {
+                  setState(() {
+                    _resolvedChatId = targetChatId;
+                    _isMutedLocally = nowMuted;
+                  });
+                  HapticService.tap();
                   AppToast.showSuccess(
                     context,
-                    isFavorite
-                        ? context.l10n.profileRemoveFromFavorites
-                        : context.l10n.profileAddToFavorites,
+                    nowMuted
+                        ? context.l10n.profileMuteNotifications
+                        : context.l10n.profileUnmuteNotifications,
                   );
-                },
-              ),
+                }
+              } else {
+                setState(() {
+                  _isMutedLocally = !_isMutedLocally;
+                });
+                HapticService.tap();
+                AppToast.showSuccess(
+                  context,
+                  _isMutedLocally
+                      ? context.l10n.profileMuteNotifications
+                      : context.l10n.profileUnmuteNotifications,
+                );
+              }
+            },
+          ),
+          (
+            icon: isFavorite ? Icons.star_rounded : Icons.star_border_rounded,
+            badgeBg: sheetScheme.secondaryContainer,
+            badgeFg: sheetScheme.onSecondaryContainer,
+            textFg: sheetScheme.onSurface,
+            label: isFavorite
+                ? context.l10n.profileRemoveFromFavorites
+                : context.l10n.profileAddToFavorites,
+            onTap: () {
+              Navigator.of(ctx).pop();
+              ref
+                  .read(favoriteContactsProvider.notifier)
+                  .toggleFavorite(profile.id);
+              HapticService.confirm();
+              AppToast.showSuccess(
+                context,
+                isFavorite
+                    ? context.l10n.profileRemoveFromFavorites
+                    : context.l10n.profileAddToFavorites,
+              );
+            },
+          ),
+          (
+            icon: Icons.group_rounded,
+            badgeBg: sheetScheme.surfaceContainerHighest,
+            badgeFg: sheetScheme.onSurfaceVariant,
+            textFg: sheetScheme.onSurface,
+            label: context.l10n.profileCommonGroups,
+            onTap: () {
+              Navigator.of(ctx).pop();
+              _showCommonGroupsDialog(profile);
+            },
+          ),
+          (
+            icon: Icons.qr_code_rounded,
+            badgeBg: sheetScheme.surfaceContainerHighest,
+            badgeFg: sheetScheme.onSurfaceVariant,
+            textFg: sheetScheme.onSurface,
+            label: context.l10n.profileShareQr,
+            onTap: () {
+              Navigator.of(ctx).pop();
+              _handleShareQrTap(profile);
+            },
+          ),
+        ];
 
-              // 4. Common groups
-              ListTile(
-                leading: Icon(Icons.group_rounded, color: sheetScheme.onSurface),
-                title: Text(context.l10n.profileCommonGroups),
+        final List<
+          ({
+            IconData icon,
+            Color tileBg,
+            Color badgeBg,
+            Color badgeFg,
+            Color textFg,
+            String label,
+            VoidCallback onTap,
+          })
+        >
+        moderationActions = [
+          if (!isSupport) ...[
+            if (isBlocked)
+              (
+                icon: Icons.lock_open_rounded,
+                tileBg: sheetScheme.primaryContainer.withValues(alpha: 0.65),
+                badgeBg: sheetScheme.primary.withValues(alpha: 0.14),
+                badgeFg: sheetScheme.primary,
+                textFg: sheetScheme.onPrimaryContainer,
+                label: context.l10n.unblockUserPrompt(profile.username),
                 onTap: () {
                   Navigator.of(ctx).pop();
-                  _showCommonGroupsDialog(profile);
+                  _showUnblockDialog(profile);
                 },
-              ),
-
-              // 5. Share QR
-              ListTile(
-                leading:
-                    Icon(Icons.qr_code_rounded, color: sheetScheme.onSurface),
-                title: Text(context.l10n.profileShareQr),
+              )
+            else
+              (
+                icon: Icons.block_rounded,
+                tileBg: sheetScheme.errorContainer,
+                badgeBg: sheetScheme.error.withValues(alpha: 0.14),
+                badgeFg: sheetScheme.onErrorContainer,
+                textFg: sheetScheme.onErrorContainer,
+                label: context.l10n.blockUserPrompt(profile.username),
                 onTap: () {
                   Navigator.of(ctx).pop();
-                  _handleShareQrTap(profile);
+                  _showBlockDialog(profile);
                 },
               ),
+            (
+              icon: Icons.flag_rounded,
+              tileBg: sheetScheme.errorContainer.withValues(alpha: 0.72),
+              badgeBg: sheetScheme.error.withValues(alpha: 0.14),
+              badgeFg: sheetScheme.onErrorContainer,
+              textFg: sheetScheme.onErrorContainer,
+              label: context.l10n.reportUser,
+              onTap: () {
+                Navigator.of(ctx).pop();
+                _showReportUserDialog(profile);
+              },
+            ),
+          ],
+        ];
 
-              // 6. Block / Unblock (hidden for support)
-              if (!isSupport) ...[
-                if (isBlocked)
-                  ListTile(
-                    leading:
-                        Icon(Icons.lock_open_rounded, color: sheetScheme.primary),
-                    title: Text(
-                      context.l10n.unblockUserPrompt(profile.username),
-                      style: TextStyle(
-                        color: sheetScheme.primary,
-                        fontWeight: FontWeight.w600,
+        Widget buildSheetTile({
+          required IconData icon,
+          required Color tileBg,
+          required Color badgeBg,
+          required Color badgeFg,
+          required Color textFg,
+          required String label,
+          required BorderRadius borderRadius,
+          required VoidCallback onTap,
+        }) {
+          return Material(
+            color: tileBg,
+            shape: RoundedSuperellipseBorder(borderRadius: borderRadius),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: () {
+                HapticService.tap();
+                onTap();
+              },
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 11,
+                ),
+                child: Row(
+                  children: <Widget>[
+                    DecoratedBox(
+                      decoration: ShapeDecoration(
+                        color: badgeBg,
+                        shape: AppRadii.superellipse(11),
+                      ),
+                      child: SizedBox(
+                        width: 36,
+                        height: 36,
+                        child: Icon(icon, size: 19, color: badgeFg),
                       ),
                     ),
-                    onTap: () {
-                      Navigator.of(ctx).pop();
-                      _showUnblockDialog(profile);
-                    },
-                  )
-                else
-                  ListTile(
-                    leading: Icon(Icons.block_rounded, color: sheetScheme.error),
-                    title: Text(
-                      context.l10n.blockUserPrompt(profile.username),
-                      style: TextStyle(color: sheetScheme.error),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        label,
+                        style: sheetTheme.bodyMedium?.copyWith(
+                          color: textFg,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
                     ),
-                    onTap: () {
-                      Navigator.of(ctx).pop();
-                      _showBlockDialog(profile);
-                    },
-                  ),
-
-                // 7. Report (hidden for support)
-                ListTile(
-                  leading: Icon(Icons.flag_rounded, color: sheetScheme.onSurface),
-                  title: Text(context.l10n.reportUser),
-                  onTap: () {
-                    Navigator.of(ctx).pop();
-                    _showReportUserDialog(profile);
-                  },
+                  ],
                 ),
+              ),
+            ),
+          );
+        }
+
+        return SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 18),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                for (int i = 0; i < standardActions.length; i++) ...<Widget>[
+                  buildSheetTile(
+                    icon: standardActions[i].icon,
+                    tileBg: sheetScheme.surfaceContainerHigh,
+                    badgeBg: standardActions[i].badgeBg,
+                    badgeFg: standardActions[i].badgeFg,
+                    textFg: standardActions[i].textFg,
+                    label: standardActions[i].label,
+                    borderRadius: BorderRadius.vertical(
+                      top: Radius.circular(i == 0 ? 22 : 6),
+                      bottom: Radius.circular(
+                        i == standardActions.length - 1 ? 22 : 6,
+                      ),
+                    ),
+                    onTap: standardActions[i].onTap,
+                  ),
+                  if (i < standardActions.length - 1) const SizedBox(height: 2),
+                ],
+                if (moderationActions.isNotEmpty) ...<Widget>[
+                  const SizedBox(height: 10),
+                  for (int i = 0; i < moderationActions.length; i++) ...<Widget>[
+                    buildSheetTile(
+                      icon: moderationActions[i].icon,
+                      tileBg: moderationActions[i].tileBg,
+                      badgeBg: moderationActions[i].badgeBg,
+                      badgeFg: moderationActions[i].badgeFg,
+                      textFg: moderationActions[i].textFg,
+                      label: moderationActions[i].label,
+                      borderRadius: BorderRadius.vertical(
+                        top: Radius.circular(i == 0 ? 20 : 6),
+                        bottom: Radius.circular(
+                          i == moderationActions.length - 1 ? 20 : 6,
+                        ),
+                      ),
+                      onTap: moderationActions[i].onTap,
+                    ),
+                    if (i < moderationActions.length - 1)
+                      const SizedBox(height: 2),
+                  ],
+                ],
               ],
-              const SizedBox(height: 12),
-            ],
+            ),
           ),
         );
       },
@@ -1184,76 +1317,90 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
       builder: (BuildContext ctx) {
         final ColorScheme sheetScheme = Theme.of(ctx).colorScheme;
         final TextTheme sheetTheme = Theme.of(ctx).textTheme;
+        final List<(String code, IconData icon, String label)> reasons =
+            <(String, IconData, String)>[
+              ('spam', Icons.report_gmailerrorred_rounded, context.l10n.reportReasonSpam),
+              ('scam', Icons.report_problem_rounded, context.l10n.reportReasonScam),
+              ('illegal', Icons.gavel_rounded, context.l10n.reportReasonInappropriate),
+              ('copyright', Icons.copyright_rounded, context.l10n.reportReasonCopyright),
+              ('doxing', Icons.privacy_tip_rounded, context.l10n.reportReasonDoxxing),
+              ('swatting', Icons.warning_amber_rounded, context.l10n.reportReasonThreats),
+            ];
         return SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              Padding(
-                padding: const EdgeInsets.all(16),
-                child: Text(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                Text(
                   context.l10n.reportSelectReason,
-                  style: sheetTheme.titleMedium?.copyWith(
+                  style: sheetTheme.titleLarge?.copyWith(
                     fontWeight: FontWeight.w800,
                   ),
                 ),
-              ),
-              ListTile(
-                leading: Icon(Icons.report_gmailerrorred_rounded,
-                    color: sheetScheme.error),
-                title: Text(context.l10n.reportReasonSpam),
-                onTap: () {
-                  Navigator.of(ctx).pop();
-                  _submitUserReport(profile, 'spam');
-                },
-              ),
-              ListTile(
-                leading: Icon(Icons.report_problem_rounded,
-                    color: sheetScheme.error),
-                title: Text(context.l10n.reportReasonScam),
-                onTap: () {
-                  Navigator.of(ctx).pop();
-                  _submitUserReport(profile, 'scam');
-                },
-              ),
-              ListTile(
-                leading:
-                    Icon(Icons.gavel_rounded, color: sheetScheme.error),
-                title: Text(context.l10n.reportReasonInappropriate),
-                onTap: () {
-                  Navigator.of(ctx).pop();
-                  _submitUserReport(profile, 'illegal');
-                },
-              ),
-              ListTile(
-                leading: Icon(Icons.copyright_rounded,
-                    color: sheetScheme.error),
-                title: Text(context.l10n.reportReasonCopyright),
-                onTap: () {
-                  Navigator.of(ctx).pop();
-                  _submitUserReport(profile, 'copyright');
-                },
-              ),
-              ListTile(
-                leading: Icon(Icons.privacy_tip_rounded,
-                    color: sheetScheme.error),
-                title: Text(context.l10n.reportReasonDoxxing),
-                onTap: () {
-                  Navigator.of(ctx).pop();
-                  _submitUserReport(profile, 'doxing');
-                },
-              ),
-              ListTile(
-                leading: Icon(Icons.warning_amber_rounded,
-                    color: sheetScheme.error),
-                title: Text(context.l10n.reportReasonThreats),
-                onTap: () {
-                  Navigator.of(ctx).pop();
-                  _submitUserReport(profile, 'swatting');
-                },
-              ),
-              const SizedBox(height: 16),
-            ],
+                const SizedBox(height: 14),
+                for (int i = 0; i < reasons.length; i++) ...<Widget>[
+                  Material(
+                    color: sheetScheme.surfaceContainerHigh,
+                    shape: RoundedSuperellipseBorder(
+                      borderRadius: BorderRadius.vertical(
+                        top: Radius.circular(i == 0 ? 22 : 6),
+                        bottom: Radius.circular(i == reasons.length - 1 ? 22 : 6),
+                      ),
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: () {
+                        HapticService.tap();
+                        Navigator.of(ctx).pop();
+                        _submitUserReport(profile, reasons[i].$1);
+                      },
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 12,
+                        ),
+                        child: Row(
+                          children: <Widget>[
+                            DecoratedBox(
+                              decoration: ShapeDecoration(
+                                color: sheetScheme.errorContainer,
+                                shape: AppRadii.superellipse(12),
+                              ),
+                              child: SizedBox(
+                                width: 36,
+                                height: 36,
+                                child: Icon(
+                                  reasons[i].$2,
+                                  color: sheetScheme.onErrorContainer,
+                                  size: 19,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Text(
+                                reasons[i].$3,
+                                style: sheetTheme.bodyMedium?.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                            Icon(
+                              Icons.chevron_right_rounded,
+                              size: 20,
+                              color: sheetScheme.onSurfaceVariant,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  if (i < reasons.length - 1) const SizedBox(height: 2),
+                ],
+              ],
+            ),
           ),
         );
       },
@@ -1285,5 +1432,74 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
       HapticService.destructive();
       AppToast.showError(context, e);
     }
+  }
+}
+
+class _ProfileSecondaryActionTile extends StatefulWidget {
+  const _ProfileSecondaryActionTile({
+    required this.icon,
+    required this.label,
+    required this.backgroundColor,
+    required this.foregroundColor,
+    required this.borderRadius,
+    required this.onTap,
+    required this.textTheme,
+  });
+
+  final IconData icon;
+  final String label;
+  final Color backgroundColor;
+  final Color foregroundColor;
+  final BorderRadius borderRadius;
+  final VoidCallback onTap;
+  final TextTheme textTheme;
+
+  @override
+  State<_ProfileSecondaryActionTile> createState() =>
+      _ProfileSecondaryActionTileState();
+}
+
+class _ProfileSecondaryActionTileState
+    extends State<_ProfileSecondaryActionTile> {
+  bool _pressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return M3PressScale(
+      pressed: _pressed,
+      scale: 0.96,
+      child: Material(
+        color: widget.backgroundColor,
+        shape: RoundedSuperellipseBorder(borderRadius: widget.borderRadius),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onHighlightChanged: (bool highlighted) {
+            if (_pressed != highlighted && mounted) {
+              setState(() => _pressed = highlighted);
+            }
+          },
+          onTap: widget.onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Icon(widget.icon, size: 21, color: widget.foregroundColor),
+                const SizedBox(height: 4),
+                Text(
+                  widget.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: widget.textTheme.labelMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: widget.foregroundColor,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }

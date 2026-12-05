@@ -24,49 +24,59 @@ class ChannelCommentsBar extends StatelessWidget {
         ? context.l10n.commentsCount(commentsCount)
         : context.l10n.commentsHint;
 
+    final ShapeDecoration decoration = ShapeDecoration(
+      color: scheme.surface.withValues(alpha: 0.48),
+      shape: RoundedSuperellipseBorder(
+        borderRadius: BorderRadius.circular(borderRadius),
+      ),
+    );
+
     return Material(
       color: Colors.transparent,
+      shape: RoundedSuperellipseBorder(
+        borderRadius: BorderRadius.circular(borderRadius),
+      ),
+      clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: () {
           HapticService.tap();
           onTap();
         },
-        borderRadius: BorderRadius.circular(borderRadius),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-          decoration: BoxDecoration(
-            color: scheme.surfaceContainerHighest.withValues(alpha: 0.35),
-            borderRadius: BorderRadius.circular(borderRadius),
-            border: Border.all(
-              color: scheme.outlineVariant.withValues(alpha: 0.25),
-              width: 0.5,
-            ),
-          ),
+        child: Ink(
+          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+          decoration: decoration,
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: <Widget>[
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  Icon(
-                    Icons.chat_bubble_outline_rounded,
-                    size: 15,
-                    color: scheme.primary,
-                  ),
-                  const SizedBox(width: 7),
-                  Text(
-                    label,
-                    style: textTheme.labelMedium?.copyWith(
+              Flexible(
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    Icon(
+                      Icons.chat_bubble_outline_rounded,
+                      size: 15,
                       color: scheme.primary,
-                      fontWeight: FontWeight.w600,
                     ),
-                  ),
-                ],
+                    const SizedBox(width: 7),
+                    Flexible(
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: textTheme.labelMedium?.copyWith(
+                          color: scheme.primary,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
+              const SizedBox(width: 6),
               Icon(
                 Icons.chevron_right_rounded,
                 size: 18,
-                color: scheme.primary.withValues(alpha: 0.7),
+                color: scheme.primary.withValues(alpha: 0.75),
               ),
             ],
           ),

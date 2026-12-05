@@ -13,6 +13,8 @@ import 'package:pulse_flutter/widgets/chat/e2ee_verification_sheet.dart';
 import 'package:pulse_flutter/widgets/chat/reaction_picker_sheet.dart';
 import 'package:pulse_flutter/widgets/chat/report_message_sheet.dart';
 import 'package:pulse_flutter/widgets/chat/ai_actions_sheet.dart';
+import 'package:pulse_flutter/widgets/chat/auto_delete_bottom_sheet.dart';
+import 'package:pulse_flutter/widgets/chat/live_location_card.dart';
 import 'dart:async';
 import 'package:pulse_flutter/core/services/desktop_pasteboard_service.dart';
 import 'package:pulse_flutter/core/sound/app_sound.dart';
@@ -43,6 +45,7 @@ import 'package:pulse_flutter/screens/chat_detail/chat_send_controller.dart';
 import 'package:pulse_flutter/models/api/chat_summary_model.dart';
 import 'package:pulse_flutter/models/api/message_model.dart';
 import 'package:pulse_flutter/providers/inline_query_provider.dart';
+import 'package:pulse_flutter/providers/live_location_provider.dart';
 import 'package:pulse_flutter/providers/auth_provider.dart';
 import 'package:pulse_flutter/providers/ui_settings_provider.dart';
 import 'package:pulse_flutter/providers/backend_chat_provider.dart';
@@ -443,14 +446,58 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen>
       showError: (Object error) {
         if (mounted) AppToast.showError(context, error);
       },
-      pickFiles:
-          (Future<void> Function(String kind) onOpenInteractive) =>
-              showM3FilePicker(
-                context,
-                onOpenInteractive: (String kind) {
-                  unawaited(onOpenInteractive(kind));
-                },
-              ),
+      pickFiles: (Future<void> Function(String kind) onOpenInteractive) {
+        final int? id = _chatId;
+        final ApiChatSummary? chat = id == null
+            ? null
+            : ref.read(chatByIdProvider(id));
+        final bool effectiveSecret = _isSecret || chat?.isSecret == true;
+        final bool canCreateInteractive =
+            id != null &&
+            chat != null &&
+            !effectiveSecret &&
+            !chat.isBotChat &&
+            (chat.chatType == 'direct' || chat.chatType == 'group');
+        final bool canShareLocation =
+            id != null &&
+            chat?.chatType == 'direct' &&
+            !effectiveSecret &&
+            chat?.isBotChat != true &&
+            chat?.isSaved != true &&
+            ref.read(liveLocationProvider) != null;
+        final bool canScheduled = id != null && !effectiveSecret;
+
+        return showM3FilePicker(
+          context,
+          chatId: id,
+          onSubmitInteractive: canCreateInteractive
+              ? (String content) async {
+                  final int? accountId = ref.read(authProvider).session?.userId;
+                  if (!mounted ||
+                      ref.read(authProvider).session?.userId != accountId) {
+                    return;
+                  }
+                  try {
+                    await ref
+                        .read(chatMessagesProvider(id).notifier)
+                        .send(content, requestAi: false);
+                  } catch (_) {
+                    if (mounted) {
+                      AppToast.showError(
+                        context,
+                        context.l10n.interactiveSendFailed,
+                      );
+                    }
+                  }
+                }
+              : null,
+          onShareLiveLocation: canShareLocation
+              ? (Duration duration) =>
+                    startLiveLocationSharing(context, ref, id, duration)
+              : null,
+          showScheduledMessages: canScheduled,
+        );
+      },
       showInteractive: (String kind) => showInteractiveComposer(context, kind),
       sendInteractive: (int targetChatId, String content) => ref
           .read(chatMessagesProvider(targetChatId).notifier)
@@ -642,10 +689,23 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen>
   void _showE2eeVerification() {
     final int? chatId = _chatId;
     if (chatId == null) return;
+    final ApiChatSummary? chat = ref.read(chatByIdProvider(chatId));
     AppModal.showSheet(
       context: context,
       showDragHandle: false,
-      builder: (_) => E2eeVerificationSheet(chatId: chatId),
+      builder: (BuildContext sheetContext) => E2eeVerificationSheet(
+        chatId: chatId,
+        autoDeleteDuration: chat?.formattedAutoDeleteDuration,
+        onAutoDeleteTap: () {
+          Navigator.of(sheetContext).pop();
+          AutoDeleteBottomSheet.show(
+            context,
+            chatId: chatId,
+            currentAutoDeleteSeconds: chat?.autoDeleteSeconds,
+            isSecret: true,
+          );
+        },
+      ),
     );
   }
 

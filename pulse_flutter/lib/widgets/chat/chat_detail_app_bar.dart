@@ -1,17 +1,16 @@
-import 'package:pulse_flutter/widgets/chat/custom_emoji_text.dart';
-import 'package:pulse_flutter/widgets/chat_productivity.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:go_router/go_router.dart';
 import 'package:pulse_flutter/core/localization/l10n.dart';
 import 'package:pulse_flutter/core/theme/app_colors.dart';
+import 'package:pulse_flutter/core/theme/expressive_tokens.dart';
+import 'package:pulse_flutter/core/utils/haptic_service.dart';
 import 'package:pulse_flutter/models/api/status_emoji_model.dart';
-import 'package:pulse_flutter/widgets/common/app_action_menu_item.dart';
+import 'package:pulse_flutter/widgets/chat/custom_emoji_text.dart';
+import 'package:pulse_flutter/widgets/chat/ordinary_peer_key_notice.dart';
+import 'package:pulse_flutter/widgets/chat/security_status_chip.dart';
+import 'package:pulse_flutter/widgets/chat_productivity.dart';
 import 'package:pulse_flutter/widgets/profile/responsive_profile_sheet.dart';
 import 'package:pulse_flutter/widgets/pulse_avatar.dart';
 import 'package:pulse_flutter/widgets/status_emoji_badge.dart';
-import 'package:pulse_flutter/widgets/chat/security_status_chip.dart';
-import 'package:pulse_flutter/widgets/chat/ordinary_peer_key_notice.dart';
-import 'package:pulse_flutter/widgets/chat/live_location_card.dart';
 
 class ChatDetailAppBar extends StatelessWidget implements PreferredSizeWidget {
   const ChatDetailAppBar({
@@ -37,10 +36,6 @@ class ChatDetailAppBar extends StatelessWidget implements PreferredSizeWidget {
     this.onVideoCall,
     this.onSecurityTap,
     this.onAutoDeleteTap,
-    this.onCreateInteractive,
-    this.onShareLocation,
-    this.onTopics,
-    this.onScheduledMessages,
     this.isSaved = false,
   });
 
@@ -65,9 +60,6 @@ class ChatDetailAppBar extends StatelessWidget implements PreferredSizeWidget {
   final VoidCallback? onVideoCall;
   final VoidCallback? onSecurityTap;
   final VoidCallback? onAutoDeleteTap;
-  final ValueChanged<String>? onCreateInteractive;
-  final VoidCallback? onShareLocation;
-  final VoidCallback? onTopics, onScheduledMessages;
   final bool isSaved;
 
   bool get _showCallButtons =>
@@ -76,7 +68,6 @@ class ChatDetailAppBar extends StatelessWidget implements PreferredSizeWidget {
       !isChannel &&
       !isBot &&
       (onVoiceCall != null || onVideoCall != null);
-  bool get _showOverflowMenu => true;
 
   @override
   Size get preferredSize => Size.fromHeight(isSecret ? 80 : kToolbarHeight);
@@ -88,24 +79,37 @@ class ChatDetailAppBar extends StatelessWidget implements PreferredSizeWidget {
     final TextTheme textTheme = theme.textTheme;
 
     return AppBar(
-      backgroundColor: scheme.surfaceContainerLow.withValues(alpha: 0.92),
+      backgroundColor: scheme.surfaceContainerLow,
       elevation: 0,
       scrolledUnderElevation: 0,
-
       automaticallyImplyLeading: false,
       centerTitle: false,
-      leadingWidth: 48,
-      toolbarHeight: isSecret ? 80 : kToolbarHeight,
+      leadingWidth: 52,
+      toolbarHeight: isSecret ? 80 : AppHeights.appBar,
       leading: isDesktopSplit
           ? null
-          : IconButton(
-              tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-              onPressed: onBack,
-              icon: const Icon(Icons.arrow_back_rounded),
+          : Padding(
+              padding: const EdgeInsets.only(left: 8),
+              child: Center(
+                child: IconButton.filledTonal(
+                  tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+                  onPressed: () {
+                    HapticService.tap();
+                    onBack();
+                  },
+                  icon: const Icon(Icons.arrow_back_rounded, size: 20),
+                  style: IconButton.styleFrom(
+                    fixedSize: const Size(38, 38),
+                    backgroundColor: scheme.surfaceContainerHigh,
+                    foregroundColor: scheme.onSurface,
+                  ),
+                ),
+              ),
             ),
       titleSpacing: isDesktopSplit ? NavigationToolbar.kMiddleSpacing : 0,
       title: InkWell(
         onTap: () {
+          HapticService.tap();
           if (directUsername != null) {
             openResponsiveProfile(context, username: directUsername!);
           } else if (isGroup || isChannel) {
@@ -115,9 +119,9 @@ class ChatDetailAppBar extends StatelessWidget implements PreferredSizeWidget {
             );
           }
         },
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(18),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
           child: Row(
             children: <Widget>[
               Stack(
@@ -153,33 +157,39 @@ class ChatDetailAppBar extends StatelessWidget implements PreferredSizeWidget {
                         decoration: BoxDecoration(
                           color: AppColors.statusOnline,
                           shape: BoxShape.circle,
-                          border: Border.all(color: scheme.surface, width: 2),
+                          border: Border.all(
+                            color: scheme.surfaceContainerLow,
+                            width: 2,
+                          ),
                         ),
                       ),
                     )
-                  else if (!isSaved)
+                  else if (!isSaved && isSecret)
                     Positioned(
                       right: -2,
                       bottom: -2,
                       child: Container(
-                        width: 15,
-                        height: 15,
+                        width: 16,
+                        height: 16,
                         decoration: BoxDecoration(
-                          color: scheme.surface,
+                          color: scheme.secondaryContainer,
                           shape: BoxShape.circle,
-                          border: Border.all(color: scheme.surface, width: 1.5),
+                          border: Border.all(
+                            color: scheme.surfaceContainerLow,
+                            width: 1.5,
+                          ),
                         ),
                         alignment: Alignment.center,
                         child: Icon(
                           headerIcon,
-                          size: 11,
-                          color: scheme.primary,
+                          size: 10,
+                          color: scheme.onSecondaryContainer,
                         ),
                       ),
                     ),
                 ],
               ),
-              const SizedBox(width: 11),
+              const SizedBox(width: 10),
               Expanded(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -285,127 +295,61 @@ class ChatDetailAppBar extends StatelessWidget implements PreferredSizeWidget {
       ),
       actions: <Widget>[
         if (isSecret)
-          SecurityStatusChip(
-            chatId: chatId,
-            compact: true,
-            onTap: onSecurityTap ?? () {},
+          Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: SecurityStatusChip(
+              chatId: chatId,
+              compact: true,
+              onTap: onSecurityTap ?? () {},
+            ),
           ),
-        if (_showCallButtons) ...[
-          IconButton(
-            onPressed: onVoiceCall,
-            icon: const Icon(Icons.phone_rounded),
-            tooltip: context.l10n.callIncomingVoice,
-          ),
-          IconButton(
-            onPressed: onVideoCall,
-            icon: const Icon(Icons.videocam_rounded),
-            tooltip: context.l10n.callIncomingVideo,
-          ),
-        ],
-        if (_showOverflowMenu)
-          MenuAnchor(
-            crossAxisUnconstrained: false,
-            style: MenuStyle(
-              maximumSize: WidgetStatePropertyAll<Size>(
-                Size(MediaQuery.sizeOf(context).width - 24, double.infinity),
+        if (_showCallButtons)
+          Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: Material(
+              color: scheme.surfaceContainerHigh,
+              shape: const StadiumBorder(),
+              clipBehavior: Clip.antiAlias,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  if (onVoiceCall != null)
+                    IconButton(
+                      onPressed: () {
+                        HapticService.tap();
+                        onVoiceCall!();
+                      },
+                      icon: const Icon(Icons.phone_rounded, size: 18),
+                      tooltip: context.l10n.callIncomingVoice,
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints.tightFor(
+                        width: 36,
+                        height: 36,
+                      ),
+                      style: IconButton.styleFrom(
+                        foregroundColor: scheme.onSurface,
+                      ),
+                    ),
+                  if (onVideoCall != null)
+                    IconButton(
+                      onPressed: () {
+                        HapticService.tap();
+                        onVideoCall!();
+                      },
+                      icon: const Icon(Icons.videocam_rounded, size: 18),
+                      tooltip: context.l10n.callIncomingVideo,
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints.tightFor(
+                        width: 36,
+                        height: 36,
+                      ),
+                      style: IconButton.styleFrom(
+                        foregroundColor: scheme.onSurface,
+                      ),
+                    ),
+                ],
               ),
             ),
-            builder:
-                (
-                  BuildContext context,
-                  MenuController controller,
-                  Widget? child,
-                ) {
-                  return IconButton(
-                    icon: const Icon(Icons.more_vert_rounded),
-                    onPressed: () {
-                      if (controller.isOpen) {
-                        controller.close();
-                      } else {
-                        controller.open();
-                      }
-                    },
-                    tooltip: MaterialLocalizations.of(
-                      context,
-                    ).moreButtonTooltip,
-                  );
-                },
-            menuChildren: [
-              if (onShareLocation != null)
-                MenuItemButton(
-                  leadingIcon: const LocationIcon(),
-                  onPressed: onShareLocation,
-                  child: const Text('Передавать геопозицию'),
-                ),
-              if (onCreateInteractive != null)
-                SubmenuButton(
-                  leadingIcon: const Icon(Icons.interests_outlined),
-                  menuChildren: [
-                    for (final entry in {
-                      "poll": context.l10n.interactivePoll,
-                      "quiz": context.l10n.interactiveQuiz,
-                      "list": context.l10n.interactiveList,
-                    }.entries)
-                      MenuItemButton(
-                        onPressed: () => onCreateInteractive!(entry.key),
-                        child: Text(entry.value),
-                      ),
-                  ],
-                  child: Text(context.l10n.interactiveTitle),
-                ),
-              ...AppActionMenuItem.buildItems(context, <AppActionMenuItem>[
-                if (isSecret && !isBot && onVoiceCall != null)
-                  AppActionMenuItem(
-                    label: context.l10n.chatVoiceCall,
-                    icon: Icons.phone_rounded,
-                    onPressed: onVoiceCall,
-                  ),
-                if (isSecret && !isBot && onVideoCall != null)
-                  AppActionMenuItem(
-                    label: context.l10n.chatVideoCall,
-                    icon: Icons.videocam_rounded,
-                    onPressed: onVideoCall,
-                  ),
-                if (onScheduledMessages != null)
-                  AppActionMenuItem(
-                    label: 'Отложенные сообщения',
-                    icon: Icons.schedule,
-                    leading: const ProductivityIcon('clock'),
-                    onPressed: onScheduledMessages,
-                  ),
-                if (onTopics != null)
-                  AppActionMenuItem(
-                    label: 'Темы группы',
-                    icon: Icons.tag,
-                    leading: const ProductivityIcon('hash'),
-                    onPressed: onTopics,
-                  ),
-                if (isSecret)
-                  AppActionMenuItem(
-                    label: context.l10n.autoDeleteTitle,
-                    icon: autoDeleteDuration == null
-                        ? Icons.timer_outlined
-                        : Icons.timer_rounded,
-                    onPressed: onAutoDeleteTap,
-                  ),
-                if (isGroup || isChannel) ...<AppActionMenuItem>[
-                  AppActionMenuItem(
-                    label: context.l10n.chatMembers,
-                    icon: Icons.people_rounded,
-                    onPressed: () => context.push(
-                      '/chat/${managementChatId ?? chatId}/members',
-                    ),
-                  ),
-                  AppActionMenuItem(
-                    label: context.l10n.chatManage,
-                    icon: Icons.settings_rounded,
-                    onPressed: () => context.push(
-                      '/chat/${managementChatId ?? chatId}/manage',
-                    ),
-                  ),
-                ],
-              ]),
-            ],
           ),
       ],
     );

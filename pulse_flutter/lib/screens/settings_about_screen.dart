@@ -227,8 +227,8 @@ class _SettingsAboutScreenState extends ConsumerState<SettingsAboutScreen> {
           // the switch is enough motion; the height follows the content.
           AnimatedSwitcher(
             duration: M3Durations.medium2,
-            switchInCurve: M3SpringCurves.expressiveDecel,
-            switchOutCurve: M3SpringCurves.expressiveAccel,
+            switchInCurve: Curves.linear,
+            switchOutCurve: Curves.linear,
             transitionBuilder: _tabTransition,
             layoutBuilder: (Widget? currentChild, List<Widget> previous) =>
                 currentChild ?? const SizedBox.shrink(),
@@ -334,6 +334,7 @@ class _SettingsAboutScreenState extends ConsumerState<SettingsAboutScreen> {
       reverseBuilder: (context, animation, child) => _TabTravelTransition(
         animation: animation,
         travel: -10.0 * _tabDirection,
+        exiting: true,
         child: child!,
       ),
       child: child,
@@ -343,6 +344,7 @@ class _SettingsAboutScreenState extends ConsumerState<SettingsAboutScreen> {
   Widget _tabContent(BuildContext context) => switch (_tab) {
     1 => _legal(context),
     2 => SettingsSection(
+      animateEntrance: false,
       children: [
         for (final member in kTeamMembers)
           AboutTeamMemberTile(
@@ -375,6 +377,7 @@ class _SettingsAboutScreenState extends ConsumerState<SettingsAboutScreen> {
         ? BuildInfo.versionWithPrefix
         : 'v${release.version}';
     return SettingsSection(
+      animateEntrance: false,
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
@@ -434,6 +437,7 @@ class _SettingsAboutScreenState extends ConsumerState<SettingsAboutScreen> {
   Widget _legal(BuildContext context) {
     final l = context.l10n;
     return SettingsSection(
+      animateEntrance: false,
       children: [
         SettingsListItem.nav(
           icon: Icons.shield_outlined,
@@ -470,14 +474,6 @@ class _SettingsAboutScreenState extends ConsumerState<SettingsAboutScreen> {
               ),
             ),
           ),
-        ),
-        // Ideas, and later files, come from exteraGram; the notice names exactly
-        // that. We are not a fork of it, so this page must not claim more.
-        SettingsListItem.nav(
-          icon: Icons.code_rounded,
-          title: l.aboutPortedTitle,
-          subtitle: l.aboutPortedSubtitle,
-          onTap: () => _openUrl('https://github.com/exteraSquad/exteraGram'),
         ),
       ],
     );
@@ -573,6 +569,7 @@ class _TabTravelTransition extends StatelessWidget {
     required this.animation,
     required this.travel,
     required this.child,
+    this.exiting = false,
   });
 
   final Animation<double> animation;
@@ -580,15 +577,30 @@ class _TabTravelTransition extends StatelessWidget {
   /// Where the child sits while [animation] is at 0, in dp.
   final double travel;
   final Widget child;
+  final bool exiting;
 
   @override
   Widget build(BuildContext context) {
+    final Animation<double> opacity = exiting
+        ? animation.drive(
+            Tween<double>(begin: 1.0, end: 0.0).chain(
+              CurveTween(curve: M3SpringCurves.expressiveAccel),
+            ),
+          )
+        : animation.drive(CurveTween(curve: M3SpringCurves.expressiveDecel));
+    final Animation<double> move = exiting
+        ? animation.drive(CurveTween(curve: M3SpringCurves.expressiveAccel))
+        : animation.drive(CurveTween(curve: M3SpringCurves.expressiveDecel));
+
     return FadeTransition(
-      opacity: animation,
+      opacity: opacity,
       child: AnimatedBuilder(
-        animation: animation,
+        animation: move,
         builder: (context, child) => Transform.translate(
-          offset: Offset(0, travel * (1.0 - animation.value)),
+          offset: Offset(
+            0,
+            exiting ? travel * move.value : travel * (1.0 - move.value),
+          ),
           child: child,
         ),
         child: child,

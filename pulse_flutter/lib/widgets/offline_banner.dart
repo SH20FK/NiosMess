@@ -15,10 +15,11 @@ class OfflineBanner extends StatelessWidget {
 
     return AnimatedSize(
       duration: M3Durations.medium1,
-      curve: Curves.easeOutCubic,
+      curve: M3SpringCurves.expressiveStandard,
       child: AnimatedOpacity(
         opacity: isOffline ? 1.0 : 0.0,
         duration: M3Durations.short4,
+        curve: M3SpringCurves.effectsDefault,
         child: isOffline
             ? SafeArea(
                 bottom: false,

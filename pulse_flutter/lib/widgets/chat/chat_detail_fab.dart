@@ -28,6 +28,7 @@ class ChatDetailScrollToBottomFAB extends StatelessWidget {
           duration: context.reduceMotion
               ? Duration.zero
               : M3Durations.short4,
+          curve: M3SpringCurves.effectsDefault,
           child: AnimatedScale(
             scale: show ? 1.0 : 0.7,
             duration: context.reduceMotion

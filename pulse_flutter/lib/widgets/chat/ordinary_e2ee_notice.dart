@@ -1,8 +1,8 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:pulse_flutter/core/motion/m3_motion.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:pulse_flutter/core/localization/l10n.dart';
+import 'package:pulse_flutter/core/motion/m3_motion.dart';
 import 'package:pulse_flutter/core/motion/m3_spring_constants.dart';
 import 'package:pulse_flutter/core/theme/expressive_tokens.dart';
 import 'package:pulse_flutter/services/ordinary_e2ee/ordinary_e2ee_service.dart';
@@ -17,10 +17,9 @@ class OrdinaryE2eeNotice extends ConsumerWidget {
     final l = context.l10n;
     return ListenableBuilder(
       listenable: service,
-      builder: (context, _) {
+      builder: (BuildContext context, _) {
         final bool visible = service.initialised && service.locked;
         return AnimatedSize(
-          // The banner appears/disappears with key sync: grow, never pop.
           duration: context.reduceMotion
               ? Duration.zero
               : M3Durations.short4,
@@ -41,8 +40,6 @@ class OrdinaryE2eeNotice extends ConsumerWidget {
   }
 }
 
-/// Passive key notice rendered as a low-tonal surface instead of a full-bleed
-/// text line: it must read as chrome, not as a message in the inbox.
 class _NoticeSurface extends StatelessWidget {
   const _NoticeSurface({
     required this.message,
@@ -60,56 +57,73 @@ class _NoticeSurface extends StatelessWidget {
     final TextTheme textTheme = Theme.of(context).textTheme;
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.lg,
-        AppSpacing.xs,
-        AppSpacing.lg,
-        AppSpacing.xs,
-      ),
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpacing.md,
-          AppSpacing.sm,
-          AppSpacing.sm,
-          AppSpacing.sm,
-        ),
+      padding: const EdgeInsets.fromLTRB(12, 2, 12, 10),
+      child: DecoratedBox(
         decoration: ShapeDecoration(
           color: scheme.surfaceContainerLow,
-          shape: AppRadii.lgSuperellipse(
+          shape: RoundedSuperellipseBorder(
+            borderRadius: BorderRadius.circular(22),
             side: BorderSide(
-              color: scheme.outlineVariant.withValues(alpha: 0.18),
+              color: scheme.outlineVariant.withValues(alpha: 0.28),
             ),
           ),
         ),
-        child: Row(
-          children: <Widget>[
-            Icon(
-              Icons.lock_outline_rounded,
-              size: 16,
-              color: scheme.onSurfaceVariant,
-            ),
-            const SizedBox(width: AppSpacing.sm),
-            Expanded(
-              child: Text(
-                message,
-                style: textTheme.bodySmall?.copyWith(
-                  color: scheme.onSurfaceVariant,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
+          child: Row(
+            children: <Widget>[
+              DecoratedBox(
+                decoration: ShapeDecoration(
+                  color: scheme.primaryContainer,
+                  shape: RoundedSuperellipseBorder(
+                    borderRadius: BorderRadius.circular(11),
+                  ),
+                ),
+                child: SizedBox.square(
+                  dimension: 34,
+                  child: Icon(
+                    Icons.key_rounded,
+                    size: 18,
+                    color: scheme.onPrimaryContainer,
+                  ),
                 ),
               ),
-            ),
-            TextButton(
-              onPressed: onOpen,
-              style: TextButton.styleFrom(
-                visualDensity: const VisualDensity(
-                  horizontal: -2,
-                  vertical: -2,
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  message,
+                  style: textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurface,
+                    fontWeight: FontWeight.w500,
+                    height: 1.3,
+                  ),
                 ),
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-                minimumSize: const Size(0, AppHeights.controlCompact),
               ),
-              child: Text(actionLabel),
-            ),
-          ],
+              const SizedBox(width: 8),
+              FilledButton.tonal(
+                onPressed: onOpen,
+                style: FilledButton.styleFrom(
+                  backgroundColor: scheme.primaryContainer,
+                  foregroundColor: scheme.onPrimaryContainer,
+                  visualDensity: const VisualDensity(
+                    horizontal: -2,
+                    vertical: -2,
+                  ),
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  minimumSize: const Size(0, AppHeights.controlCompact),
+                  elevation: 0,
+                  shape: const StadiumBorder(),
+                ),
+                child: Text(
+                  actionLabel,
+                  style: textTheme.labelMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: scheme.onPrimaryContainer,
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

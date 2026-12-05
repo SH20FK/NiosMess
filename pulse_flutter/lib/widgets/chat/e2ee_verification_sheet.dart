@@ -15,10 +15,14 @@ class E2eeVerificationSheet extends ConsumerStatefulWidget {
   const E2eeVerificationSheet({
     required this.chatId,
     this.onInitiateHandshake,
+    this.autoDeleteDuration,
+    this.onAutoDeleteTap,
     super.key,
   });
   final int chatId;
   final VoidCallback? onInitiateHandshake;
+  final String? autoDeleteDuration;
+  final VoidCallback? onAutoDeleteTap;
   @override
   ConsumerState<E2eeVerificationSheet> createState() =>
       _E2eeVerificationSheetState();
@@ -137,6 +141,78 @@ class _E2eeVerificationSheetState extends ConsumerState<E2eeVerificationSheet> {
                   child: _busy
                       ? const AppLoadingIndicator(size: 24)
                       : Text(context.l10n.secretAcceptKey),
+                ),
+              ],
+              if (widget.onAutoDeleteTap != null) ...[
+                const SizedBox(height: 16),
+                Material(
+                  color: scheme.surfaceContainerHigh,
+                  shape: RoundedSuperellipseBorder(
+                    borderRadius: BorderRadius.circular(18),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: widget.onAutoDeleteTap,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 12,
+                      ),
+                      child: Row(
+                        children: [
+                          DecoratedBox(
+                            decoration: ShapeDecoration(
+                              color: widget.autoDeleteDuration != null
+                                  ? scheme.primaryContainer
+                                  : scheme.surfaceContainerHighest,
+                              shape: RoundedSuperellipseBorder(
+                                borderRadius: BorderRadius.circular(11),
+                              ),
+                            ),
+                            child: SizedBox(
+                              width: 36,
+                              height: 36,
+                              child: Icon(
+                                Icons.auto_delete_rounded,
+                                size: 19,
+                                color: widget.autoDeleteDuration != null
+                                    ? scheme.onPrimaryContainer
+                                    : scheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  context.l10n.autoDeleteTitle,
+                                  style: text.labelLarge?.copyWith(
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                Text(
+                                  widget.autoDeleteDuration ??
+                                      context.l10n.autoDeleteOff,
+                                  style: text.bodySmall?.copyWith(
+                                    color: widget.autoDeleteDuration != null
+                                        ? scheme.primary
+                                        : scheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Icon(
+                            Icons.chevron_right_rounded,
+                            size: 20,
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                 ),
               ],
               const SizedBox(height: 16),

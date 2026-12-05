@@ -1,5 +1,8 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pulse_flutter/core/theme/app_colors.dart';
+import 'package:pulse_flutter/core/theme/expressive_tokens.dart';
+import 'package:pulse_flutter/core/utils/haptic_service.dart';
 import 'package:pulse_flutter/models/api/badge_model.dart';
 import 'package:pulse_flutter/widgets/badge_chip.dart';
 import 'package:pulse_flutter/widgets/pulse_avatar.dart';
@@ -32,10 +35,10 @@ class ProfileHeaderDelegate extends SliverPersistentHeaderDelegate {
   final String? heroTag;
 
   @override
-  double get minExtent => kToolbarHeight + topInset;
+  double get minExtent => AppHeights.appBar + topInset;
 
   @override
-  double get maxExtent => 230.0 + topInset;
+  double get maxExtent => 246.0 + topInset;
 
   Widget _buildFadedLayer(double opacity, Widget child) {
     if (opacity <= 0.0) return const SizedBox.shrink();
@@ -61,254 +64,307 @@ class ProfileHeaderDelegate extends SliverPersistentHeaderDelegate {
     final double expandedOpacity = (1.0 - progress * 1.8).clamp(0.0, 1.0);
     final double collapsedOpacity = ((progress - 0.45) * 1.8).clamp(0.0, 1.0);
 
+    final Color expandedCanopy = Color.alphaBlend(
+      scheme.primary.withValues(alpha: 0.055),
+      scheme.surfaceContainerLow,
+    );
     final Color headerBackground = Color.lerp(
-      scheme.surface,
+      expandedCanopy,
       scheme.surfaceContainer,
       progress,
     )!;
+    final double bottomRadius = ((1.0 - progress * 1.4).clamp(0.0, 1.0)) * 32.0;
 
-    final Widget avatar = PulseAvatar(
-      name: name,
-      avatarUrl: avatarUrl,
-      radius: 48,
-      fallbackColor: scheme.primaryContainer,
-      textColor: scheme.onPrimaryContainer,
-      borderColor: scheme.surface,
-      borderWidth: 3,
+    final Widget avatar = DecoratedBox(
+      decoration: BoxDecoration(
+        color: scheme.surface,
+        shape: BoxShape.circle,
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(4),
+        child: PulseAvatar(
+          name: name,
+          avatarUrl: avatarUrl,
+          radius: 48,
+          fallbackColor: scheme.primaryContainer,
+          textColor: scheme.onPrimaryContainer,
+        ),
+      ),
     );
 
-    return Material(
-      color: headerBackground,
-      child: Stack(
-        fit: StackFit.expand,
-        children: <Widget>[
-          // ── Expanded Content (Avatar + Name + Status) ──────────────
-          if (expandedOpacity > 0.0)
-            Positioned.fill(
-              child: _buildFadedLayer(
-                expandedOpacity,
-                Padding(
-                  padding: EdgeInsets.only(top: topInset + 12),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: <Widget>[
-                      // Hero Avatar
-                      Stack(
-                        clipBehavior: Clip.none,
-                        alignment: Alignment.bottomRight,
-                        children: <Widget>[
-                          if (heroTag != null && heroTag!.isNotEmpty)
-                            Hero(tag: heroTag!, child: avatar)
-                          else
-                            avatar,
-                          if (badges.isNotEmpty)
-                            Positioned(
-                              right: -2,
-                              bottom: -2,
-                              child: BadgeChip(
-                                id: badges.first.id,
-                                name: badges.first.name,
-                                icon: badges.first.icon,
-                                color: badges.first.color,
-                                mode: BadgeDisplayMode.avatarBadge,
-                              ),
-                            ),
-                        ],
-                      ),
-                      const SizedBox(height: 10),
-
-                      // Display Name + Badges
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 24),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          mainAxisAlignment: MainAxisAlignment.center,
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: scheme.brightness == Brightness.dark
+          ? SystemUiOverlayStyle.light
+          : SystemUiOverlayStyle.dark,
+      child: Material(
+        color: headerBackground,
+        shape: RoundedSuperellipseBorder(
+          borderRadius: BorderRadius.vertical(
+            bottom: Radius.circular(bottomRadius),
+          ),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Stack(
+          fit: StackFit.expand,
+          children: <Widget>[
+            // ── Expanded Content (Avatar + Name + Status) ────────────
+            if (expandedOpacity > 0.0)
+              Positioned.fill(
+                child: _buildFadedLayer(
+                  expandedOpacity,
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(20, topInset + 18, 20, 16),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: <Widget>[
+                        // Hero Avatar
+                        Stack(
+                          clipBehavior: Clip.none,
+                          alignment: Alignment.bottomRight,
                           children: <Widget>[
-                            Flexible(
-                              child: Text(
-                                name,
-                                textAlign: TextAlign.center,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: textTheme.titleLarge?.copyWith(
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: -0.3,
+                            if (heroTag != null && heroTag!.isNotEmpty)
+                              Hero(tag: heroTag!, child: avatar)
+                            else
+                              avatar,
+                            if (badges.isNotEmpty)
+                              Positioned(
+                                right: -2,
+                                bottom: -2,
+                                child: BadgeChip(
+                                  id: badges.first.id,
+                                  name: badges.first.name,
+                                  icon: badges.first.icon,
+                                  color: badges.first.color,
+                                  mode: BadgeDisplayMode.avatarBadge,
                                 ),
                               ),
-                            ),
-                            if (badges.where(BadgeResolver.isStatusBadge).isNotEmpty) ...[
-                              const SizedBox(width: 6),
-                              ...badges.where(BadgeResolver.isStatusBadge).take(2).map(
-                                    (ApiBadge b) => Padding(
-                                      padding: const EdgeInsets.only(left: 2),
-                                      child: BadgeChip(
-                                        id: b.id,
-                                        name: b.name,
-                                        icon: b.icon,
-                                        color: b.color,
-                                        mode: BadgeDisplayMode.statusIcon,
-                                      ),
-                                    ),
-                                  ),
-                            ],
                           ],
                         ),
-                      ),
-                      const SizedBox(height: 2),
+                        const SizedBox(height: 12),
 
-                      // Username & Online Status Row
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: <Widget>[
-                          if (username.isNotEmpty)
-                            Text(
-                              '@$username',
-                              style: textTheme.bodySmall?.copyWith(
-                                color: scheme.primary,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          if (username.isNotEmpty && statusText != null)
-                            Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 6),
-                              child: Text(
-                                '•',
-                                style: textTheme.bodySmall?.copyWith(
-                                  color: scheme.onSurfaceVariant,
+                        // Display Name + Badges
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: <Widget>[
+                              Flexible(
+                                child: Text(
+                                  name,
+                                  textAlign: TextAlign.center,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: textTheme.headlineSmall?.copyWith(
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: -0.4,
+                                  ),
                                 ),
                               ),
-                            ),
-                          if (statusText != null) ...[
-                            if (isOnline) ...[
-                              Container(
-                                width: 6,
-                                height: 6,
-                                margin: const EdgeInsets.only(right: 5),
-                                decoration: const BoxDecoration(
-                                  color: AppColors.statusOnline,
-                                  shape: BoxShape.circle,
-                                ),
-                              ),
+                              if (badges
+                                  .where(BadgeResolver.isStatusBadge)
+                                  .isNotEmpty) ...[
+                                const SizedBox(width: 6),
+                                ...badges
+                                    .where(BadgeResolver.isStatusBadge)
+                                    .take(2)
+                                    .map(
+                                      (ApiBadge b) => Padding(
+                                        padding: const EdgeInsets.only(left: 2),
+                                        child: BadgeChip(
+                                          id: b.id,
+                                          name: b.name,
+                                          icon: b.icon,
+                                          color: b.color,
+                                          mode: BadgeDisplayMode.statusIcon,
+                                        ),
+                                      ),
+                                    ),
+                              ],
                             ],
-                            Text(
-                              statusText!,
-                              style: textTheme.bodySmall?.copyWith(
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+
+                        // Username & Online Status Pills
+                        Wrap(
+                          alignment: WrapAlignment.center,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: <Widget>[
+                            if (username.isNotEmpty)
+                              Material(
+                                color: scheme.secondaryContainer.withValues(
+                                  alpha: 0.72,
+                                ),
+                                shape: const StadiumBorder(),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 4,
+                                  ),
+                                  child: Text(
+                                    '@$username',
+                                    style: textTheme.labelMedium?.copyWith(
+                                      color: scheme.onSecondaryContainer,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            if (statusText != null)
+                              Material(
                                 color: isOnline
-                                    ? AppColors.statusOnline
-                                    : scheme.onSurfaceVariant,
-                                fontWeight: isOnline ? FontWeight.w600 : FontWeight.normal,
+                                    ? AppColors.statusOnline.withValues(
+                                        alpha: 0.14,
+                                      )
+                                    : scheme.surfaceContainerHigh,
+                                shape: const StadiumBorder(),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 4,
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: <Widget>[
+                                      if (isOnline) ...[
+                                        Container(
+                                          width: 6,
+                                          height: 6,
+                                          margin: const EdgeInsets.only(
+                                            right: 5,
+                                          ),
+                                          decoration: const BoxDecoration(
+                                            color: AppColors.statusOnline,
+                                            shape: BoxShape.circle,
+                                          ),
+                                        ),
+                                      ],
+                                      Text(
+                                        statusText!,
+                                        style: textTheme.labelMedium?.copyWith(
+                                          color: isOnline
+                                              ? AppColors.statusOnline
+                                              : scheme.onSurfaceVariant,
+                                          fontWeight: isOnline
+                                              ? FontWeight.w700
+                                              : FontWeight.w600,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+
+            // ── Collapsed Content (AppBar Title + Mini Avatar) ────────
+            if (collapsedOpacity > 0.0)
+              Positioned(
+                left: 68,
+                right: isMe || onMore == null ? 16 : 68,
+                top: topInset,
+                height: AppHeights.appBar,
+                child: _buildFadedLayer(
+                  collapsedOpacity,
+                  Row(
+                    children: <Widget>[
+                      PulseAvatar(
+                        name: name,
+                        avatarUrl: avatarUrl,
+                        radius: 18,
+                        fallbackColor: scheme.primaryContainer,
+                        textColor: scheme.onPrimaryContainer,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
+                            Text(
+                              name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: textTheme.titleMedium?.copyWith(
+                                fontWeight: FontWeight.w800,
                               ),
                             ),
+                            if (statusText != null || username.isNotEmpty)
+                              Text(
+                                statusText ?? '@$username',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: textTheme.bodySmall?.copyWith(
+                                  color: isOnline
+                                      ? AppColors.statusOnline
+                                      : scheme.onSurfaceVariant,
+                                  fontSize: 11,
+                                  fontWeight: isOnline
+                                      ? FontWeight.w600
+                                      : FontWeight.normal,
+                                ),
+                              ),
                           ],
-                        ],
+                        ),
                       ),
                     ],
                   ),
                 ),
               ),
-            ),
 
-          // ── Collapsed Content (AppBar Title + Mini Avatar) ────────
-          if (collapsedOpacity > 0.0)
+            // ── Back Button ───────────────────────────────────────────
             Positioned(
-              left: 56,
-              right: isMe || onMore == null ? 16 : 56,
-              top: topInset,
-              height: kToolbarHeight,
-              child: _buildFadedLayer(
-                collapsedOpacity,
-                Row(
-                  children: <Widget>[
-                    PulseAvatar(
-                      name: name,
-                      avatarUrl: avatarUrl,
-                      radius: 18,
-                      fallbackColor: scheme.primaryContainer,
-                      textColor: scheme.onPrimaryContainer,
-                      borderColor: scheme.surface,
-                      borderWidth: 1.5,
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: <Widget>[
-                          Text(
-                            name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          if (statusText != null || username.isNotEmpty)
-                            Text(
-                              statusText ?? '@$username',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: textTheme.bodySmall?.copyWith(
-                                color: isOnline
-                                    ? AppColors.statusOnline
-                                    : scheme.onSurfaceVariant,
-                                fontSize: 11,
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ],
+              left: 16,
+              top: topInset + (AppHeights.appBar - 42) / 2,
+              child: IconButton.filledTonal(
+                onPressed: () {
+                  HapticService.tap();
+                  onBack();
+                },
+                tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+                icon: const Icon(Icons.arrow_back_rounded, size: 22),
+                style: IconButton.styleFrom(
+                  fixedSize: const Size(42, 42),
+                  backgroundColor: scheme.surfaceContainerHigh.withValues(
+                    alpha: 0.9,
+                  ),
+                  foregroundColor: scheme.onSurface,
                 ),
               ),
             ),
 
-          // ── Back Button ───────────────────────────────────────────
-          Positioned(
-            left: 8,
-            top: topInset + (kToolbarHeight - 40) / 2,
-            child: Material(
-              color: scheme.surfaceContainerHigh,
-              shape: const CircleBorder(),
-              child: InkWell(
-                customBorder: const CircleBorder(),
-                onTap: onBack,
-                child: const SizedBox(
-                  width: 40,
-                  height: 40,
-                  child: Icon(
-                    Icons.arrow_back_rounded,
-                    size: 20,
+            // ── More Button ("⋮") ─────────────────────────────────────
+            if (!isMe && onMore != null)
+              Positioned(
+                right: 16,
+                top: topInset + (AppHeights.appBar - 42) / 2,
+                child: IconButton.filledTonal(
+                  onPressed: () {
+                    HapticService.tap();
+                    onMore!();
+                  },
+                  tooltip: MaterialLocalizations.of(context).moreButtonTooltip,
+                  icon: const Icon(Icons.more_vert_rounded, size: 22),
+                  style: IconButton.styleFrom(
+                    fixedSize: const Size(42, 42),
+                    backgroundColor: scheme.surfaceContainerHigh.withValues(
+                      alpha: 0.9,
+                    ),
+                    foregroundColor: scheme.onSurface,
                   ),
                 ),
               ),
-            ),
-          ),
-
-          // ── More Button ("⋮") ─────────────────────────────────────
-          if (!isMe && onMore != null)
-            Positioned(
-              right: 8,
-              top: topInset + (kToolbarHeight - 40) / 2,
-              child: Material(
-                color: scheme.surfaceContainerHigh,
-                shape: const CircleBorder(),
-                child: InkWell(
-                  customBorder: const CircleBorder(),
-                  onTap: onMore,
-                  child: const SizedBox(
-                    width: 40,
-                    height: 40,
-                    child: Icon(
-                      Icons.more_vert_rounded,
-                      size: 20,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }

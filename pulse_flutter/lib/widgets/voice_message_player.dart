@@ -12,6 +12,7 @@ import 'package:pulse_flutter/core/network/web_socket_client.dart';
 import 'package:pulse_flutter/core/network/ws_media_fetcher.dart';
 import 'package:pulse_flutter/core/media/media_playback_source.dart';
 import 'package:pulse_flutter/providers/upload_queue_provider.dart';
+import 'package:pulse_flutter/core/theme/app_typography.dart';
 import 'package:pulse_flutter/core/theme/expressive_tokens.dart';
 import 'package:pulse_flutter/core/services/global_voice_playback_service.dart';
 import 'package:pulse_flutter/core/motion/m3_spring_constants.dart';
@@ -27,11 +28,7 @@ class VoiceMessagePlayer extends StatefulWidget {
     required this.chatId,
     required this.wsClient,
     this.e2eeFileKey,
-    this.formattedTime,
     this.waveformAmplitudes,
-    this.isRead = false,
-    this.isE2ee = false,
-    this.isEdited = false,
     super.key,
   });
 
@@ -44,11 +41,7 @@ class VoiceMessagePlayer extends StatefulWidget {
 
   /// Base64 AES key from the E2EE message envelope; null for plain media.
   final String? e2eeFileKey;
-  final String? formattedTime;
   final List<double>? waveformAmplitudes;
-  final bool isRead;
-  final bool isE2ee;
-  final bool isEdited;
 
   @override
   State<VoiceMessagePlayer> createState() => _VoiceMessagePlayerState();
@@ -284,12 +277,18 @@ class _VoiceMessagePlayerState extends State<VoiceMessagePlayer> {
                       child: TouchContainer(
                         borderRadius: AppRadii.fullRadius,
                         onTap: _togglePlay,
-                        child: Container(
+                        child: AnimatedContainer(
+                          duration: context.reduceMotion
+                              ? Duration.zero
+                              : M3Durations.short3,
+                          curve: M3SpringCurves.spatialFast,
                           width: 48,
                           height: 48,
                           decoration: BoxDecoration(
                             color: fg,
-                            shape: BoxShape.circle,
+                            borderRadius: BorderRadius.circular(
+                              playing ? 15 : 24,
+                            ),
                           ),
                           child: AnimatedSwitcher(
                             duration: context.reduceMotion
@@ -349,21 +348,12 @@ class _VoiceMessagePlayerState extends State<VoiceMessagePlayer> {
                                   padding: const EdgeInsets.only(top: 18),
                                   child: ClipRRect(
                                     borderRadius: BorderRadius.circular(4),
-                                    child: SizedBox(
-                                      height: 4,
-                                      child: Stack(
-                                        children: [
-                                          Container(
-                                            color: fg.withValues(alpha: 0.2),
-                                          ),
-                                          FractionallySizedBox(
-                                            widthFactor: progressVal.clamp(
-                                              0.0,
-                                              1.0,
-                                            ),
-                                            child: Container(color: fg),
-                                          ),
-                                        ],
+                                    child: AppLoadingIndicator(
+                                      value: progressVal.clamp(0.0, 1.0),
+                                      minHeight: 4,
+                                      color: fg,
+                                      backgroundColor: fg.withValues(
+                                        alpha: 0.2,
                                       ),
                                     ),
                                   ),
@@ -421,70 +411,18 @@ class _VoiceMessagePlayerState extends State<VoiceMessagePlayer> {
                     ),
                     Padding(
                       padding: const EdgeInsets.only(right: 8, bottom: 2),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: <Widget>[
-                          if (widget.formattedTime != null)
-                            Padding(
-                              padding: const EdgeInsets.only(left: 4),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: <Widget>[
-                                  if (widget.isE2ee)
-                                    Padding(
-                                      padding: const EdgeInsets.only(right: 3),
-                                      child: Icon(
-                                        Icons.lock_rounded,
-                                        size: 10,
-                                        color: fg.withValues(alpha: 0.6),
-                                      ),
-                                    ),
-                                  if (widget.isEdited)
-                                    Padding(
-                                      padding: const EdgeInsets.only(right: 3),
-                                      child: Text(
-                                        context.l10n.chatEdited,
-                                        style: TextStyle(
-                                          fontSize: 9,
-                                          fontWeight: FontWeight.w600,
-                                          color: fg.withValues(alpha: 0.6),
-                                        ),
-                                      ),
-                                    ),
-                                  Text(
-                                    widget.formattedTime!,
-                                    style: TextStyle(
-                                      fontSize: 9,
-                                      fontWeight: FontWeight.w600,
-                                      color: fg.withValues(alpha: 0.6),
-                                    ),
-                                  ),
-                                  if (widget.isMine)
-                                    Padding(
-                                      padding: const EdgeInsets.only(left: 3),
-                                      child: Icon(
-                                        widget.isRead
-                                            ? Icons.done_all_rounded
-                                            : Icons.check_rounded,
-                                        size: 11,
-                                        color: fg.withValues(alpha: 0.7),
-                                      ),
-                                    ),
-                                ],
-                              ),
-                            ),
-                          Text(
-                            _formatDuration(remaining),
-                            style: TextStyle(
-                              fontSize: 10,
-                              fontWeight: FontWeight.w600,
-                              color: fg.withValues(alpha: 0.7),
-                              fontFeatures: const [
-                                FontFeature.tabularFigures(),
-                              ],
-                            ),
+                      child: Align(
+                        alignment: Alignment.centerRight,
+                        child: Text(
+                          _formatDuration(remaining),
+                          style: AppTypography.tabular(
+                            Theme.of(context).textTheme.labelSmall ??
+                                const TextStyle(fontSize: 10),
+                          ).copyWith(
+                            fontWeight: FontWeight.w600,
+                            color: fg.withValues(alpha: 0.78),
                           ),
-                        ],
+                        ),
                       ),
                     ),
                   ],

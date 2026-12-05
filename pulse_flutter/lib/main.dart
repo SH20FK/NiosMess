@@ -99,10 +99,18 @@ Future<void> _initializeLocalState() async {
     (() async {
       await HiveBootstrap.ensureInitialized();
       logger.info('Hive initialized', source: 'bootstrap');
+      Future<void> safeInit(String name, Future<void> Function() init) async {
+        try {
+          await init();
+        } catch (error, stack) {
+          logger.error(error, stack, source: 'bootstrap.$name');
+        }
+      }
+
       await Future.wait(<Future<void>>[
-        const CacheService().ensureInitialized(),
-        EncryptedMessageCache.ensureInitialized(),
-        ChatMediaCache.ensureInitialized(),
+        safeInit('cache', () => const CacheService().ensureInitialized()),
+        safeInit('encrypted_cache', EncryptedMessageCache.ensureInitialized),
+        safeInit('chat_media_cache', ChatMediaCache.ensureInitialized),
       ]);
       logger.info('Local caches opened', source: 'bootstrap');
     })(),

@@ -88,8 +88,45 @@ void main() {
             tester.element(find.byType(ChatDetailAppBar)),
           )!;
           expect(find.text(l10n.secretTitle), findsOneWidget);
-          await tester.tap(find.byIcon(Icons.more_vert_rounded));
+          expect(find.byIcon(Icons.more_vert_rounded), findsNothing);
+          expect(tester.takeException(), isNull);
+
+          await tester.pumpWidget(const SizedBox());
+          await tester.pump();
+          await tester.pumpWidget(
+            ProviderScope(
+              overrides: [
+                secretChatEngineProvider.overrideWithValue(null),
+                secretProtectionStateProvider(
+                  42,
+                ).overrideWithValue({'status': 'secured'}),
+                secretChatRevisionProvider.overrideWith(
+                  (ref) => Stream.value(0),
+                ),
+              ],
+              child: MaterialApp(
+                theme: ThemeData(useMaterial3: true, brightness: brightness),
+                locale: Locale(locale),
+                localizationsDelegates: AppLocalizations.localizationsDelegates,
+                supportedLocales: AppLocalizations.supportedLocales,
+                builder: (context, child) => MediaQuery(
+                  data: MediaQuery.of(
+                    context,
+                  ).copyWith(textScaler: TextScaler.linear(2)),
+                  child: child!,
+                ),
+                home: Scaffold(
+                  body: E2eeVerificationSheet(
+                    chatId: 42,
+                    autoDeleteDuration: '24 hours',
+                    onAutoDeleteTap: () => timer++,
+                  ),
+                ),
+              ),
+            ),
+          );
           await tester.pumpAndSettle();
+          await tester.ensureVisible(find.text(l10n.autoDeleteTitle));
           await tester.tap(find.text(l10n.autoDeleteTitle));
           await tester.pumpAndSettle();
           expect(timer, 1);

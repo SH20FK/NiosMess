@@ -41,8 +41,7 @@ class InlineQueryOverlay extends StatelessWidget {
 
     return Material(
       color: scheme.surfaceContainerHigh,
-      elevation: 4,
-      shadowColor: scheme.shadow.withValues(alpha: 0.15),
+      elevation: 0,
       borderRadius: BorderRadius.circular(16),
       clipBehavior: Clip.antiAlias,
       child: Container(

@@ -1,8 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_svg/flutter_svg.dart';
+import 'package:pulse_flutter/core/localization/l10n.dart';
 import 'package:pulse_flutter/core/network/ws_media_fetcher.dart';
 import 'package:pulse_flutter/core/utils/app_toast.dart';
+import 'package:pulse_flutter/core/utils/haptic_service.dart';
 import 'package:pulse_flutter/models/api/message_model.dart';
 import 'package:pulse_flutter/providers/auth_provider.dart';
 import 'package:pulse_flutter/providers/backend_chat_provider.dart';
@@ -44,7 +45,7 @@ Future<void> requestChatFile(WidgetRef ref, ApiMessage message) async {
       !message.hasMedia ||
       message.id <= 0 ||
       message.senderId == account.userId) {
-    throw StateError('Нельзя запросить это вложение');
+    throw StateError('Cannot request unavailable attachment');
   }
   // The remote peer receives a reply to this exact message, never a local path.
   await ref
@@ -83,33 +84,46 @@ class _FileRequestActionState extends ConsumerState<FileRequestAction> {
         !missing.contains(WsMediaFetcher.mediaIdentity(message.mediaUrl ?? ''))) {
       return const SizedBox.shrink();
     }
-    final scheme = Theme.of(context).colorScheme;
-    return TextButton.icon(
-      onPressed: _sending || _sent
-          ? null
-          : () async {
-              setState(() => _sending = true);
-              try {
-                await requestChatFile(ref, message);
-                if (mounted) setState(() => _sent = true);
-              } catch (e) {
-                if (context.mounted) AppToast.showError(context, e);
-              } finally {
-                if (mounted) setState(() => _sending = false);
-              }
-            },
-      icon: SvgPicture.string(
-        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 3v6h-6"/></svg>',
-        width: 18,
-        height: 18,
-        colorFilter: ColorFilter.mode(scheme.primary, BlendMode.srcIn),
-      ),
-      label: Text(
-        _sent
-            ? 'Запрос отправлен'
-            : _sending
-            ? 'Отправляю…'
-            : 'Запросить файл',
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: FilledButton.tonalIcon(
+        onPressed: _sending || _sent
+            ? null
+            : () async {
+                HapticService.tap();
+                setState(() => _sending = true);
+                try {
+                  await requestChatFile(ref, message);
+                  if (mounted) setState(() => _sent = true);
+                } catch (e) {
+                  if (context.mounted) AppToast.showError(context, e);
+                } finally {
+                  if (mounted) setState(() => _sending = false);
+                }
+              },
+        style: FilledButton.styleFrom(
+          minimumSize: const Size(0, 38),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          shape: const StadiumBorder(),
+          backgroundColor: _sent
+              ? scheme.secondaryContainer
+              : scheme.surfaceContainerHighest,
+          foregroundColor: _sent
+              ? scheme.onSecondaryContainer
+              : scheme.primary,
+        ),
+        icon: Icon(
+          _sent ? Icons.check_rounded : Icons.sync_rounded,
+          size: 17,
+        ),
+        label: Text(
+          _sent
+              ? context.l10n.chatFileRequestSent
+              : _sending
+              ? context.l10n.uploadSendingMessage
+              : context.l10n.chatRequestFileButton,
+        ),
       ),
     );
   }

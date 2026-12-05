@@ -217,4 +217,16 @@ class ChatMediaCache {
       debugPrint('[ChatMediaCache] clearChatMedia error: $e');
     }
   }
+
+  /// Clears all cached shared-media entries on account logout.
+  static Future<void> clearAll() async {
+    try {
+      await ensureInitialized();
+      final Box<List<dynamic>>? box = _getBox();
+      if (box == null) return;
+      await box.clear();
+    } catch (e) {
+      debugPrint('[ChatMediaCache] clearAll error: $e');
+    }
+  }
 }

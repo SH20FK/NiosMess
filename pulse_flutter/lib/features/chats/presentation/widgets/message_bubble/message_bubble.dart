@@ -17,6 +17,7 @@ import 'package:pulse_flutter/core/motion/m3_spring_constants.dart';
 import 'package:pulse_flutter/core/motion/tri_sync.dart';
 import 'package:pulse_flutter/core/network/api_constants.dart';
 import 'package:pulse_flutter/core/network/web_socket_client.dart';
+import 'package:pulse_flutter/core/theme/app_typography.dart';
 import 'package:pulse_flutter/core/theme/expressive_tokens.dart';
 import 'package:pulse_flutter/core/utils/file_type_detector.dart';
 import 'package:pulse_flutter/core/utils/haptic_service.dart';
@@ -26,7 +27,6 @@ import 'package:pulse_flutter/core/utils/shared_utilities.dart';
 import 'package:pulse_flutter/models/api/badge_model.dart';
 import 'package:pulse_flutter/models/api/message_model.dart';
 import 'package:pulse_flutter/models/api/sticker_model.dart';
-import 'package:pulse_flutter/providers/token_provider.dart';
 import 'package:pulse_flutter/providers/ui_settings_provider.dart';
 import 'package:pulse_flutter/providers/upload_queue_provider.dart';
 import 'package:pulse_flutter/providers/web_socket_provider.dart';
@@ -94,7 +94,6 @@ class MessageBubble extends ConsumerWidget {
     this.onCallbackQuery,
     this.isPrevSame = false,
     this.isNextSame = false,
-    this.animate = false,
     this.isE2ee = false,
     this.showEncryptionSettings = false,
     this.e2eeFileKey,
@@ -156,7 +155,6 @@ class MessageBubble extends ConsumerWidget {
   final FutureOr<void> Function(String)? onCallbackQuery;
   final bool isPrevSame;
   final bool isNextSame;
-  final bool animate;
   final bool isVoice;
   final bool isCircleVideo;
   final bool isSticker;
@@ -213,6 +211,58 @@ class MessageBubble extends ConsumerWidget {
     );
   }
 
+  Widget _buildContextStripe({
+    required Color backgroundColor,
+    required Color stripeColor,
+    required double innerRadius,
+    required Widget child,
+    VoidCallback? onTap,
+  }) {
+    final Widget card = DecoratedBox(
+      decoration: ShapeDecoration(
+        color: backgroundColor,
+        shape: RoundedSuperellipseBorder(
+          borderRadius: BorderRadius.circular(innerRadius.clamp(10.0, 14.0)),
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(8, 6, 10, 6),
+        child: IntrinsicHeight(
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Container(
+                width: 3,
+                decoration: BoxDecoration(
+                  color: stripeColor,
+                  borderRadius: BorderRadius.circular(99),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Flexible(child: child),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (onTap == null) {
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 6),
+        child: card,
+      );
+    }
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: GestureDetector(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.only(bottom: 6),
+          child: card,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
@@ -223,8 +273,6 @@ class MessageBubble extends ConsumerWidget {
         .toList(growable: false);
     final int hiddenBadgeCount = senderBadges.length - visibleBadges.length;
 
-    final bool isDark = Theme.of(context).brightness == Brightness.dark;
-
     final Color bubbleColor = isDeleted
         ? scheme.surfaceContainerHighest
         : (isMine ? scheme.primaryContainer : scheme.surfaceContainerHigh);
@@ -233,20 +281,12 @@ class MessageBubble extends ConsumerWidget {
         : isVoice
         ? scheme.onSurface
         : (isMine ? scheme.onPrimaryContainer : scheme.onSurface);
-    final Border? bubbleBorder = (!isMine && !isDark)
-        ? Border.all(
-            color: scheme.outlineVariant.withValues(alpha: 0.25),
-            width: 0.8,
-          )
-        : null;
     final bool hasMedia = (mediaUrl ?? '').trim().isNotEmpty;
     final String displayText = forwarded != null ? forwarded.body : text;
     final bool hasText = displayText.trim().isNotEmpty;
     final NotoEmoji? standaloneEmoji = !isDeleted && !hasMedia
         ? NotoEmoji.fromMessage(displayText)
         : null;
-
-    final Map<String, String> headers = cachedAuthHeaders(mediaUrl);
 
     final double messageRadius = ref.watch(
       uiSettingsProvider.select((UiSettingsState s) => s.messageBubbleRadius),
@@ -259,6 +299,23 @@ class MessageBubble extends ConsumerWidget {
       isPrevSame,
       isNextSame,
       messageRadius,
+    );
+
+    final MessageBubbleFooter bubbleFooter = MessageBubbleFooter(
+      isMine: isMine,
+      isUnframed: isVoice && !isDeleted,
+      isE2ee: isE2ee,
+      isEdited: isEdited,
+      isDeleted: isDeleted,
+      isRead: isRead,
+      isSending: isSending,
+      isFailed: isFailed,
+      meshDeliveryStatus: meshDeliveryStatus,
+      onRetrySend: onRetrySend,
+      formattedTime: formattedTime,
+      scheme: scheme,
+      textTheme: textTheme,
+      expiresAt: expiresAt,
     );
 
     final contextHeader = <Widget>[
@@ -275,57 +332,40 @@ class MessageBubble extends ConsumerWidget {
         showSenderName: !isPrevSame,
       ),
       if ((replyPreview ?? '').trim().isNotEmpty)
-        MouseRegion(
-          cursor: SystemMouseCursors.click,
-          child: GestureDetector(
-            onTap: onReplyTap,
-            child: Container(
-              margin: const EdgeInsets.only(bottom: 6),
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              decoration: BoxDecoration(
-                color: (isMine ? scheme.primary : scheme.secondary).withValues(
-                  alpha: 0.12,
-                ),
-                borderRadius: BorderRadius.only(
-                  topRight: Radius.circular(innerRadius),
-                  bottomRight: Radius.circular(innerRadius),
-                ),
-                border: Border(
-                  left: BorderSide(
-                    color: isMine ? scheme.primary : scheme.secondary,
-                    width: 3,
-                  ),
-                ),
-              ),
-              child: Text(
-                replyPreview!,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: textTheme.labelSmall?.copyWith(
-                  color: isMine ? scheme.primary : scheme.onSurfaceVariant,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
+        _buildContextStripe(
+          backgroundColor: isMine
+              ? scheme.primary.withValues(alpha: 0.11)
+              : scheme.surfaceContainerHighest.withValues(alpha: 0.72),
+          stripeColor: isMine ? scheme.primary : scheme.secondary,
+          innerRadius: innerRadius,
+          onTap: onReplyTap,
+          child: Text(
+            replyPreview!,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: textTheme.labelSmall?.copyWith(
+              color: isMine
+                  ? scheme.onPrimaryContainer.withValues(alpha: 0.88)
+                  : scheme.onSurfaceVariant,
+              fontWeight: FontWeight.w600,
+              height: 1.3,
             ),
           ),
         ),
-      if (forwarded != null) ...<Widget>[
-        Container(
-          margin: const EdgeInsets.only(bottom: 6),
-          padding: const EdgeInsets.all(8),
-          decoration: BoxDecoration(
-            color: scheme.surfaceContainerHighest.withValues(alpha: 0.4),
-            borderRadius: BorderRadius.circular(innerRadius),
-            border: Border(
-              left: BorderSide(color: scheme.outlineVariant, width: 2.5),
-            ),
-          ),
+      if (forwarded != null)
+        _buildContextStripe(
+          backgroundColor: isMine
+              ? scheme.primary.withValues(alpha: 0.10)
+              : scheme.surfaceContainerHighest.withValues(alpha: 0.65),
+          stripeColor: scheme.primary,
+          innerRadius: innerRadius,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
               Row(
+                mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
-                  Icon(Icons.forward_rounded, size: 14, color: scheme.primary),
+                  Icon(Icons.forward_rounded, size: 13, color: scheme.primary),
                   const SizedBox(width: 4),
                   Text(
                     context.l10n.chatForwardedCard,
@@ -336,7 +376,7 @@ class MessageBubble extends ConsumerWidget {
                   ),
                 ],
               ),
-              if (forwarded.sender.isNotEmpty) ...[
+              if (forwarded.sender.isNotEmpty) ...<Widget>[
                 const SizedBox(height: 2),
                 Text(
                   context.l10n.chatForwardedFrom(forwarded.sender),
@@ -348,7 +388,6 @@ class MessageBubble extends ConsumerWidget {
             ],
           ),
         ),
-      ],
     ];
 
     Widget content = Align(
@@ -362,41 +401,26 @@ class MessageBubble extends ConsumerWidget {
           children: <Widget>[
             if (isSticker && (sticker != null || hasMedia)) ...<Widget>[
               if ((replyPreview ?? '').trim().isNotEmpty)
-                GestureDetector(
+                _buildContextStripe(
+                  backgroundColor: scheme.surfaceContainerHigh.withValues(
+                    alpha: 0.94,
+                  ),
+                  stripeColor: isMine ? scheme.primary : scheme.secondary,
+                  innerRadius: innerRadius,
                   onTap: onReplyTap,
-                  child: Container(
-                    margin: const EdgeInsets.only(bottom: 6),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 5,
-                    ),
-                    decoration: BoxDecoration(
-                      color: scheme.surfaceContainerHighest.withValues(
-                        alpha: 0.9,
-                      ),
-                      borderRadius: BorderRadius.circular(innerRadius),
-                      border: Border(
-                        left: BorderSide(
-                          color: isMine ? scheme.primary : scheme.secondary,
-                          width: 3,
-                        ),
-                      ),
-                    ),
-                    child: Text(
-                      replyPreview!,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: textTheme.labelSmall?.copyWith(
-                        color: scheme.onSurface,
-                        fontWeight: FontWeight.w600,
-                      ),
+                  child: Text(
+                    replyPreview!,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: textTheme.labelSmall?.copyWith(
+                      color: scheme.onSurface,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ),
               _buildStickerContent(
                 context,
                 scheme,
-                textTheme,
                 ref: ref,
                 radius: mediaRadius,
               ),
@@ -423,7 +447,6 @@ class MessageBubble extends ConsumerWidget {
                 bubbleColor: bubbleColor,
                 textColor: textColor,
                 radius: messageRadius,
-                headers: headers,
               )
             else
               // TouchContainer adds the M3 press-scale (M3PressScale inside,
@@ -474,7 +497,6 @@ class MessageBubble extends ConsumerWidget {
                   decoration: BoxDecoration(
                     color: isVoice && !isDeleted ? null : bubbleColor,
                     borderRadius: bubbleRadius,
-                    border: isVoice && !isDeleted ? null : bubbleBorder,
                   ),
                   child: Semantics(
                     label: isMine
@@ -492,7 +514,6 @@ class MessageBubble extends ConsumerWidget {
                             scheme: scheme,
                             textTheme: textTheme,
                             textColor: textColor,
-                            headers: headers,
                             chatId: chatId,
                             wsClient: ref.watch(webSocketClientProvider),
                             e2eeService: ref.watch(e2eeServiceProvider),
@@ -510,42 +531,12 @@ class MessageBubble extends ConsumerWidget {
                             scheme: scheme,
                             textTheme: textTheme,
                             hideFooter: hideFooter,
-                            footer: MessageBubbleFooter(
-                              isMine: isMine,
-                              isUnframed: isVoice && !isDeleted,
-                              isE2ee: isE2ee,
-                              isEdited: isEdited,
-                              isDeleted: isDeleted,
-                              isRead: isRead,
-                              isSending: isSending,
-                              isFailed: isFailed,
-                              meshDeliveryStatus: meshDeliveryStatus,
-                              onRetrySend: onRetrySend,
-                              formattedTime: formattedTime,
-                              scheme: scheme,
-                              textTheme: textTheme,
-                              expiresAt: expiresAt,
-                            ),
+                            footer: bubbleFooter,
                           )
                         else if (!hideFooter)
                           Align(
                             alignment: Alignment.bottomRight,
-                            child: MessageBubbleFooter(
-                              isMine: isMine,
-                              isUnframed: isVoice && !isDeleted,
-                              isE2ee: isE2ee,
-                              isEdited: isEdited,
-                              isDeleted: isDeleted,
-                              isRead: isRead,
-                              isSending: isSending,
-                              isFailed: isFailed,
-                              meshDeliveryStatus: meshDeliveryStatus,
-                              onRetrySend: onRetrySend,
-                              formattedTime: formattedTime,
-                              scheme: scheme,
-                              textTheme: textTheme,
-                              expiresAt: expiresAt,
-                            ),
+                            child: bubbleFooter,
                           ),
                         if (isChannel && onOpenComments != null) ...<Widget>[
                           const SizedBox(height: 6),
@@ -566,7 +557,7 @@ class MessageBubble extends ConsumerWidget {
               OrdinaryEncryptionSettingsButton(isMine: isMine)
             else if (replyMarkup != null &&
                 replyMarkup!.inlineKeyboard.isNotEmpty)
-              _buildInlineKeyboard(scheme, textTheme),
+              _buildInlineKeyboard(),
             if (hasMedia && !isSticker && !isDeleted && messageData != null)
               FileRequestAction(message: messageData!),
             BubbleReactionRow(

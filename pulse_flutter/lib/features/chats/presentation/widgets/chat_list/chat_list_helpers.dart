@@ -137,6 +137,7 @@ class _SwipeBackdrop extends StatelessWidget {
     required this.icon,
     required this.label,
     this.atEnd = false,
+    this.borderRadius,
   });
 
   final IconData icon;
@@ -144,6 +145,7 @@ class _SwipeBackdrop extends StatelessWidget {
 
   /// Revealed at the end edge: content hugs that edge, icon outermost.
   final bool atEnd;
+  final BorderRadius? borderRadius;
 
   @override
   Widget build(BuildContext context) {
@@ -181,7 +183,7 @@ class _SwipeBackdrop extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 12),
       decoration: BoxDecoration(
         color: armed ? scheme.primaryContainer : scheme.secondaryContainer,
-        borderRadius: AppRadii.of(context).lgRadius,
+        borderRadius: borderRadius ?? AppRadii.of(context).lgRadius,
       ),
       alignment: atEnd
           ? AlignmentDirectional.centerEnd
@@ -198,9 +200,10 @@ class _SwipeBackdrop extends StatelessWidget {
 /// mute state. Built only while the row is pulled, so a resting list holds no
 /// extra subscriptions.
 class _MuteSwipeBackdrop extends ConsumerWidget {
-  const _MuteSwipeBackdrop({required this.chatId});
+  const _MuteSwipeBackdrop({required this.chatId, this.borderRadius});
 
   final int chatId;
+  final BorderRadius? borderRadius;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -213,6 +216,7 @@ class _MuteSwipeBackdrop extends ConsumerWidget {
           ? context.l10n.inboxSwipeUnmute
           : context.l10n.inboxSwipeMute,
       atEnd: true,
+      borderRadius: borderRadius,
     );
   }
 }

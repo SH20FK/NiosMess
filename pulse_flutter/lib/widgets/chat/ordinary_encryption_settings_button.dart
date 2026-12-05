@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
+import 'package:pulse_flutter/core/localization/l10n.dart';
 import 'package:pulse_flutter/models/api/message_model.dart';
 import 'package:pulse_flutter/widgets/chat/inline_keyboard_view.dart';
 import 'package:pulse_flutter/services/ordinary_e2ee/ordinary_e2ee_codec.dart';
@@ -20,11 +21,11 @@ class OrdinaryEncryptionSettingsButton extends StatelessWidget {
   Widget build(BuildContext context) => InlineKeyboardView(
     isMine: isMine,
     maxLabelLines: 2,
-    replyMarkup: const InlineKeyboardMarkup(
+    replyMarkup: InlineKeyboardMarkup(
       inlineKeyboard: [
         [
           InlineKeyboardButton(
-            text: 'Перейти к настройкам чатов',
+            text: context.l10n.chatGoToChatSettings,
             callbackData: 'local_settings',
           ),
         ],

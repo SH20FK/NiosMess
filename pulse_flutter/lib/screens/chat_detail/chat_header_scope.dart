@@ -1,23 +1,17 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pulse_flutter/core/localization/l10n.dart';
-import 'package:pulse_flutter/core/modal/app_modal.dart';
 import 'package:pulse_flutter/core/motion/m3_motion.dart';
 import 'package:pulse_flutter/core/motion/m3_spring_constants.dart';
 import 'package:pulse_flutter/core/theme/app_colors.dart';
-import 'package:pulse_flutter/core/utils/app_toast.dart';
 import 'package:pulse_flutter/core/utils/bot_detector.dart';
 import 'package:pulse_flutter/models/api/chat_member_model.dart';
 import 'package:pulse_flutter/models/api/chat_summary_model.dart';
 import 'package:pulse_flutter/providers/auth_provider.dart';
 import 'package:pulse_flutter/providers/backend_chat_provider.dart';
 import 'package:pulse_flutter/providers/typing_provider.dart';
-import 'package:pulse_flutter/router/app_navigation.dart';
 import 'package:pulse_flutter/widgets/chat/auto_delete_bottom_sheet.dart';
 import 'package:pulse_flutter/widgets/chat/chat_detail_app_bar.dart';
-import 'package:pulse_flutter/widgets/chat/interactive_composer.dart';
-import 'package:pulse_flutter/widgets/chat/live_location_card.dart';
-import 'package:pulse_flutter/widgets/chat_productivity.dart';
 
 /// Isolated header scope: the only place the app bar's metadata is watched.
 ///
@@ -139,62 +133,8 @@ class ChatHeaderScope extends ConsumerWidget implements PreferredSizeWidget {
               : context.l10n.chatTitleFallback(chatId));
 
     return ChatDetailAppBar(
-      onShareLocation:
-          chat?.chatType == 'direct' &&
-              chat?.isSecret != true &&
-              !isSecret &&
-              chat?.isBotChat != true &&
-              chat?.isSaved != true
-          ? () => showLiveLocationComposer(context, ref, chatId)
-          : null,
       managementChatId: chat?.topicParentId,
       isSaved: chat?.isSaved == true,
-      onScheduledMessages: isSecret || chat?.isSecret == true
-          ? null
-          : () => AppModal.showSheet<void>(
-              context: context,
-              isScrollable: true,
-              builder: (sheetContext) => SizedBox(
-                height: MediaQuery.sizeOf(sheetContext).height * 0.75,
-                child: ScheduledMessagesScreen(chatId: chatId),
-              ),
-            ),
-      onTopics: isGroup
-          ? () => pushAppRoute<void>(
-              context,
-              '/chat/${chat?.topicParentId ?? chatId}/topics',
-              fallback: (_) =>
-                  GroupTopicsScreen(chatId: chat?.topicParentId ?? chatId),
-            )
-          : null,
-      onCreateInteractive:
-          chat != null &&
-              !isSecret &&
-              !chat.isSecret &&
-              !chat.isBotChat &&
-              (chat.chatType == 'direct' || chat.chatType == 'group')
-          ? (kind) async {
-              final accountId = ref.read(authProvider).session?.userId;
-              final content = await showInteractiveComposer(context, kind);
-              if (!context.mounted ||
-                  content == null ||
-                  ref.read(authProvider).session?.userId != accountId) {
-                return;
-              }
-              try {
-                await ref
-                    .read(chatMessagesProvider(chatId).notifier)
-                    .send(content, requestAi: false);
-              } catch (error) {
-                if (context.mounted) {
-                  AppToast.showError(
-                    context,
-                    context.l10n.interactiveSendFailed,
-                  );
-                }
-              }
-            }
-          : null,
       chatId: chatId,
       isDesktopSplit: isDesktopSplit,
       title: title,

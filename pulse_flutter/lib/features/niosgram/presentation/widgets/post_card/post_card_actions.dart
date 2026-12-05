@@ -82,7 +82,7 @@ class _ActionChipState extends State<_ActionChip>
         tween: Tween<double>(
           begin: 1.0,
           end: 1.12,
-        ).chain(CurveTween(curve: Curves.easeOutCubic)),
+        ).chain(CurveTween(curve: M3SpringCurves.expressiveDecel)),
         weight: 35,
       ),
       TweenSequenceItem<double>(
@@ -156,11 +156,19 @@ class _ActionChipState extends State<_ActionChip>
                     ),
                   );
                 },
-                child: Icon(
-                  widget.active ? widget.activeIcon : widget.icon,
-                  size: 18,
-                  color: effectiveColor,
-                ),
+                child: widget.icon == widget.activeIcon &&
+                        widget.icon.fontFamily == AppSymbols.fontFamily
+                    ? AnimatedSymbolIcon(
+                        icon: widget.icon,
+                        filled: widget.active,
+                        size: 18,
+                        color: effectiveColor,
+                      )
+                    : Icon(
+                        widget.active ? widget.activeIcon : widget.icon,
+                        size: 18,
+                        color: effectiveColor,
+                      ),
               ),
               if (widget.count > 0) ...<Widget>[
                 const SizedBox(width: 5),
