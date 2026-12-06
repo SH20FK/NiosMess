@@ -760,6 +760,7 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen>
         if (!didPop) unawaited(_leave());
       },
       child: Scaffold(
+        backgroundColor: scheme.surfaceContainerLowest,
         appBar: AppBar(
           title: Text(context.l10n.postNewPost, maxLines: 2),
           toolbarHeight:
@@ -847,16 +848,17 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen>
                       const SizedBox(height: 16),
 
                       // Text input
-                      Container(
-                        decoration: BoxDecoration(
-                          color: scheme.surfaceContainerLow,
-                          borderRadius: BorderRadius.circular(24),
+                      DecoratedBox(
+                        decoration: ShapeDecoration(
+                          color: scheme.surfaceContainer,
+                          shape: AppRadii.superellipse(24),
                         ),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 12,
-                        ),
-                        child: TextField(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 12,
+                          ),
+                          child: TextField(
                           controller: _textController,
                           readOnly: _finalizing,
                           maxLines: 12,
@@ -895,55 +897,89 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen>
                           ),
                           onChanged: (_) => setState(() {}),
                         ),
+                        ),
                       ),
-                      const SizedBox(height: 16),
+                      const SizedBox(height: 14),
 
-                      Row(
-                        children: [
-                          IconButton.filledTonal(
-                            tooltip: context.l10n.postAttachMedia,
-                            onPressed:
-                                _selectedFiles.length >= 5 ||
-                                    _isLoading ||
-                                    _finalizing
-                                ? null
-                                : _pickMedia,
-                            icon: Badge(
-                              isLabelVisible: _selectedFiles.isNotEmpty,
-                              label: Text('${_selectedFiles.length}'),
-                              child: const Icon(
-                                Icons.add_photo_alternate_outlined,
-                              ),
-                            ),
-                            style: IconButton.styleFrom(
-                              minimumSize: const Size(48, 48),
-                            ),
+                      DecoratedBox(
+                        decoration: ShapeDecoration(
+                          color: scheme.surfaceContainer,
+                          shape: AppRadii.superellipse(20),
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 6,
                           ),
-                          const SizedBox(width: 4),
-                          IgnorePointer(
-                            ignoring: _finalizing,
-                            child: CustomEmojiComposerButton(
-                              controller: _textController,
-                            ),
-                          ),
-                          const Spacer(),
-                          if (_textController.text.isNotEmpty)
-                            Flexible(
-                              child: Text(
-                                '${customEmojiLength(_textController.text)} / $_maxPostLength',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                textAlign: TextAlign.end,
-                                style: textTheme.labelSmall?.copyWith(
-                                  color:
-                                      customEmojiLength(_textController.text) >
-                                          _maxPostLength - 200
-                                      ? scheme.error
-                                      : scheme.onSurfaceVariant,
+                          child: Row(
+                            children: <Widget>[
+                              IconButton.filledTonal(
+                                tooltip: context.l10n.postAttachMedia,
+                                onPressed:
+                                    _selectedFiles.length >= 5 ||
+                                        _isLoading ||
+                                        _finalizing
+                                    ? null
+                                    : _pickMedia,
+                                icon: Badge(
+                                  isLabelVisible: _selectedFiles.isNotEmpty,
+                                  label: Text('${_selectedFiles.length}'),
+                                  child: const Icon(
+                                    Icons.add_photo_alternate_outlined,
+                                  ),
+                                ),
+                                style: IconButton.styleFrom(
+                                  minimumSize: const Size(48, 48),
                                 ),
                               ),
-                            ),
-                        ],
+                              const SizedBox(width: 4),
+                              IgnorePointer(
+                                ignoring: _finalizing,
+                                child: CustomEmojiComposerButton(
+                                  controller: _textController,
+                                ),
+                              ),
+                              const Spacer(),
+                              if (_textController.text.isNotEmpty)
+                                Flexible(
+                                  child: DecoratedBox(
+                                    decoration: ShapeDecoration(
+                                      color:
+                                          customEmojiLength(
+                                                _textController.text,
+                                              ) >
+                                              _maxPostLength - 200
+                                          ? scheme.errorContainer
+                                          : scheme.surfaceContainerHighest,
+                                      shape: const StadiumBorder(),
+                                    ),
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 10,
+                                        vertical: 4,
+                                      ),
+                                      child: Text(
+                                        '${customEmojiLength(_textController.text)} / $_maxPostLength',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        textAlign: TextAlign.end,
+                                        style: textTheme.labelSmall?.copyWith(
+                                          fontWeight: FontWeight.w700,
+                                          color:
+                                              customEmojiLength(
+                                                    _textController.text,
+                                                  ) >
+                                                  _maxPostLength - 200
+                                              ? scheme.onErrorContainer
+                                              : scheme.onSurfaceVariant,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
                       ),
                       const SizedBox(height: 8),
                       Wrap(

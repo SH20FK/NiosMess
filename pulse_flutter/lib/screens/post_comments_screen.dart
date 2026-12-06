@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:pulse_flutter/core/localization/l10n.dart';
+import 'package:pulse_flutter/core/theme/expressive_tokens.dart';
 import 'package:pulse_flutter/core/utils/app_toast.dart';
 import 'package:pulse_flutter/core/utils/datetime_helpers.dart';
 import 'package:pulse_flutter/models/api/message_model.dart';
@@ -357,12 +358,36 @@ class _PostCommentsScreenState extends ConsumerState<PostCommentsScreen> {
                           }
                           if (rows.isEmpty) {
                             return Padding(
-                              padding: const EdgeInsets.all(24),
-                              child: Text(
-                                context.l10n.commentsEmpty,
-                                style: textTheme.bodyMedium?.copyWith(
-                                  color: scheme.onSurfaceVariant,
-                                ),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 24,
+                                vertical: 44,
+                              ),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: <Widget>[
+                                  DecoratedBox(
+                                    decoration: ShapeDecoration(
+                                      color: scheme.surfaceContainerHigh,
+                                      shape: AppRadii.superellipse(18),
+                                    ),
+                                    child: SizedBox.square(
+                                      dimension: 52,
+                                      child: Icon(
+                                        Icons.forum_outlined,
+                                        size: 24,
+                                        color: scheme.onSurfaceVariant,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 12),
+                                  Text(
+                                    context.l10n.commentsEmpty,
+                                    textAlign: TextAlign.center,
+                                    style: textTheme.bodyMedium?.copyWith(
+                                      color: scheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ],
                               ),
                             );
                           }
@@ -433,93 +458,137 @@ class _PostCommentsScreenState extends ConsumerState<PostCommentsScreen> {
             RepaintBoundary(
               child: SafeArea(
                 top: false,
-                child: Material(
-                  color: scheme.surfaceContainerLow,
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 12, 10),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (_reply != null || _editing != null)
-                          Row(
-                            children: [
-                              const CommentIcon('reply', size: 18),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Text(
-                                  _editing != null
-                                      ? context.l10n.auditCommentEditing
-                                      : context.l10n.auditCommentReply(
-                                          _reply!.senderDisplayName,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
+                  child: DecoratedBox(
+                    decoration: ShapeDecoration(
+                      color: scheme.surfaceContainerHigh,
+                      shape: AppRadii.superellipse(26),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 6, 8, 6),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                          if (_reply != null || _editing != null)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 4),
+                              child: DecoratedBox(
+                                decoration: ShapeDecoration(
+                                  color: scheme.primaryContainer.withValues(
+                                    alpha: 0.65,
+                                  ),
+                                  shape: AppRadii.superellipse(14),
+                                ),
+                                child: Padding(
+                                  padding: const EdgeInsets.fromLTRB(
+                                    10,
+                                    4,
+                                    4,
+                                    4,
+                                  ),
+                                  child: Row(
+                                    children: <Widget>[
+                                      Icon(
+                                        _editing != null
+                                            ? Icons.edit_rounded
+                                            : Icons.reply_rounded,
+                                        size: 16,
+                                        color: scheme.onPrimaryContainer,
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Expanded(
+                                        child: Text(
+                                          _editing != null
+                                              ? context.l10n.auditCommentEditing
+                                              : context.l10n.auditCommentReply(
+                                                  _reply!.senderDisplayName,
+                                                ),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: textTheme.labelMedium
+                                              ?.copyWith(
+                                                color:
+                                                    scheme.onPrimaryContainer,
+                                                fontWeight: FontWeight.w700,
+                                              ),
                                         ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: textTheme.labelLarge,
+                                      ),
+                                      IconButton(
+                                        tooltip: context.l10n.commonCancel,
+                                        visualDensity: VisualDensity.compact,
+                                        icon: const CommentIcon(
+                                          'close',
+                                          size: 16,
+                                        ),
+                                        onPressed: _busy
+                                            ? null
+                                            : () => setState(() {
+                                                if (_editing != null) {
+                                                  _inputController.clear();
+                                                }
+                                                _editing = null;
+                                                _reply = null;
+                                              }),
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               ),
-                              IconButton(
-                                tooltip: context.l10n.commonCancel,
-                                icon: const CommentIcon('close', size: 18),
-                                onPressed: _busy
-                                    ? null
-                                    : () => setState(() {
-                                        if (_editing != null) {
-                                          _inputController.clear();
-                                        }
-                                        _editing = null;
-                                        _reply = null;
-                                      }),
+                            ),
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: <Widget>[
+                              Expanded(
+                                child: TextField(
+                                  controller: _inputController,
+                                  focusNode: _inputFocus,
+                                  enabled: !_busy,
+                                  minLines: 1,
+                                  maxLines: 6,
+                                  inputFormatters: [
+                                    CustomEmojiLengthFormatter(10000),
+                                  ],
+                                  textCapitalization:
+                                      TextCapitalization.sentences,
+                                  decoration: InputDecoration(
+                                    hintText: context.l10n.auditCommentHint,
+                                    counterText: '',
+                                    border: InputBorder.none,
+                                    isDense: true,
+                                    contentPadding: const EdgeInsets.symmetric(
+                                      vertical: 10,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              CustomEmojiComposerButton(
+                                controller: _inputController,
+                              ),
+                              const SizedBox(width: 4),
+                              ListenableBuilder(
+                                listenable: _inputController,
+                                builder: (context, _) => IconButton.filled(
+                                  tooltip: _editing == null
+                                      ? context.l10n.auditCommentSend
+                                      : context.l10n.commonSave,
+                                  onPressed:
+                                      _busy ||
+                                          _inputController.text.trim().isEmpty
+                                      ? null
+                                      : _send,
+                                  icon: _busy
+                                      ? const AppLoadingIndicator(size: 20)
+                                      : CommentIcon(
+                                          'send',
+                                          color: scheme.onPrimary,
+                                        ),
+                                ),
                               ),
                             ],
                           ),
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: [
-                            Expanded(
-                              child: TextField(
-                                controller: _inputController,
-                                focusNode: _inputFocus,
-                                enabled: !_busy,
-                                minLines: 1,
-                                maxLines: 6,
-                                inputFormatters: [
-                                  CustomEmojiLengthFormatter(10000),
-                                ],
-                                textCapitalization:
-                                    TextCapitalization.sentences,
-                                decoration: InputDecoration(
-                                  hintText: context.l10n.auditCommentHint,
-                                  counterText: '',
-                                  border: InputBorder.none,
-                                ),
-                              ),
-                            ),
-                            CustomEmojiComposerButton(
-                              controller: _inputController,
-                            ),
-                            const SizedBox(width: 8),
-                            ListenableBuilder(
-                              listenable: _inputController,
-                              builder: (context, _) => IconButton.filled(
-                                tooltip: _editing == null
-                                    ? context.l10n.auditCommentSend
-                                    : context.l10n.commonSave,
-                                onPressed:
-                                    _busy ||
-                                        _inputController.text.trim().isEmpty
-                                    ? null
-                                    : _send,
-                                icon: _busy
-                                    ? const AppLoadingIndicator(size: 20)
-                                    : CommentIcon(
-                                        'send',
-                                        color: scheme.onPrimary,
-                                      ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -563,11 +632,16 @@ class _PinnedPostHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    return Material(
-      color: scheme.surfaceContainerLow,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        child: Row(
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+      child: DecoratedBox(
+        decoration: ShapeDecoration(
+          color: scheme.surfaceContainer,
+          shape: AppRadii.superellipse(22),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             PulseAvatar(
@@ -640,6 +714,7 @@ class _PinnedPostHeader extends StatelessWidget {
               ),
             ),
           ],
+        ),
         ),
       ),
     );

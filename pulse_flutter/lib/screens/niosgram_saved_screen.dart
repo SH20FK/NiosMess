@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:pulse_flutter/core/localization/l10n.dart';
+import 'package:pulse_flutter/core/theme/expressive_tokens.dart';
 import 'package:pulse_flutter/core/utils/app_toast.dart';
 import 'package:pulse_flutter/models/api/post_model.dart';
 import 'package:pulse_flutter/providers/niosgram_saved_provider.dart';
@@ -17,7 +18,12 @@ class NiosgramSavedScreen extends ConsumerWidget {
     final saved = ref.watch(niosgramSavedProvider);
     final scheme = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(title: Text(context.l10n.niosgramSavedTitle)),
+      backgroundColor: scheme.surfaceContainerLowest,
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        scrolledUnderElevation: 0,
+        title: Text(context.l10n.niosgramSavedTitle),
+      ),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 720),
@@ -41,30 +47,86 @@ class NiosgramSavedScreen extends ConsumerWidget {
               itemBuilder: (context, index) {
                 if (index == 0) {
                   return Padding(
-                    padding: const EdgeInsets.fromLTRB(4, 4, 4, 16),
-                    child: Text(
-                      context.l10n.niosgramSavedLocalNotice,
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: scheme.onSurfaceVariant,
+                    padding: const EdgeInsets.only(bottom: 14),
+                    child: DecoratedBox(
+                      decoration: ShapeDecoration(
+                        color: scheme.surfaceContainer,
+                        shape: AppRadii.superellipse(20),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.all(14),
+                        child: Row(
+                          children: <Widget>[
+                            DecoratedBox(
+                              decoration: ShapeDecoration(
+                                color: scheme.primaryContainer,
+                                shape: AppRadii.superellipse(12),
+                              ),
+                              child: SizedBox.square(
+                                dimension: 38,
+                                child: Icon(
+                                  Icons.bookmark_rounded,
+                                  size: 20,
+                                  color: scheme.onPrimaryContainer,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Text(
+                                context.l10n.niosgramSavedLocalNotice,
+                                style: Theme.of(context).textTheme.bodySmall
+                                    ?.copyWith(color: scheme.onSurfaceVariant),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   );
                 }
                 if (posts.isEmpty) {
                   return Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 48),
-                    child: Center(child: Text(context.l10n.niosgramSavedEmpty)),
+                    padding: const EdgeInsets.symmetric(vertical: 56),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        DecoratedBox(
+                          decoration: ShapeDecoration(
+                            color: scheme.surfaceContainerHigh,
+                            shape: AppRadii.superellipse(20),
+                          ),
+                          child: SizedBox.square(
+                            dimension: 56,
+                            child: Icon(
+                              Icons.bookmark_border_rounded,
+                              size: 28,
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        Text(
+                          context.l10n.niosgramSavedEmpty,
+                          textAlign: TextAlign.center,
+                          style: Theme.of(context).textTheme.bodyMedium
+                              ?.copyWith(color: scheme.onSurfaceVariant),
+                        ),
+                      ],
+                    ),
                   );
                 }
                 final NgPost post = posts[index - 1];
                 return Padding(
                   padding: const EdgeInsets.only(bottom: 8),
                   child: Material(
-                    color: scheme.surfaceContainerLow,
-                    borderRadius: BorderRadius.circular(20),
+                    color: scheme.surfaceContainer,
+                    shape: AppRadii.superellipse(22),
+                    clipBehavior: Clip.antiAlias,
                     child: ListTile(
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(20),
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 4,
                       ),
                       leading: PulseAvatar(
                         name: post.author.displayName,
@@ -77,6 +139,9 @@ class NiosgramSavedScreen extends ConsumerWidget {
                             : post.author.username,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                       subtitle: Text(
                         post.content.isEmpty

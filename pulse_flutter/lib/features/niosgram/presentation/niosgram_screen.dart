@@ -93,17 +93,25 @@ class _NiosgramScreenState extends ConsumerState<NiosgramScreen> {
         backgroundColor: Colors.transparent,
         scrolledUnderElevation: 0,
         actions: <Widget>[
-          IconButton(
+          IconButton.filledTonal(
             tooltip: context.l10n.niosgramSavedTitle,
-            icon: const Icon(Icons.bookmark_outline_rounded),
-            onPressed: () => pushAppRoute<void>(
-              context,
-              '/niosgram/saved',
-              fallback: (_) => const NiosgramSavedScreen(),
+            style: IconButton.styleFrom(
+              backgroundColor: scheme.surfaceContainerHigh,
+              foregroundColor: scheme.onSurfaceVariant,
             ),
+            icon: const Icon(Icons.bookmark_outline_rounded, size: 20),
+            onPressed: () {
+              if (ref.read(uiSettingsProvider).haptics) HapticService.tap();
+              pushAppRoute<void>(
+                context,
+                '/niosgram/saved',
+                fallback: (_) => const NiosgramSavedScreen(),
+              );
+            },
           ),
+          const SizedBox(width: 4),
           const _NotificationsBell(),
-          const SizedBox(width: 8),
+          const SizedBox(width: 12),
         ],
       ),
       floatingActionButton: ValueListenableBuilder<bool>(
@@ -115,12 +123,10 @@ class _NiosgramScreenState extends ConsumerState<NiosgramScreen> {
             child: FloatingActionButton.small(
               heroTag: 'niosgram_scroll_top',
               tooltip: context.l10n.niosgramScrollTop,
-              backgroundColor: scheme.surfaceContainerHigh,
-              foregroundColor: scheme.onSurfaceVariant,
+              backgroundColor: scheme.primaryContainer,
+              foregroundColor: scheme.onPrimaryContainer,
               elevation: 0,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-              ),
+              shape: AppRadii.superellipse(16),
               onPressed: () {
                 if (context.reduceMotion) {
                   _scrollController.jumpTo(0);
@@ -320,12 +326,20 @@ class _NotificationsBell extends ConsumerWidget {
     return Stack(
       alignment: Alignment.center,
       children: <Widget>[
-        IconButton(
+        IconButton.filledTonal(
+          style: IconButton.styleFrom(
+            backgroundColor: count > 0
+                ? scheme.primaryContainer
+                : scheme.surfaceContainerHigh,
+            foregroundColor: count > 0
+                ? scheme.onPrimaryContainer
+                : scheme.onSurfaceVariant,
+          ),
           icon: Icon(
             count > 0
                 ? Icons.notifications_active_rounded
                 : Icons.notifications_outlined,
-            color: count > 0 ? scheme.primary : scheme.onSurfaceVariant,
+            size: 20,
           ),
           tooltip: context.l10n.notificationsTitle,
           onPressed: () {
@@ -378,10 +392,11 @@ class _CompactQuickCreateBar extends ConsumerWidget {
         context.l10n.profileGuestName;
     return Material(
       key: const ValueKey('collapsed_quick_bar'),
-      color: scheme.surfaceContainerLow,
-      shape: const StadiumBorder(),
+      color: scheme.surfaceContainer,
+      shape: AppRadii.superellipse(24),
+      clipBehavior: Clip.antiAlias,
       child: InkWell(
-        customBorder: const StadiumBorder(),
+        customBorder: AppRadii.superellipse(24),
         onTap: () {
           if (ref.read(uiSettingsProvider).haptics) HapticService.tap();
           pushAppRoute<void>(
@@ -391,9 +406,9 @@ class _CompactQuickCreateBar extends ConsumerWidget {
           );
         },
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
           child: Row(
-            children: [
+            children: <Widget>[
               PulseAvatar(
                 name: name,
                 avatarUrl: auth.profile?.avatarUrl,
@@ -403,24 +418,60 @@ class _CompactQuickCreateBar extends ConsumerWidget {
               Expanded(
                 child: Text(
                   context.l10n.postHint,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: Theme.of(context).textTheme.bodyLarge?.copyWith(
                     color: scheme.onSurfaceVariant,
                   ),
                 ),
               ),
-              const SizedBox(width: 8),
-              Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(
-                  color: scheme.primaryContainer,
-                  borderRadius: BorderRadius.circular(12),
+              const SizedBox(width: 6),
+              Tooltip(
+                message: context.l10n.postAttachMedia,
+                child: Material(
+                  color: scheme.surfaceContainerHighest,
+                  shape: AppRadii.superellipse(12),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: () {
+                      if (ref.read(uiSettingsProvider).haptics) {
+                        HapticService.tap();
+                      }
+                      Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) =>
+                              const CreatePostScreen(autoPickMedia: true),
+                        ),
+                      );
+                    },
+                    child: SizedBox.square(
+                      dimension: 38,
+                      child: Center(
+                        child: Icon(
+                          Icons.photo_library_outlined,
+                          size: 19,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
-                alignment: Alignment.center,
-                child: Icon(
-                  Icons.edit_note_rounded,
-                  size: 20,
-                  color: scheme.onPrimaryContainer,
+              ),
+              const SizedBox(width: 6),
+              DecoratedBox(
+                decoration: ShapeDecoration(
+                  color: scheme.primaryContainer,
+                  shape: AppRadii.superellipse(12),
+                ),
+                child: SizedBox.square(
+                  dimension: 38,
+                  child: Center(
+                    child: Icon(
+                      Icons.edit_note_rounded,
+                      size: 20,
+                      color: scheme.onPrimaryContainer,
+                    ),
+                  ),
                 ),
               ),
             ],
