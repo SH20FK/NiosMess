@@ -29,6 +29,8 @@ class NiosDismissible extends StatefulWidget {
     this.direction = NiosDismissDirection.down,
     this.dismissThreshold = 0.20,
     this.velocityThreshold = 1.8,
+    this.enabled = true,
+    this.onDismissStart,
     this.builder,
     this.onProgress,
     this.ref,
@@ -49,6 +51,15 @@ class NiosDismissible extends StatefulWidget {
 
   /// Minimum normalized velocity (units/sec) to trigger fling dismissal.
   final double velocityThreshold;
+
+  /// Whether vertical drag-to-dismiss is currently active. Disable while an
+  /// inner viewer (such as a zoomed photo or active scrubber) owns vertical
+  /// drags so gestures never fight.
+  final bool enabled;
+
+  /// Fired once when the release gesture commits to dismissing, before the
+  /// fling spring finishes (useful for pausing video / disabling reverse Hero).
+  final VoidCallback? onDismissStart;
 
   /// Optional custom builder allowing surrounding elements (e.g. black scrim)
   /// to react to [progress] (0.0 = resting, 1.0 = dismissed).
@@ -174,6 +185,7 @@ class _NiosDismissibleState extends State<NiosDismissible>
 
     if (shouldDismiss) {
       TriSync.dismiss(ref: widget.ref, context: context);
+      widget.onDismissStart?.call();
     }
 
     // NF-1: Hand off user velocity directly into the spatial spring
@@ -198,9 +210,9 @@ class _NiosDismissibleState extends State<NiosDismissible>
   Widget build(BuildContext context) {
     return GestureDetector(
       behavior: HitTestBehavior.translucent,
-      onVerticalDragStart: _onDragStart,
-      onVerticalDragUpdate: _onDragUpdate,
-      onVerticalDragEnd: _onDragEnd,
+      onVerticalDragStart: widget.enabled ? _onDragStart : null,
+      onVerticalDragUpdate: widget.enabled ? _onDragUpdate : null,
+      onVerticalDragEnd: widget.enabled ? _onDragEnd : null,
       child: AnimatedBuilder(
         animation: _controller,
         builder: (BuildContext ctx, Widget? child) {

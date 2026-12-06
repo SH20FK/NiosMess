@@ -461,24 +461,42 @@ final Provider<GoRouter> appRouterProvider = Provider<GoRouter>((Ref ref) {
           // Reduced motion: no hero flight and no fade — the page swaps
           // instantly in both directions.
           final bool reduceMotion = context.reduceMotion;
+          final bool hasHero =
+              heroTag != null ||
+              (playlist != null &&
+                  playlist.isNotEmpty &&
+                  playlist[initialIndex.clamp(0, playlist.length - 1)].heroTag !=
+                      null);
           return CustomTransitionPage<void>(
             key: state.pageKey,
             opaque: false,
             barrierColor: Colors.transparent,
             transitionDuration: reduceMotion
                 ? Duration.zero
-                : M3Durations.effectsSlow,
+                : const Duration(milliseconds: 260),
             reverseTransitionDuration: reduceMotion
                 ? Duration.zero
-                : M3Durations.effectsSlow,
-            // The Hero carries the spatial motion; the page itself only fades.
+                : const Duration(milliseconds: 210),
+            // When Hero carries the spatial flight, only fade smoothly. When
+            // opening without a Hero tag, add a subtle spring-decel scale so
+            // the viewer never pops in harshly.
             transitionsBuilder:
                 (context, animation, secondaryAnimation, child) {
+                  final Animation<double> fade = CurvedAnimation(
+                    parent: animation,
+                    curve: Curves.easeOutCubic,
+                    reverseCurve: Curves.easeInCubic,
+                  );
+                  if (hasHero) {
+                    return FadeTransition(opacity: fade, child: child);
+                  }
+                  final Animation<double> scale = Tween<double>(
+                    begin: 0.94,
+                    end: 1.0,
+                  ).animate(fade);
                   return FadeTransition(
-                    opacity: animation.drive(
-                      CurveTween(curve: M3SpringCurves.effectsSlow),
-                    ),
-                    child: child,
+                    opacity: fade,
+                    child: ScaleTransition(scale: scale, child: child),
                   );
                 },
             child: MediaViewerScreen(

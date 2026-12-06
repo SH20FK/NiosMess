@@ -85,10 +85,26 @@ class MessageContextMenuSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
-    final List<_MessageActionSpec> actions = _collectStandardActions(
+    final List<_MessageActionSpec> allActions = _collectStandardActions(
       context,
       scheme,
     );
+
+    // Promote up to 4 active primary actions without subtitles into a compact
+    // M3E tonal Bento strip right below reactions; keep disabled / explanatory
+    // rows (e.g. secret chat notices) and secondary actions in the grouped list.
+    final List<_MessageActionSpec> quickActions = <_MessageActionSpec>[];
+    final List<_MessageActionSpec> listActions = <_MessageActionSpec>[];
+    for (final _MessageActionSpec spec in allActions) {
+      if (spec.isQuickCandidate &&
+          spec.enabled &&
+          spec.subtitle == null &&
+          quickActions.length < 4) {
+        quickActions.add(spec);
+      } else {
+        listActions.add(spec);
+      }
+    }
 
     // SingleChildScrollView allows smooth scrolling on text scale 2.0 / landscape.
     // Bottom padding is managed by AppModal, eliminating duplicate SafeArea insets.
@@ -110,24 +126,63 @@ class MessageContextMenuSheet extends StatelessWidget {
           ),
           const SizedBox(height: 12),
 
-          // 3. M3E Contained Asymmetric Action Group
-          for (int i = 0; i < actions.length; i++) ...<Widget>[
-            _ActionListTile(
-              icon: actions[i].icon,
-              leading: actions[i].leading,
-              title: actions[i].title,
-              subtitle: actions[i].subtitle,
-              enabled: actions[i].enabled,
-              onTap: actions[i].onTap,
-              borderRadius: BorderRadius.vertical(
-                top: Radius.circular(i == 0 ? 22 : 6),
-                bottom: Radius.circular(i == actions.length - 1 ? 22 : 6),
+          // 3. M3E Tonal Bento Quick Actions Strip (Reply / Copy / Forward / Save)
+          if (quickActions.length >= 2) ...<Widget>[
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  for (int i = 0; i < quickActions.length; i++) ...<Widget>[
+                    if (i > 0) const SizedBox(width: 8),
+                    Expanded(
+                      child: _MessageQuickTile(
+                        spec: quickActions[i],
+                        accent: i == 0,
+                      ),
+                    ),
+                  ],
+                ],
               ),
             ),
-            if (i < actions.length - 1) const SizedBox(height: 2),
+            if (listActions.isNotEmpty) const SizedBox(height: 10),
+          ] else ...<Widget>[
+            // Too few quick actions -> keep unified vertical list cleanly.
+            for (int i = 0; i < allActions.length; i++) ...<Widget>[
+              _ActionListTile(
+                icon: allActions[i].icon,
+                leading: allActions[i].leading,
+                title: allActions[i].title,
+                subtitle: allActions[i].subtitle,
+                enabled: allActions[i].enabled,
+                onTap: allActions[i].onTap,
+                borderRadius: BorderRadius.vertical(
+                  top: Radius.circular(i == 0 ? 22 : 6),
+                  bottom: Radius.circular(i == allActions.length - 1 ? 22 : 6),
+                ),
+              ),
+              if (i < allActions.length - 1) const SizedBox(height: 2),
+            ],
           ],
 
-          // 4. Destructive Action (standalone tonal superellipse tile)
+          // 4. Secondary Actions Group (M3E Contained Asymmetric)
+          if (quickActions.length >= 2)
+            for (int i = 0; i < listActions.length; i++) ...<Widget>[
+              _ActionListTile(
+                icon: listActions[i].icon,
+                leading: listActions[i].leading,
+                title: listActions[i].title,
+                subtitle: listActions[i].subtitle,
+                enabled: listActions[i].enabled,
+                onTap: listActions[i].onTap,
+                borderRadius: BorderRadius.vertical(
+                  top: Radius.circular(i == 0 ? 22 : 6),
+                  bottom: Radius.circular(i == listActions.length - 1 ? 22 : 6),
+                ),
+              ),
+              if (i < listActions.length - 1) const SizedBox(height: 2),
+            ],
+
+          // 5. Destructive Action (standalone tonal superellipse tile)
           ..._buildDestructiveActions(context, scheme),
         ],
       ),
@@ -145,6 +200,7 @@ class MessageContextMenuSheet extends StatelessWidget {
       _MessageActionSpec(
         icon: Icons.reply_rounded,
         title: context.l10n.chatReply,
+        isQuickCandidate: true,
         onTap: () {
           Navigator.of(
             context,
@@ -194,6 +250,7 @@ class MessageContextMenuSheet extends StatelessWidget {
           _MessageActionSpec(
             icon: Icons.copy_rounded,
             title: context.l10n.chatCopyText,
+            isQuickCandidate: true,
             onTap: () {
               Navigator.of(
                 context,
@@ -221,6 +278,7 @@ class MessageContextMenuSheet extends StatelessWidget {
         _MessageActionSpec(
           icon: Icons.forward_rounded,
           title: context.l10n.chatResendTo,
+          isQuickCandidate: true,
           onTap: () {
             Navigator.of(
               context,
@@ -243,6 +301,7 @@ class MessageContextMenuSheet extends StatelessWidget {
           subtitle: message.hasMedia
               ? context.l10n.chatSaveToSavedMediaHint
               : null,
+          isQuickCandidate: true,
           onTap: () => Navigator.of(
             context,
           ).pop(const MessageActionResult(MessageActionType.saveToSaved)),
@@ -357,6 +416,7 @@ class _MessageActionSpec {
     this.leading,
     this.subtitle,
     this.enabled = true,
+    this.isQuickCandidate = false,
   });
 
   final IconData icon;
@@ -364,7 +424,85 @@ class _MessageActionSpec {
   final String title;
   final String? subtitle;
   final bool enabled;
+  final bool isQuickCandidate;
   final VoidCallback onTap;
+}
+
+class _MessageQuickTile extends StatefulWidget {
+  const _MessageQuickTile({required this.spec, this.accent = false});
+
+  final _MessageActionSpec spec;
+  final bool accent;
+
+  @override
+  State<_MessageQuickTile> createState() => _MessageQuickTileState();
+}
+
+class _MessageQuickTileState extends State<_MessageQuickTile> {
+  bool _pressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final TextTheme textTheme = Theme.of(context).textTheme;
+    final Color bg = widget.accent
+        ? scheme.primaryContainer
+        : scheme.surfaceContainerHigh;
+    final Color fg = widget.accent
+        ? scheme.onPrimaryContainer
+        : scheme.onSurface;
+
+    return M3PressScale(
+      pressed: _pressed,
+      scale: 0.96,
+      child: Material(
+        color: bg,
+        shape: AppRadii.superellipse(18),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onHighlightChanged: (bool highlighted) {
+            if (_pressed != highlighted && mounted) {
+              setState(() => _pressed = highlighted);
+            }
+          },
+          onTap: () {
+            HapticService.tap();
+            widget.spec.onTap();
+          },
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 68),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  IconTheme(
+                    data: IconThemeData(color: fg, size: 22),
+                    child:
+                        widget.spec.leading ??
+                        Icon(widget.spec.icon, size: 22, color: fg),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    widget.spec.title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: textTheme.labelSmall?.copyWith(
+                      color: fg,
+                      fontWeight: FontWeight.w600,
+                      height: 1.15,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _QuickReaction {

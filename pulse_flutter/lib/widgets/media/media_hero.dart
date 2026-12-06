@@ -18,10 +18,23 @@ class MediaHero extends StatelessWidget {
       tag: tag!,
       transitionOnUserGestures: true,
       flightShuttleBuilder: (context, animation, direction, from, to) {
-        // Keep the thumbnail visible while the full-resolution viewer loads.
-        final hero =
+        final Hero hero =
             (direction == HeroFlightDirection.push ? from : to).widget as Hero;
-        return Material(type: MaterialType.transparency, child: hero.child);
+        return AnimatedBuilder(
+          animation: animation,
+          builder: (BuildContext _, Widget? shuttleChild) {
+            // Smoothly morph rounded chat thumbnail corners -> fullscreen edges.
+            final double radius = 16.0 * (1.0 - animation.value).clamp(0.0, 1.0);
+            return ClipRRect(
+              borderRadius: BorderRadius.circular(radius),
+              child: Material(
+                type: MaterialType.transparency,
+                child: shuttleChild,
+              ),
+            );
+          },
+          child: hero.child,
+        );
       },
       child: child,
     );
