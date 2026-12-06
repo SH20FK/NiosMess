@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:cryptography/cryptography.dart';
+import 'package:nios_core_ffi/nios_core_ffi.dart';
 import 'package:uuid/uuid.dart';
 import 'package:pulse_flutter/core/constants/build_info.dart';
 import 'package:pulse_flutter/core/network/api_exception.dart';
@@ -132,11 +133,102 @@ class WebSocketClient {
   final StreamController<void> _connectedStreamController =
       StreamController<void>.broadcast();
 
+  NiosWsClientHandle? _rustHandle;
+  StreamSubscription<NiosWsEvent>? _rustEventSub;
+  Future<void>? _rustConnectTask;
+  bool _rustClosed = false;
+  bool _rustBackgroundPaused = false;
+  bool _dartTransportUsed = false;
+
   Stream<Map<String, dynamic>> get pushStream => _pushStreamController.stream;
   Stream<void> get onConnected => _connectedStreamController.stream;
 
-  bool get isConnected =>
-      !_closed && !_disposed && _isSocketOpen && _secretKey != null;
+  bool get _useRust =>
+      _rustHandle != null || (!_dartTransportUsed && NiosNet.isSupported);
+
+  NiosWsClientHandle _ensureRustHandle() {
+    final existing = _rustHandle;
+    if (existing != null) return existing;
+    final helloPayloadJson = jsonEncode(<String, dynamic>{
+      'app': 'niosmess',
+      'platform': kIsWeb ? 'web' : defaultTargetPlatform.name,
+      'version': BuildInfo.version,
+      'build_number': BuildInfo.buildNumber,
+    });
+    final handle = NiosNet.createWsClient(
+      NiosWsClientConfig(
+        baseUrl: baseUrl,
+        connectTimeout: connectTimeout,
+        handshakeTimeout: handshakeTimeout,
+        heartbeatInterval: heartbeatInterval,
+        heartbeatTimeout: heartbeatTimeout,
+        probeTimeout: probeTimeout,
+        clientHelloJson: helloPayloadJson,
+      ),
+    );
+    _rustEventSub = handle.attachEventStream().listen(
+      _onRustEvent,
+      onError: (Object _) {},
+    );
+    _rustHandle = handle;
+    if (_isBackgroundPaused || _rustBackgroundPaused) {
+      _rustBackgroundPaused = true;
+      _isBackgroundPaused = true;
+      handle.pauseForBackground();
+    }
+    return handle;
+  }
+
+  void _onRustEvent(NiosWsEvent ev) {
+    if (_disposed) return;
+    switch (ev.kind) {
+      case NiosWsEventKind.connected:
+        if (!_rustClosed && !_connectedStreamController.isClosed) {
+          _connectedStreamController.add(null);
+        }
+      case NiosWsEventKind.push:
+        if (!_rustClosed && !_pushStreamController.isClosed) {
+          final raw = ev.payloadJson;
+          if (raw == null || raw.isEmpty) return;
+          try {
+            final decoded = jsonDecode(raw);
+            if (decoded is Map<String, dynamic>) {
+              _pushStreamController.add(decoded);
+            }
+          } catch (_) {}
+        }
+      case NiosWsEventKind.unauthorized:
+        if (!_rustClosed && ev.sentToken == readToken()) {
+          onUnauthorized?.call();
+        }
+      case NiosWsEventKind.closed:
+        break;
+    }
+  }
+
+  ApiException _mapRustException(NiosNetException error) {
+    Object? payload;
+    final rawPayload = error.payloadJson;
+    if (rawPayload != null && rawPayload.isNotEmpty && rawPayload != 'null') {
+      try {
+        payload = jsonDecode(rawPayload);
+      } catch (_) {}
+    }
+    return ApiException(
+      statusCode: error.statusCode,
+      message: error.message,
+      payload: payload,
+    );
+  }
+
+  bool get isConnected {
+    if (_disposed) return false;
+    final rust = _rustHandle;
+    if (rust != null) {
+      return !_rustClosed && rust.isConnected;
+    }
+    return !_closed && _isSocketOpen && _secretKey != null;
+  }
 
   String _getWsUrl() {
     final uri = Uri.parse(baseUrl);
@@ -154,6 +246,32 @@ class WebSocketClient {
         const ApiException(statusCode: 0, message: 'WebSocket client closed'),
       );
     }
+    if (_useRust) {
+      _rustClosed = false;
+      _closed = false;
+      final handle = _ensureRustHandle();
+      if (handle.isConnected) return Future.value();
+      final inFlight = _rustConnectTask;
+      if (inFlight != null) return inFlight;
+      final Future<void> task = () async {
+        try {
+          await handle.connect();
+        } on NiosNetException catch (e) {
+          throw _mapRustException(e);
+        }
+      }();
+      _rustConnectTask = task;
+      task.then<void>(
+        (_) {
+          if (identical(_rustConnectTask, task)) _rustConnectTask = null;
+        },
+        onError: (Object _, StackTrace _) {
+          if (identical(_rustConnectTask, task)) _rustConnectTask = null;
+        },
+      );
+      return task;
+    }
+    _dartTransportUsed = true;
     _closed = false;
     if (isConnected) return Future.value();
     final current = _connectTask;
@@ -324,6 +442,12 @@ class WebSocketClient {
   }
 
   void reconnectNow() {
+    final rust = _rustHandle;
+    if (rust != null) {
+      if (_rustClosed || _disposed || _rustBackgroundPaused) return;
+      rust.reconnectNow();
+      return;
+    }
     if (_closed || _disposed || _isBackgroundPaused) return;
     _reconnectTimer?.cancel();
     _reconnectTimer = null;
@@ -534,18 +658,19 @@ class WebSocketClient {
     }
   }
 
-  bool _safeToRetry(String action) =>
-      action.startsWith('get_') ||
-      action.startsWith('list_') ||
-      action.startsWith('search_') ||
-      const {
-        'history',
-        'search',
-        'message_replies',
-        'mark_read',
-        'ping',
-        'heartbeat',
-      }.contains(action);
+  bool _safeToRetry(String action) => NiosNet.isSupported
+      ? NiosNet.isSafeToRetry(action)
+      : action.startsWith('get_') ||
+          action.startsWith('list_') ||
+          action.startsWith('search_') ||
+          const {
+            'history',
+            'search',
+            'message_replies',
+            'mark_read',
+            'ping',
+            'heartbeat',
+          }.contains(action);
 
   Future<dynamic> request(
     String action, {
@@ -575,6 +700,7 @@ class WebSocketClient {
             session != _sessionEpoch ||
             token != readToken() ||
             _closed ||
+            _rustClosed ||
             _disposed) {
           rethrow;
         }
@@ -593,8 +719,26 @@ class WebSocketClient {
     required String? token,
   }) async {
     await connect();
-    if (session != _sessionEpoch || token != readToken()) {
+    if (_disposed ||
+        _rustClosed ||
+        session != _sessionEpoch ||
+        token != readToken()) {
       throw const ApiException(statusCode: 0, message: 'Request canceled');
+    }
+    if (_useRust) {
+      final handle = _ensureRustHandle();
+      try {
+        final replyJson = await handle.sendRequest(
+          action: action,
+          payloadJson: jsonEncode(payload ?? const <String, dynamic>{}),
+          token: token,
+          timeout: timeout,
+        );
+        if (replyJson.isEmpty || replyJson == 'null') return null;
+        return jsonDecode(replyJson);
+      } on NiosNetException catch (e) {
+        throw _mapRustException(e);
+      }
     }
     final channel = _channel;
     final epoch = _connectionEpoch;
@@ -743,6 +887,14 @@ class WebSocketClient {
   }
 
   void sendRaw(String data) {
+    final rust = _rustHandle;
+    if (rust != null) {
+      if (_disposed || _rustClosed || !rust.isConnected) return;
+      try {
+        rust.sendRaw(data);
+      } catch (_) {}
+      return;
+    }
     if (!isConnected || _channel == null) return;
     try {
       _channel!.sink.add(data);
@@ -752,12 +904,20 @@ class WebSocketClient {
   }
 
   bool _isBackgroundPaused = false;
-  bool get isBackgroundPaused => _isBackgroundPaused;
+  bool get isBackgroundPaused =>
+      _rustHandle != null ? _rustBackgroundPaused : _isBackgroundPaused;
 
   /// Pauses periodic heartbeat pings and auto-reconnect backoff while the application is in the background.
   void pauseForBackground() {
-    if (_isBackgroundPaused) return;
+    if (_isBackgroundPaused && _rustBackgroundPaused) return;
     _isBackgroundPaused = true;
+    _rustBackgroundPaused = true;
+    final rust = _rustHandle;
+    if (rust != null) {
+      rust.pauseForBackground();
+      debugPrint('[WebSocketClient] Paused for background energy saving.');
+      return;
+    }
     _stopHeartbeat();
     _reconnectTimer?.cancel();
     _reconnectTimer = null;
@@ -766,16 +926,30 @@ class WebSocketClient {
 
   /// Resumes normal WebSocket activity when the application returns to the foreground.
   void resumeFromBackground() {
-    if (!_isBackgroundPaused) return;
+    if (!_isBackgroundPaused && !_rustBackgroundPaused) return;
     _isBackgroundPaused = false;
+    _rustBackgroundPaused = false;
+    final rust = _rustHandle;
+    if (rust != null) {
+      if (_rustClosed || _disposed) return;
+      rust.resumeFromBackground();
+      return;
+    }
     if (_closed || _disposed) return;
     if (isConnected) _startHeartbeat();
     reconnectNow();
   }
 
   void disconnect() {
-    _closed = true;
     ++_sessionEpoch;
+    _closed = true;
+    _rustClosed = true;
+    final rust = _rustHandle;
+    if (rust != null) {
+      _rustConnectTask = null;
+      rust.disconnect();
+      return;
+    }
     _reconnectTimer?.cancel();
     _reconnectTimer = null;
     _retire(_connectionEpoch, 'WebSocket disconnected', reconnect: false);
@@ -785,6 +959,14 @@ class WebSocketClient {
     if (_disposed) return;
     disconnect();
     _disposed = true;
+    final rust = _rustHandle;
+    _rustHandle = null;
+    final sub = _rustEventSub;
+    _rustEventSub = null;
+    if (sub != null) {
+      unawaited(sub.cancel());
+    }
+    rust?.close();
     _connectedStreamController.close();
     _pushStreamController.close();
   }

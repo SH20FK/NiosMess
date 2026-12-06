@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:cryptography/cryptography.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nios_core_ffi/nios_core_ffi.dart';
 import 'package:universal_io/io.dart';
 import 'package:pulse_flutter/core/network/api_exception.dart';
 import 'package:pulse_flutter/core/network/web_socket_client.dart';
@@ -105,6 +106,11 @@ Future<void> _until(bool Function() check) async {
 }
 
 void main() {
+  setUpAll(() async {
+    final ready = await NiosCore.init(requireNative: true);
+    expect(ready, isTrue);
+  });
+
   Future<void> run(Future<void> Function(_Server) body) =>
       HttpOverrides.runWithHttpOverrides(() async {
         final server = _Server();

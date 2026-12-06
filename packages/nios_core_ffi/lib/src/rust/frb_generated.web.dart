@@ -7,6 +7,7 @@
 // ignore_for_file: argument_type_not_assignable
 
 import 'api/core.dart';
+import 'api/net.dart';
 import 'api/storage.dart';
 import 'dart:async';
 import 'dart:convert';
@@ -20,6 +21,14 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
     required super.generalizedFrbRustBinding,
     required super.portManager,
   });
+
+  @protected
+  AnyhowException dco_decode_AnyhowException(dynamic raw);
+
+  @protected
+  RustStreamSink<ApiWsEvent> dco_decode_StreamSink_api_ws_event_Sse(
+    dynamic raw,
+  );
 
   @protected
   String dco_decode_String(dynamic raw);
@@ -37,6 +46,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   ApiHistoryPage dco_decode_api_history_page(dynamic raw);
 
   @protected
+  ApiHttpMediaOutcome dco_decode_api_http_media_outcome(dynamic raw);
+
+  @protected
   ApiKvEntry dco_decode_api_kv_entry(dynamic raw);
 
   @protected
@@ -44,6 +56,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ApiMessageRow dco_decode_api_message_row(dynamic raw);
+
+  @protected
+  ApiNetError dco_decode_api_net_error(dynamic raw);
+
+  @protected
+  ApiNetErrorCode dco_decode_api_net_error_code(dynamic raw);
 
   @protected
   ApiScrollAnchor dco_decode_api_scroll_anchor(dynamic raw);
@@ -58,6 +76,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   ApiWindowBounds dco_decode_api_window_bounds(dynamic raw);
 
   @protected
+  ApiWsClientConfig dco_decode_api_ws_client_config(dynamic raw);
+
+  @protected
+  ApiWsEvent dco_decode_api_ws_event(dynamic raw);
+
+  @protected
+  ApiWsEventKind dco_decode_api_ws_event_kind(dynamic raw);
+
+  @protected
+  ApiWsRequestReply dco_decode_api_ws_request_reply(dynamic raw);
+
+  @protected
   bool dco_decode_bool(dynamic raw);
 
   @protected
@@ -65,6 +95,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ApiScrollAnchor dco_decode_box_autoadd_api_scroll_anchor(dynamic raw);
+
+  @protected
+  ApiWsClientConfig dco_decode_box_autoadd_api_ws_client_config(dynamic raw);
 
   @protected
   PlatformInt64 dco_decode_box_autoadd_i_64(dynamic raw);
@@ -141,13 +174,27 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Uint8List? dco_decode_opt_list_prim_u_8_strict(dynamic raw);
 
   @protected
+  int dco_decode_u_16(dynamic raw);
+
+  @protected
   int dco_decode_u_32(dynamic raw);
+
+  @protected
+  BigInt dco_decode_u_64(dynamic raw);
 
   @protected
   int dco_decode_u_8(dynamic raw);
 
   @protected
   void dco_decode_unit(dynamic raw);
+
+  @protected
+  AnyhowException sse_decode_AnyhowException(SseDeserializer deserializer);
+
+  @protected
+  RustStreamSink<ApiWsEvent> sse_decode_StreamSink_api_ws_event_Sse(
+    SseDeserializer deserializer,
+  );
 
   @protected
   String sse_decode_String(SseDeserializer deserializer);
@@ -165,6 +212,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   ApiHistoryPage sse_decode_api_history_page(SseDeserializer deserializer);
 
   @protected
+  ApiHttpMediaOutcome sse_decode_api_http_media_outcome(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   ApiKvEntry sse_decode_api_kv_entry(SseDeserializer deserializer);
 
   @protected
@@ -174,6 +226,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ApiMessageRow sse_decode_api_message_row(SseDeserializer deserializer);
+
+  @protected
+  ApiNetError sse_decode_api_net_error(SseDeserializer deserializer);
+
+  @protected
+  ApiNetErrorCode sse_decode_api_net_error_code(SseDeserializer deserializer);
 
   @protected
   ApiScrollAnchor sse_decode_api_scroll_anchor(SseDeserializer deserializer);
@@ -188,6 +246,22 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   ApiWindowBounds sse_decode_api_window_bounds(SseDeserializer deserializer);
 
   @protected
+  ApiWsClientConfig sse_decode_api_ws_client_config(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ApiWsEvent sse_decode_api_ws_event(SseDeserializer deserializer);
+
+  @protected
+  ApiWsEventKind sse_decode_api_ws_event_kind(SseDeserializer deserializer);
+
+  @protected
+  ApiWsRequestReply sse_decode_api_ws_request_reply(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   bool sse_decode_bool(SseDeserializer deserializer);
 
   @protected
@@ -197,6 +271,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ApiScrollAnchor sse_decode_box_autoadd_api_scroll_anchor(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ApiWsClientConfig sse_decode_box_autoadd_api_ws_client_config(
     SseDeserializer deserializer,
   );
 
@@ -289,13 +368,31 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Uint8List? sse_decode_opt_list_prim_u_8_strict(SseDeserializer deserializer);
 
   @protected
+  int sse_decode_u_16(SseDeserializer deserializer);
+
+  @protected
   int sse_decode_u_32(SseDeserializer deserializer);
+
+  @protected
+  BigInt sse_decode_u_64(SseDeserializer deserializer);
 
   @protected
   int sse_decode_u_8(SseDeserializer deserializer);
 
   @protected
   void sse_decode_unit(SseDeserializer deserializer);
+
+  @protected
+  void sse_encode_AnyhowException(
+    AnyhowException self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_StreamSink_api_ws_event_Sse(
+    RustStreamSink<ApiWsEvent> self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_String(String self, SseSerializer serializer);
@@ -319,6 +416,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_api_http_media_outcome(
+    ApiHttpMediaOutcome self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_api_kv_entry(ApiKvEntry self, SseSerializer serializer);
 
   @protected
@@ -329,6 +432,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_api_message_row(ApiMessageRow self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_api_net_error(ApiNetError self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_api_net_error_code(
+    ApiNetErrorCode self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_api_scroll_anchor(
@@ -352,6 +464,27 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_api_ws_client_config(
+    ApiWsClientConfig self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_api_ws_event(ApiWsEvent self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_api_ws_event_kind(
+    ApiWsEventKind self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_api_ws_request_reply(
+    ApiWsRequestReply self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_bool(bool self, SseSerializer serializer);
 
   @protected
@@ -363,6 +496,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_box_autoadd_api_scroll_anchor(
     ApiScrollAnchor self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_api_ws_client_config(
+    ApiWsClientConfig self,
     SseSerializer serializer,
   );
 
@@ -484,7 +623,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_u_16(int self, SseSerializer serializer);
+
+  @protected
   void sse_encode_u_32(int self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_u_64(BigInt self, SseSerializer serializer);
 
   @protected
   void sse_encode_u_8(int self, SseSerializer serializer);

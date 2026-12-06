@@ -144,6 +144,7 @@ class WsMediaFetcher {
     ),
   );
   static http.Client _httpClient = http.Client();
+  static bool _debugHttpOverride = false;
   static Future<Directory> Function() _temporaryDirectory =
       getTemporaryDirectory;
   static final Map<String, Future<String>> _inFlightFiles = {};
@@ -190,6 +191,7 @@ class WsMediaFetcher {
     final oldLegacyCleanup = _configuredLegacyCleanup;
     final oldShared = _configuredSharedImageCache;
     final oldDebugCacheOverride = _debugCacheOverride;
+    final oldDebugHttpOverride = _debugHttpOverride;
     _configuredCacheManager = cacheManager;
     _configuredPlaybackCache = playbackCache;
     _httpClient = httpClient;
@@ -197,6 +199,7 @@ class WsMediaFetcher {
     _configuredLegacyCleanup = () async {};
     _configuredSharedImageCache = sharedImageCache;
     _debugCacheOverride = true;
+    _debugHttpOverride = true;
     return () {
       _configuredCacheManager = oldCache;
       _configuredPlaybackCache = oldPlayback;
@@ -205,6 +208,7 @@ class WsMediaFetcher {
       _configuredLegacyCleanup = oldLegacyCleanup;
       _configuredSharedImageCache = oldShared;
       _debugCacheOverride = oldDebugCacheOverride;
+      _debugHttpOverride = oldDebugHttpOverride;
     };
   }
 
@@ -881,6 +885,9 @@ class WsMediaFetcher {
     int generation,
     String cacheKey,
   ) async {
+    if (!_debugHttpOverride && NiosNet.isSupported) {
+      return _rustHttpDownloadToFile(cleanPath, token, generation, cacheKey);
+    }
     // The authenticated endpoint supports legacy paths and preserves headers
     // without retaining response.bodyBytes for the duration of playback.
     final request =
@@ -934,6 +941,81 @@ class WsMediaFetcher {
       _checkAccount(generation);
       // A failed/aborted stream is never published. Players only see the final
       // name after a complete response and atomic rename on this filesystem.
+      final complete = await partial.rename(
+        '${directory.path}/download.complete',
+      );
+      final put = await _cacheManager.putFileStream(
+        cacheKey,
+        complete.openRead(),
+        fileExtension: _getFileExtension(cleanPath),
+      );
+      if (generation != _accountGeneration) {
+        await _cacheManager.removeFile(cacheKey);
+        throw StateError('Account changed');
+      }
+      return put.path;
+    } finally {
+      if (await directory.exists()) await directory.delete(recursive: true);
+    }
+  }
+
+  static Future<String> _rustHttpDownloadToFile(
+    String cleanPath,
+    String token,
+    int generation,
+    String cacheKey,
+  ) async {
+    if (kIsWeb) {
+      final NiosHttpMediaOutcome outcome;
+      try {
+        outcome = await NiosNet.downloadMedia(
+          origin: ApiConstants.origin,
+          token: token,
+          filePath: cleanPath,
+        ).timeout(const Duration(seconds: 95));
+      } on TimeoutException {
+        throw StateError('Media download timed out');
+      } on NiosNetException catch (e) {
+        throw StateError('Media download failed (${e.message})');
+      }
+      if (outcome.statusCode != 200) {
+        throw StateError('MEDIA_HTTP_${outcome.statusCode}');
+      }
+      final bytes = outcome.bytes;
+      if (bytes == null) {
+        throw StateError('Media download returned empty body');
+      }
+      _checkAccount(generation);
+      final put = await _cacheManager.putFile(
+        cacheKey,
+        bytes,
+        fileExtension: _getFileExtension(cleanPath),
+      );
+      if (generation != _accountGeneration) {
+        await _cacheManager.removeFile(cacheKey);
+        throw StateError('Account changed');
+      }
+      return put.path;
+    }
+
+    final directory = await _newStagingDirectory(generation);
+    try {
+      final partial = File('${directory.path}/download.partial');
+      final NiosHttpMediaOutcome outcome;
+      try {
+        outcome = await NiosNet.downloadMedia(
+          origin: ApiConstants.origin,
+          token: token,
+          filePath: cleanPath,
+          destPartialPath: partial.path,
+        );
+      } on NiosNetException catch (e) {
+        throw StateError('Media download failed (${e.message})');
+      }
+      if (outcome.statusCode != 200) {
+        throw StateError('MEDIA_HTTP_${outcome.statusCode}');
+      }
+      _checkAccount(generation);
       final complete = await partial.rename(
         '${directory.path}/download.complete',
       );

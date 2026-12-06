@@ -74,6 +74,7 @@ import 'services/call_sender_quality_test.dart' as call_sender_quality;
 import 'widgets/bot_keyboard_feedback_test.dart' as bot_keyboard_feedback;
 import 'widgets/web_workspace_test.dart' as web_workspace;
 import 'core/network/web_socket_reliability_test.dart' as transport_reliability;
+import 'core/network/nios_core_net_test.dart' as nios_core_net;
 import 'widgets/message_surface_test.dart' as message_surfaces;
 import 'providers/inbox_reliability_test.dart' as inbox_reliability;
 import 'unit/message_preview_text_test.dart' as message_previews;
@@ -638,6 +639,7 @@ void main() {
 
     group('push_body_localization', push_body_localization.main);
     group('direct_chat_selection', unit_direct_chat_selection.main);
+    group('nios_core_net', nios_core_net.main);
     // End-to-End & Integration Suites
     e2e_niosgram_and_settings.main();
     integration_e2e_auth_flow.main();

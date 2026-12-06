@@ -4,6 +4,7 @@
 // ignore_for_file: unused_import, unused_element, unnecessary_import, duplicate_ignore, invalid_use_of_internal_member, annotate_overrides, non_constant_identifier_names, curly_braces_in_flow_control_structures, prefer_const_literals_to_create_immutables, unused_field
 
 import 'api/core.dart';
+import 'api/net.dart';
 import 'api/storage.dart';
 import 'dart:async';
 import 'dart:convert';
@@ -11,497 +12,362 @@ import 'dart:ffi' as ffi;
 import 'frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 
-abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
-  RustLibApiImplPlatform({
-    required super.handler,
-    required super.wire,
-    required super.generalizedFrbRustBinding,
-    required super.portManager,
-  });
 
-  @protected
-  String dco_decode_String(dynamic raw);
 
-  @protected
-  ApiCacheKind dco_decode_api_cache_kind(dynamic raw);
 
-  @protected
-  ApiChatRowInput dco_decode_api_chat_row_input(dynamic raw);
+                abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
+                  RustLibApiImplPlatform({
+                    required super.handler,
+                    required super.wire,
+                    required super.generalizedFrbRustBinding,
+                    required super.portManager,
+                  });
 
-  @protected
-  ApiDraftEntry dco_decode_api_draft_entry(dynamic raw);
+                  
 
-  @protected
-  ApiHistoryPage dco_decode_api_history_page(dynamic raw);
+                  @protected AnyhowException dco_decode_AnyhowException(dynamic raw);
 
-  @protected
-  ApiKvEntry dco_decode_api_kv_entry(dynamic raw);
+@protected RustStreamSink<ApiWsEvent> dco_decode_StreamSink_api_ws_event_Sse(dynamic raw);
 
-  @protected
-  ApiMessageRecordInput dco_decode_api_message_record_input(dynamic raw);
+@protected String dco_decode_String(dynamic raw);
 
-  @protected
-  ApiMessageRow dco_decode_api_message_row(dynamic raw);
+@protected ApiCacheKind dco_decode_api_cache_kind(dynamic raw);
 
-  @protected
-  ApiScrollAnchor dco_decode_api_scroll_anchor(dynamic raw);
+@protected ApiChatRowInput dco_decode_api_chat_row_input(dynamic raw);
 
-  @protected
-  ApiSearchHit dco_decode_api_search_hit(dynamic raw);
+@protected ApiDraftEntry dco_decode_api_draft_entry(dynamic raw);
 
-  @protected
-  ApiStorageStats dco_decode_api_storage_stats(dynamic raw);
+@protected ApiHistoryPage dco_decode_api_history_page(dynamic raw);
 
-  @protected
-  ApiWindowBounds dco_decode_api_window_bounds(dynamic raw);
+@protected ApiHttpMediaOutcome dco_decode_api_http_media_outcome(dynamic raw);
 
-  @protected
-  bool dco_decode_bool(dynamic raw);
+@protected ApiKvEntry dco_decode_api_kv_entry(dynamic raw);
 
-  @protected
-  ApiMessageRow dco_decode_box_autoadd_api_message_row(dynamic raw);
+@protected ApiMessageRecordInput dco_decode_api_message_record_input(dynamic raw);
 
-  @protected
-  ApiScrollAnchor dco_decode_box_autoadd_api_scroll_anchor(dynamic raw);
+@protected ApiMessageRow dco_decode_api_message_row(dynamic raw);
 
-  @protected
-  PlatformInt64 dco_decode_box_autoadd_i_64(dynamic raw);
+@protected ApiNetError dco_decode_api_net_error(dynamic raw);
 
-  @protected
-  int dco_decode_box_autoadd_u_32(dynamic raw);
+@protected ApiNetErrorCode dco_decode_api_net_error_code(dynamic raw);
 
-  @protected
-  CoreRuntimeInfo dco_decode_core_runtime_info(dynamic raw);
+@protected ApiScrollAnchor dco_decode_api_scroll_anchor(dynamic raw);
 
-  @protected
-  double dco_decode_f_64(dynamic raw);
+@protected ApiSearchHit dco_decode_api_search_hit(dynamic raw);
 
-  @protected
-  int dco_decode_i_32(dynamic raw);
+@protected ApiStorageStats dco_decode_api_storage_stats(dynamic raw);
 
-  @protected
-  PlatformInt64 dco_decode_i_64(dynamic raw);
+@protected ApiWindowBounds dco_decode_api_window_bounds(dynamic raw);
 
-  @protected
-  List<String> dco_decode_list_String(dynamic raw);
+@protected ApiWsClientConfig dco_decode_api_ws_client_config(dynamic raw);
 
-  @protected
-  List<ApiChatRowInput> dco_decode_list_api_chat_row_input(dynamic raw);
+@protected ApiWsEvent dco_decode_api_ws_event(dynamic raw);
 
-  @protected
-  List<ApiDraftEntry> dco_decode_list_api_draft_entry(dynamic raw);
+@protected ApiWsEventKind dco_decode_api_ws_event_kind(dynamic raw);
 
-  @protected
-  List<ApiKvEntry> dco_decode_list_api_kv_entry(dynamic raw);
+@protected ApiWsRequestReply dco_decode_api_ws_request_reply(dynamic raw);
 
-  @protected
-  List<ApiMessageRecordInput> dco_decode_list_api_message_record_input(
-    dynamic raw,
-  );
+@protected bool dco_decode_bool(dynamic raw);
 
-  @protected
-  List<ApiMessageRow> dco_decode_list_api_message_row(dynamic raw);
+@protected ApiMessageRow dco_decode_box_autoadd_api_message_row(dynamic raw);
 
-  @protected
-  List<ApiSearchHit> dco_decode_list_api_search_hit(dynamic raw);
+@protected ApiScrollAnchor dco_decode_box_autoadd_api_scroll_anchor(dynamic raw);
 
-  @protected
-  Int64List dco_decode_list_prim_i_64_strict(dynamic raw);
+@protected ApiWsClientConfig dco_decode_box_autoadd_api_ws_client_config(dynamic raw);
 
-  @protected
-  List<int> dco_decode_list_prim_u_8_loose(dynamic raw);
+@protected PlatformInt64 dco_decode_box_autoadd_i_64(dynamic raw);
 
-  @protected
-  Uint8List dco_decode_list_prim_u_8_strict(dynamic raw);
+@protected int dco_decode_box_autoadd_u_32(dynamic raw);
 
-  @protected
-  NiosCoreError dco_decode_nios_core_error(dynamic raw);
+@protected CoreRuntimeInfo dco_decode_core_runtime_info(dynamic raw);
 
-  @protected
-  NiosCoreErrorCode dco_decode_nios_core_error_code(dynamic raw);
+@protected double dco_decode_f_64(dynamic raw);
 
-  @protected
-  String? dco_decode_opt_String(dynamic raw);
+@protected int dco_decode_i_32(dynamic raw);
 
-  @protected
-  ApiMessageRow? dco_decode_opt_box_autoadd_api_message_row(dynamic raw);
+@protected PlatformInt64 dco_decode_i_64(dynamic raw);
 
-  @protected
-  ApiScrollAnchor? dco_decode_opt_box_autoadd_api_scroll_anchor(dynamic raw);
+@protected List<String> dco_decode_list_String(dynamic raw);
 
-  @protected
-  PlatformInt64? dco_decode_opt_box_autoadd_i_64(dynamic raw);
+@protected List<ApiChatRowInput> dco_decode_list_api_chat_row_input(dynamic raw);
 
-  @protected
-  int? dco_decode_opt_box_autoadd_u_32(dynamic raw);
+@protected List<ApiDraftEntry> dco_decode_list_api_draft_entry(dynamic raw);
 
-  @protected
-  Uint8List? dco_decode_opt_list_prim_u_8_strict(dynamic raw);
+@protected List<ApiKvEntry> dco_decode_list_api_kv_entry(dynamic raw);
 
-  @protected
-  int dco_decode_u_32(dynamic raw);
+@protected List<ApiMessageRecordInput> dco_decode_list_api_message_record_input(dynamic raw);
 
-  @protected
-  int dco_decode_u_8(dynamic raw);
+@protected List<ApiMessageRow> dco_decode_list_api_message_row(dynamic raw);
 
-  @protected
-  void dco_decode_unit(dynamic raw);
+@protected List<ApiSearchHit> dco_decode_list_api_search_hit(dynamic raw);
 
-  @protected
-  String sse_decode_String(SseDeserializer deserializer);
+@protected Int64List dco_decode_list_prim_i_64_strict(dynamic raw);
 
-  @protected
-  ApiCacheKind sse_decode_api_cache_kind(SseDeserializer deserializer);
+@protected List<int> dco_decode_list_prim_u_8_loose(dynamic raw);
 
-  @protected
-  ApiChatRowInput sse_decode_api_chat_row_input(SseDeserializer deserializer);
+@protected Uint8List dco_decode_list_prim_u_8_strict(dynamic raw);
 
-  @protected
-  ApiDraftEntry sse_decode_api_draft_entry(SseDeserializer deserializer);
+@protected NiosCoreError dco_decode_nios_core_error(dynamic raw);
 
-  @protected
-  ApiHistoryPage sse_decode_api_history_page(SseDeserializer deserializer);
+@protected NiosCoreErrorCode dco_decode_nios_core_error_code(dynamic raw);
 
-  @protected
-  ApiKvEntry sse_decode_api_kv_entry(SseDeserializer deserializer);
+@protected String? dco_decode_opt_String(dynamic raw);
 
-  @protected
-  ApiMessageRecordInput sse_decode_api_message_record_input(
-    SseDeserializer deserializer,
-  );
+@protected ApiMessageRow? dco_decode_opt_box_autoadd_api_message_row(dynamic raw);
 
-  @protected
-  ApiMessageRow sse_decode_api_message_row(SseDeserializer deserializer);
+@protected ApiScrollAnchor? dco_decode_opt_box_autoadd_api_scroll_anchor(dynamic raw);
 
-  @protected
-  ApiScrollAnchor sse_decode_api_scroll_anchor(SseDeserializer deserializer);
+@protected PlatformInt64? dco_decode_opt_box_autoadd_i_64(dynamic raw);
 
-  @protected
-  ApiSearchHit sse_decode_api_search_hit(SseDeserializer deserializer);
+@protected int? dco_decode_opt_box_autoadd_u_32(dynamic raw);
 
-  @protected
-  ApiStorageStats sse_decode_api_storage_stats(SseDeserializer deserializer);
+@protected Uint8List? dco_decode_opt_list_prim_u_8_strict(dynamic raw);
 
-  @protected
-  ApiWindowBounds sse_decode_api_window_bounds(SseDeserializer deserializer);
+@protected int dco_decode_u_16(dynamic raw);
 
-  @protected
-  bool sse_decode_bool(SseDeserializer deserializer);
+@protected int dco_decode_u_32(dynamic raw);
 
-  @protected
-  ApiMessageRow sse_decode_box_autoadd_api_message_row(
-    SseDeserializer deserializer,
-  );
+@protected BigInt dco_decode_u_64(dynamic raw);
 
-  @protected
-  ApiScrollAnchor sse_decode_box_autoadd_api_scroll_anchor(
-    SseDeserializer deserializer,
-  );
+@protected int dco_decode_u_8(dynamic raw);
 
-  @protected
-  PlatformInt64 sse_decode_box_autoadd_i_64(SseDeserializer deserializer);
+@protected void dco_decode_unit(dynamic raw);
 
-  @protected
-  int sse_decode_box_autoadd_u_32(SseDeserializer deserializer);
+@protected AnyhowException sse_decode_AnyhowException(SseDeserializer deserializer);
 
-  @protected
-  CoreRuntimeInfo sse_decode_core_runtime_info(SseDeserializer deserializer);
+@protected RustStreamSink<ApiWsEvent> sse_decode_StreamSink_api_ws_event_Sse(SseDeserializer deserializer);
 
-  @protected
-  double sse_decode_f_64(SseDeserializer deserializer);
+@protected String sse_decode_String(SseDeserializer deserializer);
 
-  @protected
-  int sse_decode_i_32(SseDeserializer deserializer);
+@protected ApiCacheKind sse_decode_api_cache_kind(SseDeserializer deserializer);
 
-  @protected
-  PlatformInt64 sse_decode_i_64(SseDeserializer deserializer);
+@protected ApiChatRowInput sse_decode_api_chat_row_input(SseDeserializer deserializer);
 
-  @protected
-  List<String> sse_decode_list_String(SseDeserializer deserializer);
+@protected ApiDraftEntry sse_decode_api_draft_entry(SseDeserializer deserializer);
 
-  @protected
-  List<ApiChatRowInput> sse_decode_list_api_chat_row_input(
-    SseDeserializer deserializer,
-  );
+@protected ApiHistoryPage sse_decode_api_history_page(SseDeserializer deserializer);
 
-  @protected
-  List<ApiDraftEntry> sse_decode_list_api_draft_entry(
-    SseDeserializer deserializer,
-  );
+@protected ApiHttpMediaOutcome sse_decode_api_http_media_outcome(SseDeserializer deserializer);
 
-  @protected
-  List<ApiKvEntry> sse_decode_list_api_kv_entry(SseDeserializer deserializer);
+@protected ApiKvEntry sse_decode_api_kv_entry(SseDeserializer deserializer);
 
-  @protected
-  List<ApiMessageRecordInput> sse_decode_list_api_message_record_input(
-    SseDeserializer deserializer,
-  );
+@protected ApiMessageRecordInput sse_decode_api_message_record_input(SseDeserializer deserializer);
 
-  @protected
-  List<ApiMessageRow> sse_decode_list_api_message_row(
-    SseDeserializer deserializer,
-  );
+@protected ApiMessageRow sse_decode_api_message_row(SseDeserializer deserializer);
 
-  @protected
-  List<ApiSearchHit> sse_decode_list_api_search_hit(
-    SseDeserializer deserializer,
-  );
+@protected ApiNetError sse_decode_api_net_error(SseDeserializer deserializer);
 
-  @protected
-  Int64List sse_decode_list_prim_i_64_strict(SseDeserializer deserializer);
+@protected ApiNetErrorCode sse_decode_api_net_error_code(SseDeserializer deserializer);
 
-  @protected
-  List<int> sse_decode_list_prim_u_8_loose(SseDeserializer deserializer);
+@protected ApiScrollAnchor sse_decode_api_scroll_anchor(SseDeserializer deserializer);
 
-  @protected
-  Uint8List sse_decode_list_prim_u_8_strict(SseDeserializer deserializer);
+@protected ApiSearchHit sse_decode_api_search_hit(SseDeserializer deserializer);
 
-  @protected
-  NiosCoreError sse_decode_nios_core_error(SseDeserializer deserializer);
+@protected ApiStorageStats sse_decode_api_storage_stats(SseDeserializer deserializer);
 
-  @protected
-  NiosCoreErrorCode sse_decode_nios_core_error_code(
-    SseDeserializer deserializer,
-  );
+@protected ApiWindowBounds sse_decode_api_window_bounds(SseDeserializer deserializer);
 
-  @protected
-  String? sse_decode_opt_String(SseDeserializer deserializer);
+@protected ApiWsClientConfig sse_decode_api_ws_client_config(SseDeserializer deserializer);
 
-  @protected
-  ApiMessageRow? sse_decode_opt_box_autoadd_api_message_row(
-    SseDeserializer deserializer,
-  );
+@protected ApiWsEvent sse_decode_api_ws_event(SseDeserializer deserializer);
 
-  @protected
-  ApiScrollAnchor? sse_decode_opt_box_autoadd_api_scroll_anchor(
-    SseDeserializer deserializer,
-  );
+@protected ApiWsEventKind sse_decode_api_ws_event_kind(SseDeserializer deserializer);
 
-  @protected
-  PlatformInt64? sse_decode_opt_box_autoadd_i_64(SseDeserializer deserializer);
+@protected ApiWsRequestReply sse_decode_api_ws_request_reply(SseDeserializer deserializer);
 
-  @protected
-  int? sse_decode_opt_box_autoadd_u_32(SseDeserializer deserializer);
+@protected bool sse_decode_bool(SseDeserializer deserializer);
 
-  @protected
-  Uint8List? sse_decode_opt_list_prim_u_8_strict(SseDeserializer deserializer);
+@protected ApiMessageRow sse_decode_box_autoadd_api_message_row(SseDeserializer deserializer);
 
-  @protected
-  int sse_decode_u_32(SseDeserializer deserializer);
+@protected ApiScrollAnchor sse_decode_box_autoadd_api_scroll_anchor(SseDeserializer deserializer);
 
-  @protected
-  int sse_decode_u_8(SseDeserializer deserializer);
+@protected ApiWsClientConfig sse_decode_box_autoadd_api_ws_client_config(SseDeserializer deserializer);
 
-  @protected
-  void sse_decode_unit(SseDeserializer deserializer);
+@protected PlatformInt64 sse_decode_box_autoadd_i_64(SseDeserializer deserializer);
 
-  @protected
-  void sse_encode_String(String self, SseSerializer serializer);
+@protected int sse_decode_box_autoadd_u_32(SseDeserializer deserializer);
 
-  @protected
-  void sse_encode_api_cache_kind(ApiCacheKind self, SseSerializer serializer);
+@protected CoreRuntimeInfo sse_decode_core_runtime_info(SseDeserializer deserializer);
 
-  @protected
-  void sse_encode_api_chat_row_input(
-    ApiChatRowInput self,
-    SseSerializer serializer,
-  );
+@protected double sse_decode_f_64(SseDeserializer deserializer);
 
-  @protected
-  void sse_encode_api_draft_entry(ApiDraftEntry self, SseSerializer serializer);
+@protected int sse_decode_i_32(SseDeserializer deserializer);
 
-  @protected
-  void sse_encode_api_history_page(
-    ApiHistoryPage self,
-    SseSerializer serializer,
-  );
+@protected PlatformInt64 sse_decode_i_64(SseDeserializer deserializer);
 
-  @protected
-  void sse_encode_api_kv_entry(ApiKvEntry self, SseSerializer serializer);
+@protected List<String> sse_decode_list_String(SseDeserializer deserializer);
 
-  @protected
-  void sse_encode_api_message_record_input(
-    ApiMessageRecordInput self,
-    SseSerializer serializer,
-  );
+@protected List<ApiChatRowInput> sse_decode_list_api_chat_row_input(SseDeserializer deserializer);
 
-  @protected
-  void sse_encode_api_message_row(ApiMessageRow self, SseSerializer serializer);
+@protected List<ApiDraftEntry> sse_decode_list_api_draft_entry(SseDeserializer deserializer);
 
-  @protected
-  void sse_encode_api_scroll_anchor(
-    ApiScrollAnchor self,
-    SseSerializer serializer,
-  );
+@protected List<ApiKvEntry> sse_decode_list_api_kv_entry(SseDeserializer deserializer);
 
-  @protected
-  void sse_encode_api_search_hit(ApiSearchHit self, SseSerializer serializer);
+@protected List<ApiMessageRecordInput> sse_decode_list_api_message_record_input(SseDeserializer deserializer);
 
-  @protected
-  void sse_encode_api_storage_stats(
-    ApiStorageStats self,
-    SseSerializer serializer,
-  );
+@protected List<ApiMessageRow> sse_decode_list_api_message_row(SseDeserializer deserializer);
 
-  @protected
-  void sse_encode_api_window_bounds(
-    ApiWindowBounds self,
-    SseSerializer serializer,
-  );
+@protected List<ApiSearchHit> sse_decode_list_api_search_hit(SseDeserializer deserializer);
 
-  @protected
-  void sse_encode_bool(bool self, SseSerializer serializer);
+@protected Int64List sse_decode_list_prim_i_64_strict(SseDeserializer deserializer);
 
-  @protected
-  void sse_encode_box_autoadd_api_message_row(
-    ApiMessageRow self,
-    SseSerializer serializer,
-  );
+@protected List<int> sse_decode_list_prim_u_8_loose(SseDeserializer deserializer);
 
-  @protected
-  void sse_encode_box_autoadd_api_scroll_anchor(
-    ApiScrollAnchor self,
-    SseSerializer serializer,
-  );
+@protected Uint8List sse_decode_list_prim_u_8_strict(SseDeserializer deserializer);
 
-  @protected
-  void sse_encode_box_autoadd_i_64(
-    PlatformInt64 self,
-    SseSerializer serializer,
-  );
+@protected NiosCoreError sse_decode_nios_core_error(SseDeserializer deserializer);
 
-  @protected
-  void sse_encode_box_autoadd_u_32(int self, SseSerializer serializer);
+@protected NiosCoreErrorCode sse_decode_nios_core_error_code(SseDeserializer deserializer);
 
-  @protected
-  void sse_encode_core_runtime_info(
-    CoreRuntimeInfo self,
-    SseSerializer serializer,
-  );
+@protected String? sse_decode_opt_String(SseDeserializer deserializer);
 
-  @protected
-  void sse_encode_f_64(double self, SseSerializer serializer);
+@protected ApiMessageRow? sse_decode_opt_box_autoadd_api_message_row(SseDeserializer deserializer);
 
-  @protected
-  void sse_encode_i_32(int self, SseSerializer serializer);
+@protected ApiScrollAnchor? sse_decode_opt_box_autoadd_api_scroll_anchor(SseDeserializer deserializer);
 
-  @protected
-  void sse_encode_i_64(PlatformInt64 self, SseSerializer serializer);
+@protected PlatformInt64? sse_decode_opt_box_autoadd_i_64(SseDeserializer deserializer);
 
-  @protected
-  void sse_encode_list_String(List<String> self, SseSerializer serializer);
+@protected int? sse_decode_opt_box_autoadd_u_32(SseDeserializer deserializer);
 
-  @protected
-  void sse_encode_list_api_chat_row_input(
-    List<ApiChatRowInput> self,
-    SseSerializer serializer,
-  );
+@protected Uint8List? sse_decode_opt_list_prim_u_8_strict(SseDeserializer deserializer);
 
-  @protected
-  void sse_encode_list_api_draft_entry(
-    List<ApiDraftEntry> self,
-    SseSerializer serializer,
-  );
+@protected int sse_decode_u_16(SseDeserializer deserializer);
 
-  @protected
-  void sse_encode_list_api_kv_entry(
-    List<ApiKvEntry> self,
-    SseSerializer serializer,
-  );
+@protected int sse_decode_u_32(SseDeserializer deserializer);
 
-  @protected
-  void sse_encode_list_api_message_record_input(
-    List<ApiMessageRecordInput> self,
-    SseSerializer serializer,
-  );
+@protected BigInt sse_decode_u_64(SseDeserializer deserializer);
 
-  @protected
-  void sse_encode_list_api_message_row(
-    List<ApiMessageRow> self,
-    SseSerializer serializer,
-  );
+@protected int sse_decode_u_8(SseDeserializer deserializer);
 
-  @protected
-  void sse_encode_list_api_search_hit(
-    List<ApiSearchHit> self,
-    SseSerializer serializer,
-  );
+@protected void sse_decode_unit(SseDeserializer deserializer);
 
-  @protected
-  void sse_encode_list_prim_i_64_strict(
-    Int64List self,
-    SseSerializer serializer,
-  );
+@protected void sse_encode_AnyhowException(AnyhowException self, SseSerializer serializer);
 
-  @protected
-  void sse_encode_list_prim_u_8_loose(List<int> self, SseSerializer serializer);
+@protected void sse_encode_StreamSink_api_ws_event_Sse(RustStreamSink<ApiWsEvent> self, SseSerializer serializer);
 
-  @protected
-  void sse_encode_list_prim_u_8_strict(
-    Uint8List self,
-    SseSerializer serializer,
-  );
+@protected void sse_encode_String(String self, SseSerializer serializer);
 
-  @protected
-  void sse_encode_nios_core_error(NiosCoreError self, SseSerializer serializer);
+@protected void sse_encode_api_cache_kind(ApiCacheKind self, SseSerializer serializer);
 
-  @protected
-  void sse_encode_nios_core_error_code(
-    NiosCoreErrorCode self,
-    SseSerializer serializer,
-  );
+@protected void sse_encode_api_chat_row_input(ApiChatRowInput self, SseSerializer serializer);
 
-  @protected
-  void sse_encode_opt_String(String? self, SseSerializer serializer);
+@protected void sse_encode_api_draft_entry(ApiDraftEntry self, SseSerializer serializer);
 
-  @protected
-  void sse_encode_opt_box_autoadd_api_message_row(
-    ApiMessageRow? self,
-    SseSerializer serializer,
-  );
+@protected void sse_encode_api_history_page(ApiHistoryPage self, SseSerializer serializer);
 
-  @protected
-  void sse_encode_opt_box_autoadd_api_scroll_anchor(
-    ApiScrollAnchor? self,
-    SseSerializer serializer,
-  );
+@protected void sse_encode_api_http_media_outcome(ApiHttpMediaOutcome self, SseSerializer serializer);
 
-  @protected
-  void sse_encode_opt_box_autoadd_i_64(
-    PlatformInt64? self,
-    SseSerializer serializer,
-  );
+@protected void sse_encode_api_kv_entry(ApiKvEntry self, SseSerializer serializer);
 
-  @protected
-  void sse_encode_opt_box_autoadd_u_32(int? self, SseSerializer serializer);
+@protected void sse_encode_api_message_record_input(ApiMessageRecordInput self, SseSerializer serializer);
 
-  @protected
-  void sse_encode_opt_list_prim_u_8_strict(
-    Uint8List? self,
-    SseSerializer serializer,
-  );
+@protected void sse_encode_api_message_row(ApiMessageRow self, SseSerializer serializer);
 
-  @protected
-  void sse_encode_u_32(int self, SseSerializer serializer);
+@protected void sse_encode_api_net_error(ApiNetError self, SseSerializer serializer);
 
-  @protected
-  void sse_encode_u_8(int self, SseSerializer serializer);
+@protected void sse_encode_api_net_error_code(ApiNetErrorCode self, SseSerializer serializer);
 
-  @protected
-  void sse_encode_unit(void self, SseSerializer serializer);
-}
+@protected void sse_encode_api_scroll_anchor(ApiScrollAnchor self, SseSerializer serializer);
+
+@protected void sse_encode_api_search_hit(ApiSearchHit self, SseSerializer serializer);
+
+@protected void sse_encode_api_storage_stats(ApiStorageStats self, SseSerializer serializer);
+
+@protected void sse_encode_api_window_bounds(ApiWindowBounds self, SseSerializer serializer);
+
+@protected void sse_encode_api_ws_client_config(ApiWsClientConfig self, SseSerializer serializer);
+
+@protected void sse_encode_api_ws_event(ApiWsEvent self, SseSerializer serializer);
+
+@protected void sse_encode_api_ws_event_kind(ApiWsEventKind self, SseSerializer serializer);
+
+@protected void sse_encode_api_ws_request_reply(ApiWsRequestReply self, SseSerializer serializer);
+
+@protected void sse_encode_bool(bool self, SseSerializer serializer);
+
+@protected void sse_encode_box_autoadd_api_message_row(ApiMessageRow self, SseSerializer serializer);
+
+@protected void sse_encode_box_autoadd_api_scroll_anchor(ApiScrollAnchor self, SseSerializer serializer);
+
+@protected void sse_encode_box_autoadd_api_ws_client_config(ApiWsClientConfig self, SseSerializer serializer);
+
+@protected void sse_encode_box_autoadd_i_64(PlatformInt64 self, SseSerializer serializer);
+
+@protected void sse_encode_box_autoadd_u_32(int self, SseSerializer serializer);
+
+@protected void sse_encode_core_runtime_info(CoreRuntimeInfo self, SseSerializer serializer);
+
+@protected void sse_encode_f_64(double self, SseSerializer serializer);
+
+@protected void sse_encode_i_32(int self, SseSerializer serializer);
+
+@protected void sse_encode_i_64(PlatformInt64 self, SseSerializer serializer);
+
+@protected void sse_encode_list_String(List<String> self, SseSerializer serializer);
+
+@protected void sse_encode_list_api_chat_row_input(List<ApiChatRowInput> self, SseSerializer serializer);
+
+@protected void sse_encode_list_api_draft_entry(List<ApiDraftEntry> self, SseSerializer serializer);
+
+@protected void sse_encode_list_api_kv_entry(List<ApiKvEntry> self, SseSerializer serializer);
+
+@protected void sse_encode_list_api_message_record_input(List<ApiMessageRecordInput> self, SseSerializer serializer);
+
+@protected void sse_encode_list_api_message_row(List<ApiMessageRow> self, SseSerializer serializer);
+
+@protected void sse_encode_list_api_search_hit(List<ApiSearchHit> self, SseSerializer serializer);
+
+@protected void sse_encode_list_prim_i_64_strict(Int64List self, SseSerializer serializer);
+
+@protected void sse_encode_list_prim_u_8_loose(List<int> self, SseSerializer serializer);
+
+@protected void sse_encode_list_prim_u_8_strict(Uint8List self, SseSerializer serializer);
+
+@protected void sse_encode_nios_core_error(NiosCoreError self, SseSerializer serializer);
+
+@protected void sse_encode_nios_core_error_code(NiosCoreErrorCode self, SseSerializer serializer);
+
+@protected void sse_encode_opt_String(String? self, SseSerializer serializer);
+
+@protected void sse_encode_opt_box_autoadd_api_message_row(ApiMessageRow? self, SseSerializer serializer);
+
+@protected void sse_encode_opt_box_autoadd_api_scroll_anchor(ApiScrollAnchor? self, SseSerializer serializer);
+
+@protected void sse_encode_opt_box_autoadd_i_64(PlatformInt64? self, SseSerializer serializer);
+
+@protected void sse_encode_opt_box_autoadd_u_32(int? self, SseSerializer serializer);
+
+@protected void sse_encode_opt_list_prim_u_8_strict(Uint8List? self, SseSerializer serializer);
+
+@protected void sse_encode_u_16(int self, SseSerializer serializer);
+
+@protected void sse_encode_u_32(int self, SseSerializer serializer);
+
+@protected void sse_encode_u_64(BigInt self, SseSerializer serializer);
+
+@protected void sse_encode_u_8(int self, SseSerializer serializer);
+
+@protected void sse_encode_unit(void self, SseSerializer serializer);
+                }
+                
+
 
 // Section: wire_class
 
-class RustLibWire implements BaseWire {
-  factory RustLibWire.fromExternalLibrary(ExternalLibrary lib) =>
-      RustLibWire(lib.ffiDynamicLibrary);
 
-  /// Holds the symbol lookup function.
-  final ffi.Pointer<T> Function<T extends ffi.NativeType>(String symbolName)
-  _lookup;
+        class RustLibWire implements BaseWire {
 
-  /// The symbols are looked up in [dynamicLibrary].
-  RustLibWire(ffi.DynamicLibrary dynamicLibrary)
-    : _lookup = dynamicLibrary.lookup;
-}
+            factory RustLibWire.fromExternalLibrary(ExternalLibrary lib) =>
+              RustLibWire(lib.ffiDynamicLibrary);
+        
+            /// Holds the symbol lookup function.
+            final ffi.Pointer<T> Function<T extends ffi.NativeType>(String symbolName)
+                _lookup;
+  
+            /// The symbols are looked up in [dynamicLibrary].
+            RustLibWire(ffi.DynamicLibrary dynamicLibrary)
+                : _lookup = dynamicLibrary.lookup;
+
+            
+        }
+        

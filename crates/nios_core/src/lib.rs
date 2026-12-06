@@ -7,5 +7,6 @@ pub mod api;
 pub mod crypto;
 pub mod hal;
 pub mod media;
+pub mod net;
 pub mod preview;
 pub mod storage;
