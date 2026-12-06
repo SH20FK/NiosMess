@@ -276,7 +276,7 @@ class _ThemeMeshPainter extends CustomPainter {
       canvas.drawCircle(center, radius, paint);
     }
 
-    // 4 smoothly orbiting theme orbs (no MaskFilter.blur — pure radial shaders)
+    // 4 smoothly orbiting theme orbs using pure radial shaders (no blur pass)
     drawOrb(
       cx: 0.24 + 0.16 * math.cos(t),
       cy: 0.30 + 0.18 * math.sin(t * 1.0),

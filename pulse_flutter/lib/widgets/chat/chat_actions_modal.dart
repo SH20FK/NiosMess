@@ -383,13 +383,13 @@ class _ChatQuickActionTile extends StatelessWidget {
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 68),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
                   Icon(descriptor.icon, size: 22, color: fg),
-                  const SizedBox(height: 5),
+                  const SizedBox(height: 4),
                   Text(
                     descriptor.label,
                     maxLines: 2,
@@ -398,7 +398,7 @@ class _ChatQuickActionTile extends StatelessWidget {
                     style: textTheme.labelSmall?.copyWith(
                       color: fg,
                       fontWeight: FontWeight.w600,
-                      height: 1.15,
+                      height: 1.12,
                     ),
                   ),
                 ],
