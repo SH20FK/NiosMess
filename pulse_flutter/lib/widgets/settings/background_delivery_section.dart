@@ -6,9 +6,7 @@ import 'package:pulse_flutter/core/localization/l10n.dart';
 import 'package:pulse_flutter/core/motion/m3_spring_constants.dart';
 import 'package:pulse_flutter/core/services/background_service.dart';
 import 'package:pulse_flutter/core/theme/expressive_tokens.dart';
-import 'package:pulse_flutter/core/utils/system_utils.dart';
 import 'package:pulse_flutter/features/settings/domain/setting_id.dart';
-import 'package:pulse_flutter/features/settings/domain/settings_control.dart';
 import 'package:pulse_flutter/features/settings/presentation/settings_row.dart';
 import 'package:pulse_flutter/providers/ui_settings_provider.dart';
 import 'package:pulse_flutter/widgets/motion/m3_reveal.dart';
@@ -23,25 +21,18 @@ class BackgroundDeliverySection extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final ColorScheme scheme = Theme.of(context).colorScheme;
+    if (kIsWeb || !Platform.isAndroid) {
+      return const SizedBox.shrink();
+    }
     return SettingsSection(
       title: context.l10n.settingsBackgroundTitle,
       subtitle: context.l10n.settingsBackgroundSubtitle,
       accentIcon: Icons.sync_rounded,
       children: <Widget>[
-        if (!kIsWeb && Platform.isAndroid)
-          const _BackgroundModePicker()
-        else
-          SettingsRow(
-            anchor: SettingId.privacyBackgroundMode.value,
-            leading: Icon(
-              Icons.info_outline_rounded,
-              color: scheme.onSurfaceVariant,
-            ),
-            title: context.l10n.settingsBackgroundNotAvailable,
-            subtitle: context.l10n.settingsBackgroundNotAvailableDesc,
-            control: const ValueControl(''),
-          ),
+        SettingsAnchor(
+          id: SettingId.privacyBackgroundMode.value,
+          child: const _BackgroundModePicker(),
+        ),
       ],
     );
   }
@@ -92,8 +83,6 @@ class _BackgroundModePicker extends ConsumerWidget {
               ref.read(uiSettingsProvider.notifier).setBackgroundMode(next);
               if (next == BackgroundMode.reliable) {
                 await BackgroundService.requestDisableBatteryOptimization();
-              } else if (next == BackgroundMode.economy) {
-                await SystemUtils.requestIgnoreBatteryOptimizations();
               }
             },
           ),

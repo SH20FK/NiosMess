@@ -99,6 +99,22 @@ Future<void> main() async {
           if (blur) {
             unawaited(SystemUtils.setRecentsPrivacyBlur(true));
           }
+          // Sync Android 13+ Per-App Language override if changed in system settings
+          unawaited(
+            SystemUtils.getAppLocale().then((String? sysLang) async {
+              final prefs = UiSettingsNotifier.cachedPrefs;
+              if (prefs == null) return;
+              final normalized = (sysLang ?? '').trim().toLowerCase();
+              final stored = (prefs.getString('ui.localeCode') ?? '')
+                  .trim()
+                  .toLowerCase();
+              if (normalized.isNotEmpty &&
+                  (normalized == 'ru' || normalized == 'en') &&
+                  normalized != stored) {
+                await prefs.setString('ui.localeCode', normalized);
+              }
+            }),
+          );
         }
       });
     },

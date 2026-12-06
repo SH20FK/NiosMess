@@ -1,6 +1,8 @@
 import 'package:pulse_flutter/core/theme/expressive_tokens.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
+import 'package:universal_io/io.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -128,7 +130,13 @@ class _DeviceDetails extends StatelessWidget {
                   : null,
             ),
             _CopyableSpec(
-              icon: Icons.android_rounded,
+              icon: !kIsWeb && Platform.isWindows
+                  ? Icons.desktop_windows_rounded
+                  : !kIsWeb && (Platform.isIOS || Platform.isMacOS)
+                  ? Icons.phone_iphone_rounded
+                  : !kIsWeb && Platform.isLinux
+                  ? Icons.computer_rounded
+                  : Icons.android_rounded,
               title: l.settingsDeviceOs,
               value: info.osName,
               subtitle: info.osVersion != info.osName ? info.osVersion : null,

@@ -167,7 +167,7 @@ class SettingsRegistry {
     SettingsNavNode(
       id: 'security',
       title: (AppLocalizations l) => l.settingsSecurityTitle,
-      subtitle: (AppLocalizations l) => l.settingsV2PrivacyHint,
+      subtitle: (AppLocalizations l) => l.settingsNiosIdSecurity,
       icon: Icons.shield_rounded,
       group: SettingsGroup.privacy,
       route: '/settings/security',
@@ -707,7 +707,7 @@ class SettingsRegistry {
     // two-pane layout opens them.
     SettingsNavNode(
       id: 'security.niosId',
-      parentNavId: 'privacy',
+      parentNavId: 'security',
       title: (l) => l.settingsNiosIdSecurity,
       icon: Icons.shield_outlined,
       group: SettingsGroup.privacy,
@@ -749,7 +749,7 @@ class SettingsRegistry {
     SettingsNavNode(
       id: 'security.appLock.enabled',
       availability: () => !kIsWeb,
-      parentNavId: 'privacy',
+      parentNavId: 'security',
       title: (l) => l.biometricTitle,
       icon: Icons.fingerprint_rounded,
       group: SettingsGroup.privacy,
@@ -761,7 +761,7 @@ class SettingsRegistry {
     SettingsNavNode(
       id: 'security.appLock.timeout',
       availability: () => !kIsWeb,
-      parentNavId: 'privacy',
+      parentNavId: 'security',
       title: (l) => l.settingsV2LockTimeout,
       subtitle: (l) => l.settingsV2LockTimeoutHint,
       icon: Icons.timer_outlined,
@@ -769,6 +769,52 @@ class SettingsRegistry {
       route: '/settings/security',
       sectionId: SettingsSectionId.security,
       keywords: ["таймаут", "время блокировки", "timeout", "lock"],
+    ),
+    SettingsNavNode(
+      id: 'security.recentsBlur',
+      availability: () => !kIsWeb,
+      parentNavId: 'security',
+      title: (l) => l.localeName.startsWith('ru')
+          ? 'Скрывать в «Недавних»'
+          : 'Hide in Recents switcher',
+      icon: Icons.blur_on_rounded,
+      group: SettingsGroup.privacy,
+      route: '/settings/security',
+      sectionId: SettingsSectionId.security,
+      keywords: [
+        'недавние',
+        'размытие',
+        'превью',
+        'blur',
+        'recents',
+        'privacy',
+      ],
+    ),
+    SettingsNavNode(
+      id: 'security.screenshotAlerts',
+      availability: () => !kIsWeb,
+      parentNavId: 'security',
+      title: (l) => l.localeName.startsWith('ru')
+          ? 'Детектор скриншотов (Android 14+)'
+          : 'Screenshot detection (Android 14+)',
+      icon: Icons.screenshot_outlined,
+      group: SettingsGroup.privacy,
+      route: '/settings/security',
+      sectionId: SettingsSectionId.security,
+      keywords: ['скриншот', 'screenshot', 'capture'],
+    ),
+    SettingsNavNode(
+      id: 'security.homeWidgets',
+      availability: () => !kIsWeb,
+      parentNavId: 'security',
+      title: (l) => l.localeName.startsWith('ru')
+          ? 'Виджеты и ярлыки чатов'
+          : 'Home widgets & chat shortcuts',
+      icon: Icons.widgets_outlined,
+      group: SettingsGroup.privacy,
+      route: '/settings/security',
+      sectionId: SettingsSectionId.security,
+      keywords: ['виджеты', 'ярлыки', 'direct share', 'widgets', 'shortcuts'],
     ),
     SettingsNavNode(
       id: 'privacy.messaging.readReceipts',

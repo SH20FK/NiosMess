@@ -157,72 +157,69 @@ class _AppearanceScreen extends ConsumerWidget {
       },
     );
 
-    final Widget accentSection = SettingsAnchor(
-      id: 'appearance.color.source',
-      child: SettingsSection(
-        title: context.l10n.appearanceAccentPalette,
-        accentIcon: Icons.palette_rounded,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.md,
-              AppSpacing.lg,
-              AppSpacing.md,
-              AppSpacing.md,
-            ),
-            child: _PaletteGrid(
-              choices: [
-                for (final entry in _palettes)
-                  _PaletteChoice(
-                    key: ValueKey<String>(
-                      'appearance-palette-${entry.color.toARGB32()}',
-                    ),
-                    scheme: scheme,
-                    seedColor: entry.color,
-                    paletteStyle: paletteStyle,
-                    label: entry.getName(context.l10n),
-                    selected:
-                        !useSystemDynamic &&
-                        seedColor.toARGB32() == entry.color.toARGB32(),
-                    onTap: (Offset origin) {
-                      // The accent already in use: nothing to change or reveal.
-                      if (!useSystemDynamic &&
-                          seedColor.toARGB32() == entry.color.toARGB32()) {
-                        return;
-                      }
-                      HapticService.selection();
-                      // setSeedColor also switches system colours off in the
-                      // same state change, so no separate call is needed.
-                      _revealChange(
-                        context,
-                        origin,
-                        () => ref
-                            .read(uiSettingsProvider.notifier)
-                            .setSeedColor(entry.color),
-                      );
-                    },
-                  ),
+    final Widget accentSection = SettingsSection(
+      title: context.l10n.appearanceAccentPalette,
+      accentIcon: Icons.palette_rounded,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.md,
+            AppSpacing.lg,
+            AppSpacing.md,
+            AppSpacing.md,
+          ),
+          child: _PaletteGrid(
+            choices: [
+              for (final entry in _palettes)
                 _PaletteChoice(
-                  key: const ValueKey<String>('appearance-palette-custom'),
+                  key: ValueKey<String>(
+                    'appearance-palette-${entry.color.toARGB32()}',
+                  ),
                   scheme: scheme,
-                  seedColor: seedColor,
+                  seedColor: entry.color,
                   paletteStyle: paletteStyle,
-                  label: context.l10n.appearanceCustomColor,
-                  selected: customSelected,
-                  custom: true,
-                  onTap: (_) => _openCustomColorPicker(context, ref, seedColor),
+                  label: entry.getName(context.l10n),
+                  selected:
+                      !useSystemDynamic &&
+                      seedColor.toARGB32() == entry.color.toARGB32(),
+                  onTap: (Offset origin) {
+                    // The accent already in use: nothing to change or reveal.
+                    if (!useSystemDynamic &&
+                        seedColor.toARGB32() == entry.color.toARGB32()) {
+                      return;
+                    }
+                    HapticService.selection();
+                    // setSeedColor also switches system colours off in the
+                    // same state change, so no separate call is needed.
+                    _revealChange(
+                      context,
+                      origin,
+                      () => ref
+                          .read(uiSettingsProvider.notifier)
+                          .setSeedColor(entry.color),
+                    );
+                  },
                 ),
-              ],
-            ),
+              _PaletteChoice(
+                key: const ValueKey<String>('appearance-palette-custom'),
+                scheme: scheme,
+                seedColor: seedColor,
+                paletteStyle: paletteStyle,
+                label: context.l10n.appearanceCustomColor,
+                selected: customSelected,
+                custom: true,
+                onTap: (_) => _openCustomColorPicker(context, ref, seedColor),
+              ),
+            ],
           ),
-          SettingsListItem.nav(
-            icon: Icons.tune_rounded,
-            title: context.l10n.appearancePaletteStyle,
-            subtitle: context.l10n.appearanceAccentEditorDesc,
-            onTap: () => openSettingsPage(context, '/settings/appearance/accent'),
-          ),
-        ],
-      ),
+        ),
+        SettingsListItem.nav(
+          icon: Icons.tune_rounded,
+          title: context.l10n.appearancePaletteStyle,
+          subtitle: context.l10n.appearanceAccentEditorDesc,
+          onTap: () => openSettingsPage(context, '/settings/appearance/accent'),
+        ),
+      ],
     );
 
     final Widget textSection = SettingsSection(
@@ -238,14 +235,11 @@ class _AppearanceScreen extends ConsumerWidget {
             },
           ),
         ),
-        SettingsAnchor(
-          id: 'ui_corner_radius',
-          child: SettingsListItem.nav(
-            icon: Icons.rounded_corner_rounded,
-            title: context.l10n.settingsV2Advanced,
-            subtitle: context.l10n.settingsV2GeometryHint,
-            onTap: () => openSettingsPage(context, '/settings/appearance/shape'),
-          ),
+        SettingsListItem.nav(
+          icon: Icons.rounded_corner_rounded,
+          title: context.l10n.settingsV2Advanced,
+          subtitle: context.l10n.settingsV2GeometryHint,
+          onTap: () => openSettingsPage(context, '/settings/appearance/shape'),
         ),
       ],
     );

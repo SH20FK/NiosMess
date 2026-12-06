@@ -90,14 +90,38 @@ class SettingsProfileCard extends StatelessWidget {
                           ),
                     ),
                     if (username.isNotEmpty) ...<Widget>[
-                      if (!dense) const SizedBox(height: AppSpacing.xs),
-                      Text(
-                        '@$username',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: (dense ? text.bodySmall : text.bodyMedium)
-                            ?.copyWith(color: secondary),
-                      ),
+                      if (!dense) const SizedBox(height: 6),
+                      if (dense)
+                        Text(
+                          '@$username',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: text.bodySmall?.copyWith(color: secondary),
+                        )
+                      else
+                        DecoratedBox(
+                          decoration: ShapeDecoration(
+                            color: scheme.primaryContainer.withValues(
+                              alpha: 0.72,
+                            ),
+                            shape: const StadiumBorder(),
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 3,
+                            ),
+                            child: Text(
+                              '@$username',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: text.labelMedium?.copyWith(
+                                color: scheme.onPrimaryContainer,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ),
                     ],
                   ],
                 ),

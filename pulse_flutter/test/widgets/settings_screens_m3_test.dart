@@ -217,7 +217,7 @@ void main() {
           group.color,
           Theme.of(
             tester.element(find.byType(SettingsSection)),
-          ).colorScheme.surfaceContainerLow,
+          ).colorScheme.surfaceContainer,
         );
         expect(group.borderRadius.topLeft.x, greaterThanOrEqualTo(24));
         expect(group.borderRadius.bottomLeft, group.borderRadius.topLeft);

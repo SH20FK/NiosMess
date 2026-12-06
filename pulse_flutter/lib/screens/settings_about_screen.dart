@@ -269,6 +269,13 @@ class _SettingsAboutScreenState extends ConsumerState<SettingsAboutScreen> {
               title: l.aboutAlphaTestAction,
               onTap: () => AlphaTestDialog.show(context),
             ),
+            if (!kIsWeb)
+              SettingsListItem.nav(
+                icon: Icons.memory_rounded,
+                title: l.settingsDeviceTitle,
+                subtitle: l.settingsDeviceSpecs,
+                onTap: () => openSettingsPage(context, '/settings/system-device'),
+              ),
           ],
         ),
         SettingsSection(

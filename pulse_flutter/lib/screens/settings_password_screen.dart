@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:pulse_flutter/core/localization/l10n.dart';
 import 'package:pulse_flutter/core/motion/m3_motion.dart';
 import 'package:pulse_flutter/core/motion/m3_spring_constants.dart';
@@ -149,11 +148,7 @@ class _SettingsPasswordScreenState
   /// Leaves the page the way it was entered: as a pushed page, or by
   /// releasing the pane it sits in.
   void _close() {
-    if (Navigator.canPop(context)) {
-      Navigator.pop(context);
-    } else {
-      context.go('/main/profile');
-    }
+    closeSettingsPage(context);
   }
 
   /// Back with a half-typed form asks once; back with an empty one leaves.

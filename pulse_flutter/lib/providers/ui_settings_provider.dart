@@ -97,6 +97,8 @@ class UiSettingsState {
     this.animateEmoji = true,
     this.avatarShape = AvatarShape.circle,
     this.privacyBlurInRecents = false,
+    this.homeWidgetsAndShortcutsEnabled = true,
+    this.screenshotAlertsEnabled = true,
   });
 
   VisualThemeSettings get visualTheme => VisualThemeSettings(
@@ -150,7 +152,9 @@ class UiSettingsState {
       animateStickers = true,
       animateEmoji = true,
       avatarShape = AvatarShape.circle,
-      privacyBlurInRecents = false;
+      privacyBlurInRecents = false,
+      homeWidgetsAndShortcutsEnabled = true,
+      screenshotAlertsEnabled = true;
 
   final ThemeMode themeMode;
   final Color seedColor;
@@ -183,6 +187,8 @@ class UiSettingsState {
   /// expressive rounded square. Drawn by `PulseAvatar`, never by the screens.
   final AvatarShape avatarShape;
   final bool privacyBlurInRecents;
+  final bool homeWidgetsAndShortcutsEnabled;
+  final bool screenshotAlertsEnabled;
 
   UiSettingsState copyWith({
     ThemeMode? themeMode,
@@ -215,6 +221,8 @@ class UiSettingsState {
     bool? animateEmoji,
     AvatarShape? avatarShape,
     bool? privacyBlurInRecents,
+    bool? homeWidgetsAndShortcutsEnabled,
+    bool? screenshotAlertsEnabled,
   }) {
     return UiSettingsState(
       themeMode: themeMode ?? this.themeMode,
@@ -252,6 +260,10 @@ class UiSettingsState {
       avatarShape: avatarShape ?? this.avatarShape,
       privacyBlurInRecents:
           privacyBlurInRecents ?? this.privacyBlurInRecents,
+      homeWidgetsAndShortcutsEnabled:
+          homeWidgetsAndShortcutsEnabled ?? this.homeWidgetsAndShortcutsEnabled,
+      screenshotAlertsEnabled:
+          screenshotAlertsEnabled ?? this.screenshotAlertsEnabled,
     );
   }
 
@@ -271,6 +283,8 @@ class UiSettingsNotifier extends Notifier<UiSettingsState> {
   static const String _hapticsKey = 'ui.haptics';
   static const String _hideOnlineKey = 'ui.hideOnline';
   static const String _privacyBlurKey = 'ui.privacyBlurInRecents';
+  static const String _homeWidgetsKey = 'ui.homeWidgetsAndShortcuts';
+  static const String _screenshotAlertsKey = 'ui.screenshotAlerts';
   static const String _soundEffectsKey = 'ui.soundEffects';
   static const String _soundVolumeKey = 'ui.soundVolume';
   static const String _localeCodeKey = 'ui.localeCode';
@@ -367,6 +381,12 @@ class UiSettingsNotifier extends Notifier<UiSettingsState> {
       hideOnline: prefs.getBool(_hideOnlineKey) ?? defaults.hideOnline,
       privacyBlurInRecents:
           prefs.getBool(_privacyBlurKey) ?? defaults.privacyBlurInRecents,
+      homeWidgetsAndShortcutsEnabled:
+          prefs.getBool(_homeWidgetsKey) ??
+          defaults.homeWidgetsAndShortcutsEnabled,
+      screenshotAlertsEnabled:
+          prefs.getBool(_screenshotAlertsKey) ??
+          defaults.screenshotAlertsEnabled,
       soundEffects: prefs.getBool(_soundEffectsKey) ?? defaults.soundEffects,
       soundVolume: (prefs.getDouble(_soundVolumeKey) ?? defaults.soundVolume)
           .clamp(0.0, 1.0),
@@ -624,6 +644,26 @@ class UiSettingsNotifier extends Notifier<UiSettingsState> {
     unawaited(SystemUtils.setRecentsPrivacyBlur(value));
   }
 
+  void setHomeWidgetsAndShortcutsEnabled(bool value) {
+    _set<bool>(
+      _homeWidgetsKey,
+      value,
+      (s) => s.homeWidgetsAndShortcutsEnabled,
+      (s, v) => s.copyWith(homeWidgetsAndShortcutsEnabled: v),
+    );
+    if (!value) {
+      unawaited(SystemUtils.clearChatShortcuts());
+      unawaited(SystemUtils.clearHomeWidgets());
+    }
+  }
+
+  void setScreenshotAlertsEnabled(bool value) => _set<bool>(
+    _screenshotAlertsKey,
+    value,
+    (s) => s.screenshotAlertsEnabled,
+    (s, v) => s.copyWith(screenshotAlertsEnabled: v),
+  );
+
   void setSoundEffects(bool value) => _set<bool>(
     _soundEffectsKey,
     value,
@@ -835,6 +875,9 @@ class UiSettingsNotifier extends Notifier<UiSettingsState> {
       _animateStickersKey,
       _animateEmojiKey,
       _avatarShapeKey,
+      _privacyBlurKey,
+      _homeWidgetsKey,
+      _screenshotAlertsKey,
       ..._retiredKeys,
       for (final String stored in prefs.getKeys())
         if (_retiredUserKeyPrefixes.any(
@@ -844,6 +887,8 @@ class UiSettingsNotifier extends Notifier<UiSettingsState> {
     ];
     await Future.wait(keys.map(prefs.remove));
     await prefs.reload();
+    unawaited(SystemUtils.setRecentsPrivacyBlur(false));
+    unawaited(SystemUtils.setAppLocale(null));
     return keys.where(prefs.containsKey).length;
   }
 }

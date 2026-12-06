@@ -6,6 +6,7 @@ import 'package:pulse_flutter/core/motion/m3_spring_constants.dart';
 import 'package:pulse_flutter/widgets/motion/m3_spring_switcher.dart';
 import 'package:pulse_flutter/core/sound/app_sound.dart';
 import 'package:pulse_flutter/core/theme/expressive_tokens.dart';
+import 'package:pulse_flutter/core/utils/haptic_service.dart';
 import 'package:pulse_flutter/widgets/settings/pressable_surface.dart';
 import 'package:pulse_flutter/widgets/settings/settings_group_scope.dart';
 import 'package:pulse_flutter/widgets/pulse_loading_indicator.dart';
@@ -199,7 +200,9 @@ class SettingsListItem extends ConsumerWidget {
         : isSelected
         ? scheme.onSecondaryContainer
         : iconColor ??
-              (isSection ? scheme.onPrimaryContainer : scheme.onSurfaceVariant);
+              (isSection
+                  ? scheme.onPrimaryContainer
+                  : scheme.onSecondaryContainer);
     final iconWidget = leading is Icon
         ? Icon((leading as Icon).icon, size: 22, color: iconForeground)
         : leading ?? Icon(icon, size: 22, color: iconForeground);
@@ -208,13 +211,13 @@ class SettingsListItem extends ConsumerWidget {
     // shape itself: a list never pays for a clip layer per row.
     final double iconSlot = dense ? AppHeights.controlCompact : AppHeights.sm;
     final Color slotFill = danger
-        ? scheme.errorContainer.withValues(alpha: .45)
+        ? scheme.errorContainer.withValues(alpha: .5)
         : isSelected
         ? scheme.secondaryContainer
         : iconContainerColor ??
               (isSection
                   ? scheme.primaryContainer
-                  : scheme.surfaceContainerHighest.withValues(alpha: .55));
+                  : scheme.secondaryContainer.withValues(alpha: .58));
     final toggle = type == SettingsListItemType.toggle;
     final String? hint = !enabled && disabledReason?.trim().isNotEmpty == true
         ? disabledReason
@@ -231,6 +234,7 @@ class SettingsListItem extends ConsumerWidget {
         MediaQuery.textScalerOf(context).scale(14) <= 18;
     void change(bool next) {
       if (!interactive || onChanged == null) return;
+      HapticService.selection();
       ref
           .read(appSoundProvider)
           .playEvent(next ? SoundEvent.toggleOn : SoundEvent.toggleOff);
@@ -281,19 +285,36 @@ class SettingsListItem extends ConsumerWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 88),
-            // A new value fades in over the old one instead of snapping.
+            constraints: const BoxConstraints(maxWidth: 108),
+            // A new value fades in over the old one inside a tonal M3E pill.
             child: M3SpringSwitcher(
               type: M3SwitcherType.fade,
               duration: M3Durations.short4,
-              child: Text(
-                value!,
+              child: DecoratedBox(
                 key: ValueKey<String>(value!),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.end,
-                style: textTheme.bodySmall?.copyWith(
-                  color: scheme.onSurfaceVariant,
+                decoration: ShapeDecoration(
+                  color: isSelected
+                      ? scheme.secondaryContainer
+                      : scheme.surfaceContainerHighest,
+                  shape: const StadiumBorder(),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 9,
+                    vertical: 3,
+                  ),
+                  child: Text(
+                    value!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.end,
+                    style: textTheme.labelSmall?.copyWith(
+                      color: isSelected
+                          ? scheme.onSecondaryContainer
+                          : scheme.onSurfaceVariant,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                 ),
               ),
             ),

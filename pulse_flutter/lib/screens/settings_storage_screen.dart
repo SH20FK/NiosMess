@@ -1,10 +1,12 @@
 import 'package:pulse_flutter/core/theme/expressive_tokens.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pulse_flutter/core/localization/l10n.dart';
 import 'package:pulse_flutter/core/storage/local_storage_service.dart';
 import 'package:pulse_flutter/core/utils/app_toast.dart';
+import 'package:pulse_flutter/core/utils/system_utils.dart';
 import 'package:pulse_flutter/core/utils/file_type_detector.dart';
 import 'package:pulse_flutter/features/settings/domain/settings_control.dart';
 import 'package:pulse_flutter/features/settings/presentation/settings_row.dart';
@@ -157,6 +159,9 @@ class _SettingsStorageScreenState extends ConsumerState<SettingsStorageScreen> {
             onRetry: _refresh,
           ),
         ),
+        ..._autoDownloadSections(context, web: false),
+        _performanceSection(context),
+        _resetSection(context),
       ],
     );
   }
@@ -280,10 +285,6 @@ class _SettingsStorageScreenState extends ConsumerState<SettingsStorageScreen> {
                 ),
             ],
           ),
-
-        ..._autoDownloadSections(context, web: false),
-        _performanceSection(context),
-        _resetSection(context),
       ],
     );
   }
@@ -357,26 +358,62 @@ class _SettingsStorageScreenState extends ConsumerState<SettingsStorageScreen> {
     );
   }
 
-  Widget _performanceSection(BuildContext context) => SettingsSection(
-    title: context.l10n.settingsV2Graphics,
-    accentIcon: Icons.speed_rounded,
-    children: <Widget>[
-      SettingsAnchor(
-        id: 'motion.optimization',
-        child: SettingsListItem.toggle(
-          icon: Icons.speed_rounded,
-          title: context.l10n.appearanceOptimizeWeakDevices,
-          subtitle: context.l10n.settingsV2OptimizeHint,
-          value: ref.watch(
-            uiSettingsProvider.select((s) => s.optimizeForWeakDevices),
+  Widget _performanceSection(BuildContext context) {
+    final bool isAndroid =
+        !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+    final bool isRu = context.l10n.localeName.startsWith('ru');
+    return SettingsSection(
+      title: context.l10n.settingsV2Graphics,
+      accentIcon: Icons.speed_rounded,
+      children: <Widget>[
+        SettingsAnchor(
+          id: 'motion.optimization',
+          child: SettingsListItem.toggle(
+            icon: Icons.speed_rounded,
+            title: context.l10n.appearanceOptimizeWeakDevices,
+            subtitle: context.l10n.settingsV2OptimizeHint,
+            value: ref.watch(
+              uiSettingsProvider.select((s) => s.optimizeForWeakDevices),
+            ),
+            onChanged: ref
+                .read(uiSettingsProvider.notifier)
+                .setOptimizeForWeakDevices,
           ),
-          onChanged: ref
-              .read(uiSettingsProvider.notifier)
-              .setOptimizeForWeakDevices,
         ),
-      ),
-    ],
-  );
+        if (isAndroid)
+          FutureBuilder<DisplayRefreshInfo?>(
+            future: SystemUtils.getDisplayRefreshInfo(),
+            builder: (BuildContext ctx, AsyncSnapshot<DisplayRefreshInfo?> snap) {
+              final DisplayRefreshInfo? info = snap.data;
+              final String value = info != null
+                  ? '${info.activeHz.round()} / ${info.maxHz.round()} Гц'
+                  : '120 Гц+';
+              return SettingsListItem.value(
+                icon: Icons.refresh_rounded,
+                title: isRu ? 'Частота экрана' : 'Display refresh rate',
+                subtitle: isRu
+                    ? 'Нажмите, чтобы заново запросить максимальную герцовку'
+                    : 'Tap to re-request maximum display refresh mode',
+                value: value,
+                onTap: () async {
+                  final updated = await SystemUtils.enableHighRefreshRate();
+                  if (!ctx.mounted) return;
+                  if (updated != null) {
+                    AppToast.showSuccess(
+                      ctx,
+                      isRu
+                          ? 'Экран: ${updated.activeHz.round()} Гц (макс. ${updated.maxHz.round()} Гц)'
+                          : 'Display: ${updated.activeHz.round()} Hz (max ${updated.maxHz.round()} Hz)',
+                    );
+                    setState(() {});
+                  }
+                },
+              );
+            },
+          ),
+      ],
+    );
+  }
 
   /// One switch of the 2×2 auto-download matrix: a media type on one network.
   Widget _autoDownloadRow({

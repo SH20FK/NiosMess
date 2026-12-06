@@ -84,6 +84,17 @@ class ChatsNotifier extends AsyncNotifier<List<ApiChatSummary>> {
   String _lastWidgetsSignature = '';
 
   void _syncDynamicShortcuts(List<ApiChatSummary> chats) {
+    final ui = ref.read(uiSettingsProvider);
+    if (!ui.homeWidgetsAndShortcutsEnabled) {
+      if (_lastShortcutsSignature.isNotEmpty ||
+          _lastWidgetsSignature.isNotEmpty) {
+        _lastShortcutsSignature = '';
+        _lastWidgetsSignature = '';
+        unawaited(SystemUtils.clearChatShortcuts());
+        unawaited(SystemUtils.clearHomeWidgets());
+      }
+      return;
+    }
     final top = chats
         .where((c) => !c.isSecret && !c.isArchived && c.id > 0 && c.name.trim().isNotEmpty)
         .take(4)
@@ -114,7 +125,6 @@ class ChatsNotifier extends AsyncNotifier<List<ApiChatSummary>> {
     final totalUnread = chats
         .where((c) => !c.isArchived)
         .fold<int>(0, (sum, c) => sum + c.unreadCount);
-    final ui = ref.read(uiSettingsProvider);
     final useSystemColors = ui.useSystemDynamic;
     final customAccentArgb = useSystemColors ? null : ui.seedColor.toARGB32();
     final widgetPayload = widgetChats

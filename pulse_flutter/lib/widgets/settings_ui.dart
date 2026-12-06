@@ -128,10 +128,10 @@ class SettingsSection extends StatelessWidget {
                           header: true,
                           child: Text(
                             title!,
-                            style: text.titleSmall?.copyWith(
-                              color: scheme.onSurface,
+                            style: text.labelLarge?.copyWith(
+                              color: scheme.primary,
                               fontWeight: FontWeight.w700,
-                              letterSpacing: 0,
+                              letterSpacing: 0.15,
                             ),
                           ),
                         ),
@@ -178,7 +178,7 @@ class SettingsSection extends StatelessWidget {
                       ),
                     );
               final color = isCard
-                  ? scheme.surfaceContainerLow
+                  ? scheme.surfaceContainer
                   : scheme.surface;
               final Widget row = SettingsGroupScope(
                 borderRadius: radius,
@@ -209,7 +209,7 @@ class SettingsSection extends StatelessWidget {
         : M3Entrance(offsetY: 12, child: rows);
 
     return Padding(
-      padding: const EdgeInsets.only(bottom: 20),
+      padding: const EdgeInsets.only(bottom: 16),
       child: semanticLabel == null
           ? animated
           : Semantics(container: true, label: semanticLabel, child: animated),

@@ -6,17 +6,14 @@ import 'package:pulse_flutter/core/localization/l10n.dart';
 import 'package:pulse_flutter/features/settings/domain/settings_control.dart';
 import 'package:pulse_flutter/features/settings/presentation/settings_row.dart';
 import 'package:pulse_flutter/providers/settings_navigation_provider.dart';
+import 'package:pulse_flutter/providers/ui_settings_provider.dart';
 import 'package:pulse_flutter/widgets/settings/account_security_section.dart';
 import 'package:pulse_flutter/widgets/settings_ui.dart';
 
 /// What guards the app, apart from who is allowed to see what: the app lock
-/// with its timeout, the entry into the secret chats, and the switches that
-/// harden them. The visibility rules stay on the Privacy screen, so each page
-/// answers one question.
-///
-/// The route `/settings/security` opens this screen (wired by the router
-/// owner); search anchors for its rows are registered in the settings
-/// registry by the same integration.
+/// with its timeout, the entry into the secret chats, and Android screen &
+/// launcher privacy switches (Recents Privacy Blur, Screenshot Detection,
+/// Home Widgets / Direct Share).
 class SettingsSecurityScreen extends ConsumerWidget {
   const SettingsSecurityScreen({this.isEmbedded = false, super.key});
 
@@ -26,6 +23,19 @@ class SettingsSecurityScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     final AppLocalizations l = context.l10n;
+    final bool isRu = l.localeName.startsWith('ru');
+    final bool isAndroid =
+        !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+    final ({bool recentsBlur, bool screenshotAlerts, bool homeWidgets}) guard =
+        ref.watch(
+          uiSettingsProvider.select(
+            (UiSettingsState s) => (
+              recentsBlur: s.privacyBlurInRecents,
+              screenshotAlerts: s.screenshotAlertsEnabled,
+              homeWidgets: s.homeWidgetsAndShortcutsEnabled,
+            ),
+          ),
+        );
 
     // The same three-way turn the Privacy screen takes: the web keeps one
     // address, a desktop pane switches its section, a phone pushes the page.
@@ -48,6 +58,8 @@ class SettingsSecurityScreen extends ConsumerWidget {
         // App lock, its timeout and the Nios ID page.
         const AccountSecuritySection(),
         SettingsSection(
+          title: isRu ? 'Секретные чаты и шифрование' : 'Encryption & Chats',
+          accentIcon: Icons.enhanced_encryption_rounded,
           children: <Widget>[
             SettingsRow(
               leading: Icon(
@@ -59,13 +71,63 @@ class SettingsSecurityScreen extends ConsumerWidget {
               control: const NavigationControl(),
               onTap: openSecretChats,
             ),
-            // Link previews and the screenshot guard are stored in
-            // UiSettingsState, but nothing consumes them yet: there is no
-            // preview pipeline and no platform secure-window flag. They stay
-            // out of the UI until the behaviour lands, so the screen does not
-            // promise a switch that changes nothing.
           ],
         ),
+        if (isAndroid)
+          SettingsSection(
+            title: isRu ? 'Защита экрана и системы' : 'Screen & OS Privacy',
+            accentIcon: Icons.visibility_off_outlined,
+            children: <Widget>[
+              SettingsRow(
+                anchor: 'security.recentsBlur',
+                leading: const Icon(Icons.blur_on_rounded),
+                title: isRu
+                    ? 'Скрывать в «Недавних»'
+                    : 'Hide in Recents switcher',
+                subtitle: isRu
+                    ? 'Закрывает превью чатов при сворачивании, не блокируя скриншоты внутри'
+                    : 'Blanks the app preview in Recents without blocking in-app screenshots',
+                control: ToggleControl(
+                  value: guard.recentsBlur,
+                  onChanged: ref
+                      .read(uiSettingsProvider.notifier)
+                      .setPrivacyBlurInRecents,
+                ),
+              ),
+              SettingsRow(
+                anchor: 'security.screenshotAlerts',
+                leading: const Icon(Icons.screenshot_outlined),
+                title: isRu
+                    ? 'Детектор скриншотов (Android 14+)'
+                    : 'Screenshot detection (Android 14+)',
+                subtitle: isRu
+                    ? 'Определяет системные скриншоты без доступа к галерее'
+                    : 'Detects screen captures via system callback without gallery access',
+                control: ToggleControl(
+                  value: guard.screenshotAlerts,
+                  onChanged: ref
+                      .read(uiSettingsProvider.notifier)
+                      .setScreenshotAlertsEnabled,
+                ),
+              ),
+              SettingsRow(
+                anchor: 'security.homeWidgets',
+                leading: const Icon(Icons.widgets_outlined),
+                title: isRu
+                    ? 'Виджеты и ярлыки чатов'
+                    : 'Home widgets & chat shortcuts',
+                subtitle: isRu
+                    ? 'Показывать недавние чаты в виджетах Material You и меню «Поделиться»'
+                    : 'Publish recent chats to Material You widgets and Android Direct Share',
+                control: ToggleControl(
+                  value: guard.homeWidgets,
+                  onChanged: ref
+                      .read(uiSettingsProvider.notifier)
+                      .setHomeWidgetsAndShortcutsEnabled,
+                ),
+              ),
+            ],
+          ),
       ],
     );
   }

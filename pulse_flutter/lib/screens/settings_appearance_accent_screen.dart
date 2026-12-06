@@ -166,7 +166,7 @@ class _AccentScreen extends ConsumerWidget {
                 AppSpacing.md,
                 AppSpacing.lg,
                 AppSpacing.md,
-                0,
+                AppSpacing.md,
               ),
               child: _PaletteGrid(
                 choices: [
@@ -213,13 +213,6 @@ class _AccentScreen extends ConsumerWidget {
                   ),
                 ],
               ),
-            ),
-            SettingsListItem.nav(
-              icon: Icons.colorize_rounded,
-              title: context.l10n.appearanceHexLabel,
-              value:
-                  '#${seedColor.toARGB32().toRadixString(16).substring(2).toUpperCase()}',
-              onTap: () => _openCustomColorPicker(context, ref, seedColor),
             ),
           ],
         ),

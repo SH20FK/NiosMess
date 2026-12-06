@@ -77,6 +77,9 @@ extension _SettingsHubSections on _ProfileScreenState {
               }
               if ((_browser || isWide) && result.targetSectionId != null) {
                 _selectSection(result.targetSectionId!);
+                if (_subpageFor(result.targetRoute) != null) {
+                  _openSubpage(result.targetSectionId!, result.targetRoute);
+                }
               } else {
                 context.push(result.targetRoute);
               }

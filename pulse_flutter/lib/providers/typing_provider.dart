@@ -4,7 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pulse_flutter/core/network/web_socket_client.dart';
 import 'package:pulse_flutter/providers/auth_provider.dart';
-import 'package:pulse_flutter/providers/ui_settings_provider.dart';
+import 'package:pulse_flutter/providers/privacy_provider.dart';
 import 'package:pulse_flutter/providers/web_socket_provider.dart';
 
 class TypingState {
@@ -122,7 +122,9 @@ class TypingHub extends Notifier<Map<int, Set<int>>> {
   Future<void> sendTyping(int chatId) async {
     final int myUserId = ref.read(authProvider).session?.userId ?? -1;
     if (myUserId <= 0) return;
-    if (ref.read(uiSettingsProvider).hideOnline) return;
+    final bool typingEnabled =
+        ref.read(privacyProvider).typingIndicatorsEnabled;
+    if (!typingEnabled) return;
 
     final DateTime now = DateTime.now();
     if (_lastSent.length > 64) {

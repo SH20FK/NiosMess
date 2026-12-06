@@ -89,6 +89,14 @@ extension _SettingsHubDesktop on _ProfileScreenState {
         page: const SettingsPasswordScreen(isEmbedded: true),
         fullWidth: false,
       ),
+      '/settings/system-device' => (
+        page: const SettingsSystemDeviceScreen(isEmbedded: true),
+        fullWidth: false,
+      ),
+      '/settings/niosid' => (
+        page: const SettingsNiosIdScreen(isEmbedded: true),
+        fullWidth: false,
+      ),
       _ => null,
     };
   }

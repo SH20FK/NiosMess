@@ -13,7 +13,6 @@ import 'package:pulse_flutter/features/account_deletion/presentation/account_del
 import 'package:pulse_flutter/providers/auth_provider.dart';
 import 'package:pulse_flutter/widgets/app_dialogs.dart';
 import 'package:pulse_flutter/widgets/motion/m3_reveal.dart';
-import 'package:pulse_flutter/widgets/pulse_loading_indicator.dart';
 import 'package:pulse_flutter/widgets/settings_ui.dart';
 
 const int _codeLength = 6;
@@ -140,10 +139,7 @@ class _AccountDeletionScreenState extends ConsumerState<AccountDeletionScreen> {
         ? ('error', _loadFailed())
         : (
             'loading',
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 48),
-              child: Center(child: AppLoadingIndicator()),
-            ),
+            const SettingsSection(children: [SettingsSkeleton(rows: 3)]),
           );
     return SettingsShell(
       title: context.l10n.accountDeleteTitle,
@@ -178,16 +174,10 @@ class _AccountDeletionScreenState extends ConsumerState<AccountDeletionScreen> {
     ),
   );
 
-  Widget _loadFailed() => SettingsSection(
-    children: [
-      SettingsListItem(
-        icon: Icons.cloud_off_rounded,
-        title: context.l10n.accountDeleteLoadFailed,
-        value: context.l10n.commonRetry,
-        type: SettingsListItemType.action,
-        onTap: () => ref.invalidate(accountDeletionControllerProvider),
-      ),
-    ],
+  Widget _loadFailed() => SettingsErrorSection(
+    title: context.l10n.accountDeleteTitle,
+    message: context.l10n.accountDeleteLoadFailed,
+    onRetry: () => ref.invalidate(accountDeletionControllerProvider),
   );
 
   Widget _pending(AccountDeletionStatus status) {

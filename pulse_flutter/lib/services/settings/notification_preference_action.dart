@@ -4,7 +4,6 @@ import 'package:pulse_flutter/core/services/push_notification_service.dart';
 import 'package:pulse_flutter/providers/auth_provider.dart';
 import 'package:pulse_flutter/providers/ui_settings_provider.dart';
 import 'package:universal_io/io.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 int _latestNotificationAction = 0;
 
@@ -21,10 +20,6 @@ Future<bool> updateNotificationPreference(WidgetRef ref, bool enabled) async {
   // The system refused: a switch left on would promise push that cannot arrive.
   if (enabled && !granted) return false;
   ref.read(uiSettingsProvider.notifier).setNotifications(enabled);
-  await (await SharedPreferences.getInstance()).setBool(
-    'ui.notifications',
-    enabled,
-  );
   if (ref.read(authProvider).isAuthenticated) {
     await ref.read(authProvider.notifier).refreshFcmTokenRegistration();
   }

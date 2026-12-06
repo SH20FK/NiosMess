@@ -129,7 +129,7 @@ class SettingsShell extends ConsumerWidget {
           if (!isEmbedded && title.isNotEmpty)
             SliverAppBar.large(
               expandedHeight:
-                  148 + (MediaQuery.textScalerOf(context).scale(headingSize) -
+                  124 + (MediaQuery.textScalerOf(context).scale(headingSize) -
                           headingSize) *
                       2,
               toolbarHeight: (MediaQuery.textScalerOf(context).scale(20) + 28)

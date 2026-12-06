@@ -10,7 +10,6 @@ import 'package:pulse_flutter/features/sessions/presentation/session_details_she
 import 'package:pulse_flutter/providers/auth_provider.dart';
 import 'package:pulse_flutter/widgets/app_dialogs.dart';
 import 'package:pulse_flutter/widgets/motion/m3_reveal.dart';
-import 'package:pulse_flutter/widgets/pulse_loading_indicator.dart';
 import 'package:pulse_flutter/widgets/settings_ui.dart';
 
 class SessionsScreen extends ConsumerWidget {
@@ -67,7 +66,6 @@ class SessionsScreen extends ConsumerWidget {
     final pending =
         ready != null &&
         (ready.terminatingOthers || ready.revokingIds.isNotEmpty);
-    final scheme = Theme.of(context).colorScheme;
     return SettingsShell(
       // The same name as the hub row that opens this screen.
       title: context.l10n.settingsDevicesTitle,
@@ -83,47 +81,17 @@ class SessionsScreen extends ConsumerWidget {
         ),
       ],
       children: [
-        // Folds away when the list arrives, so the devices slide up into
-        // its place instead of replacing it in one frame.
         M3Reveal(
           revealed: state is SessionsLoading,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 48),
-            child: Center(
-              child: AppLoadingIndicator(
-                semanticsLabel: context.l10n.commonLoading,
-              ),
-            ),
+          child: const SettingsSection(
+            children: [SettingsSkeleton(rows: 3)],
           ),
         ),
         if (state is SessionsFailure)
-          SettingsSection(
-            children: [
-              Padding(
-                padding: const EdgeInsets.all(20),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Icon(
-                      Icons.cloud_off_rounded,
-                      color: scheme.error,
-                      size: 32,
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      context.l10n.settingsSessionsLoadFailed,
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 16),
-                    FilledButton.tonal(
-                      onPressed: () =>
-                          ref.read(sessionsControllerProvider.notifier).load(),
-                      child: Text(context.l10n.commonRetry),
-                    ),
-                  ],
-                ),
-              ),
-            ],
+          SettingsErrorSection(
+            title: context.l10n.settingsDevicesTitle,
+            message: context.l10n.settingsSessionsLoadFailed,
+            onRetry: () => ref.read(sessionsControllerProvider.notifier).load(),
           ),
         if (ready != null) ...[
           if (ready.currentSession case final current?)
