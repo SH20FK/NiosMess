@@ -1,6 +1,20 @@
 library;
 
 export 'src/nios_core.dart' show NiosCore;
+export 'src/nios_e2ee.dart'
+    show
+        NiosDrDecryptOutcome,
+        NiosDrEncryptOutcome,
+        NiosDrVisualWord,
+        NiosE2ee,
+        NiosE2eeErrorCode,
+        NiosE2eeException,
+        NiosE2eeSession,
+        NiosFencedOrdinaryDecryptItem,
+        NiosOrdinaryBatchOutcome,
+        NiosOrdinaryDecryptJob,
+        NiosOrdinaryIdentity,
+        NiosOrdinarySecretKeys;
 export 'src/nios_net.dart'
     show
         NiosHttpMediaOutcome,

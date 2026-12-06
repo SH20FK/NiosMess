@@ -6,6 +6,7 @@ import 'package:cryptography/cryptography.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:hive_flutter/hive_flutter.dart';
+import 'package:nios_core_ffi/nios_core_ffi.dart';
 import 'package:uuid/uuid.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -79,6 +80,7 @@ class SecretChatCoordinator
   DateTime? _lastAttachmentCollection;
   final Set<String> _savingAttachments = {};
   SecretStreamService? _streams;
+  NiosE2eeSession? _e2eeSession;
   final Map<String, (String, String)> _streamRows = {};
 
   @visibleForTesting
@@ -207,15 +209,25 @@ class SecretChatCoordinator
       return seed;
     }
 
+    final staticSeed = await identity('dh', 'e2ee.private_key', X25519());
+    final identitySeed = await identity('ed', 'e2ee.ed25519_private', null);
     coordinator.engine = SecretChatEngine(
       userId: userId,
       username: username,
       journal: journal,
       transport: coordinator,
-      staticSeed: await identity('dh', 'e2ee.private_key', X25519()),
-      identitySeed: await identity('ed', 'e2ee.ed25519_private', null),
+      staticSeed: staticSeed,
+      identitySeed: identitySeed,
     );
     await coordinator.engine.initialize();
+    if (NiosE2ee.isSupported) {
+      coordinator._e2eeSession = NiosE2ee.openSession(
+        userId: userId,
+        secretStaticSeed: staticSeed,
+        secretIdentitySeed: identitySeed,
+      );
+      coordinator.engine.attachRustSession(coordinator._e2eeSession);
+    }
     if (!kIsWeb) coordinator._streams = streamFactory?.call(coordinator);
     await WsMediaFetcher.clearPrivateCache(clearSharedImages: false);
     if (epoch != (_accountEpochs[userId] ?? 0)) {
@@ -968,6 +980,9 @@ class SecretChatCoordinator
     }
     await Future.wait(_attachmentJobs.toList());
     await _streams?.close();
+    engine.attachRustSession(null);
+    _e2eeSession?.revoke();
+    _e2eeSession = null;
     await engine.stop(erase: erase);
     await _attachments.close(erase: erase);
     if (identical(_active[userId], this)) _active.remove(userId);
@@ -988,6 +1003,7 @@ class SecretChatCoordinator
   /// The returned IDs allow legacy cache cleanup without forcing a new open.
   static Future<List<int>> shutdownAccount(int userId, {required bool erase}) {
     _accountEpochs[userId] = (_accountEpochs[userId] ?? 0) + 1;
+    NiosE2ee.revokeAccount(userId);
     final active = _active[userId];
     final ids = <int>{
       ...?_retiredRemoteIds[userId],

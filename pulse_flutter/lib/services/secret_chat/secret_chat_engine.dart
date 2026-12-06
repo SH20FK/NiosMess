@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:cryptography/cryptography.dart';
+import 'package:nios_core_ffi/nios_core_ffi.dart';
 import 'package:uuid/uuid.dart';
 import 'package:pulse_flutter/services/double_ratchet_service.dart';
 import 'secret_journal.dart';
@@ -45,12 +46,17 @@ class SecretChatEngine {
   final Map<String, Completer<void>> _pumpIdle = {};
   final Set<String> _deleting = {};
   bool _stopped = false;
+  NiosE2eeSession? _rustSession;
   late String publicKey;
   late String edPublicKey;
   late SimpleKeyPair _identity;
 
   Stream<String> get changes => _changes.stream;
   bool get stopped => _stopped;
+
+  void attachRustSession(NiosE2eeSession? session) {
+    _rustSession = session;
+  }
 
   Future<void> initialize() async {
     final pair = await _dh.newKeyPairFromSeed(staticSeed);
@@ -78,6 +84,14 @@ class SecretChatEngine {
   Future<String> safetyNumber(int uiId) async {
     final state = chat(uiId);
     if (state['pinned_ed'] == null) return '';
+    if (NiosE2ee.isSupported) {
+      return NiosE2ee.secretSafetyNumber(
+        ownDhPubB64: publicKey,
+        ownEdPubB64: edPublicKey,
+        peerDhPubB64: '${state['peer_key']}',
+        peerEdPubB64: '${state['pinned_ed']}',
+      );
+    }
     final identities = [
       '$publicKey:$edPublicKey',
       '${state['peer_key']}:${state['pinned_ed']}',
@@ -1149,6 +1163,7 @@ class SecretChatEngine {
             session: legacy,
             headerB64: base64Encode(utf8.encode(jsonEncode(packet['h']))),
             ciphertext: base64Decode(packet['c'] as String),
+            rustSession: _rustSession,
           );
           if (plain == null) throw StateError('Legacy authentication failed');
           text = plain;
@@ -1211,6 +1226,7 @@ class SecretChatEngine {
         session: session,
         headerB64: base64Encode(utf8.encode(jsonEncode(packet['h']))),
         ciphertext: base64Decode(packet['c'] as String),
+        rustSession: _rustSession,
       );
       if (text == null) throw StateError('Message authentication failed');
       final body = secretMap(jsonDecode(text));
@@ -1322,6 +1338,7 @@ class SecretChatEngine {
             session: session,
             plaintext: jsonEncode(body),
             messageType: 'txt',
+            rustSession: _rustSession,
           );
           payload['e2ee_content'] = base64Encode(
             utf8.encode(
@@ -1381,6 +1398,10 @@ class SecretChatEngine {
 
   Future<void> stop({bool erase = false}) async {
     _stopped = true;
+    _rustSession = null;
+    if (erase) {
+      NiosE2ee.revokeAccount(userId);
+    }
     await Future.wait(_pumpIdle.values.map((idle) => idle.future).toList());
     await _serial.drain();
     await journal.close(erase: erase);

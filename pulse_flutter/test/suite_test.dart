@@ -321,6 +321,7 @@ import 'features/chats/people_picker_states_test.dart'
 import 'features/chats/inbox_rows_test.dart' as features_inbox_rows;
 import 'widgets/main_shell_inbox_pane_test.dart'
     as widgets_main_shell_inbox_pane;
+import 'unit/nios_core_e2ee_test.dart' as nios_core_e2ee;
 
 void main() {
   group('Motion regressions', () {
@@ -640,6 +641,7 @@ void main() {
     group('push_body_localization', push_body_localization.main);
     group('direct_chat_selection', unit_direct_chat_selection.main);
     group('nios_core_net', nios_core_net.main);
+    group('nios_core_e2ee', nios_core_e2ee.main);
     // End-to-End & Integration Suites
     e2e_niosgram_and_settings.main();
     integration_e2e_auth_flow.main();

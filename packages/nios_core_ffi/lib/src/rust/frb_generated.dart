@@ -4,6 +4,7 @@
 // ignore_for_file: unused_import, unused_element, unnecessary_import, duplicate_ignore, invalid_use_of_internal_member, annotate_overrides, non_constant_identifier_names, curly_braces_in_flow_control_structures, prefer_const_literals_to_create_immutables, unused_field
 
 import 'api/core.dart';
+import 'api/e2ee.dart';
 import 'api/net.dart';
 import 'api/storage.dart';
 import 'dart:async';
@@ -66,7 +67,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => 1234181362;
+  int get rustContentHash => -1254037945;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -99,6 +100,221 @@ abstract class RustLibApi extends BaseApi {
     required List<int> blob,
     required List<int> key,
     Uint8List? iv,
+  });
+
+  String crateApiE2EeE2EeDrCompleteHandshake({
+    required String pendingSessionJson,
+    required List<int> theirEphemeralPublic,
+    required String peerStaticEdB64,
+  });
+
+  ApiDrDecryptOutcome crateApiE2EeE2EeDrDecryptMetadata({
+    required String sessionJson,
+    required String headerB64,
+    required List<int> ciphertext,
+  });
+
+  ApiDrEncryptOutcome crateApiE2EeE2EeDrEncrypt({
+    required String sessionJson,
+    required String plaintext,
+    required String messageType,
+    String? fileName,
+    String? fileData,
+  });
+
+  String crateApiE2EeE2EeDrInitiateSession({
+    required List<int> ourStaticSeed,
+    required List<int> theirStaticPublic,
+    required String peerStaticEdB64,
+  });
+
+  String crateApiE2EeE2EeDrRespondSession({
+    required List<int> ourStaticSeed,
+    required List<int> theirStaticPublic,
+    required List<int> theirEphemeralPublic,
+    required String peerStaticEdB64,
+  });
+
+  List<ApiDrVisualWord> crateApiE2EeE2EeDrVisualWords({
+    required List<int> keyVal,
+  });
+
+  ApiDrDecryptOutcome crateApiE2EeE2EeFencedDrDecryptMetadata({
+    required BigInt sessionHandle,
+    required BigInt accountEpoch,
+    required String sessionJson,
+    required String headerB64,
+    required List<int> ciphertext,
+  });
+
+  ApiDrEncryptOutcome crateApiE2EeE2EeFencedDrEncrypt({
+    required BigInt sessionHandle,
+    required BigInt accountEpoch,
+    required String sessionJson,
+    required String plaintext,
+    required String messageType,
+    String? fileName,
+    String? fileData,
+  });
+
+  Future<List<ApiOrdinaryBatchOutcome>>
+  crateApiE2EeE2EeFencedOrdinaryDecryptBatch({
+    required BigInt sessionHandle,
+    required BigInt accountEpoch,
+    required List<ApiFencedOrdinaryDecryptItem> items,
+  });
+
+  String crateApiE2EeE2EeFencedOrdinaryEncrypt({
+    required BigInt sessionHandle,
+    required BigInt accountEpoch,
+    required ApiOrdinaryPublicIdentity peer,
+    required PlatformInt64 chat,
+    required String contentJson,
+    PlatformInt64? reply,
+    PlatformInt64? edit,
+  });
+
+  String crateApiE2EeE2EeFencedOrdinaryOpenDraft({
+    required BigInt sessionHandle,
+    required BigInt accountEpoch,
+    required String epoch,
+    required PlatformInt64 chatId,
+    required String packet,
+  });
+
+  String crateApiE2EeE2EeFencedOrdinarySealDraft({
+    required BigInt sessionHandle,
+    required BigInt accountEpoch,
+    required PlatformInt64 chatId,
+    required String text,
+  });
+
+  bool crateApiE2EeE2EeHasSecretSeeds({
+    required BigInt sessionHandle,
+    required BigInt accountEpoch,
+  });
+
+  bool crateApiE2EeE2EeIsSessionActive({
+    required BigInt sessionHandle,
+    required BigInt accountEpoch,
+  });
+
+  ApiOpenedAccountSession crateApiE2EeE2EeOpenSession({
+    required PlatformInt64 userId,
+    required List<ApiOrdinarySecretKeys> ordinaryKeyring,
+    String? activeEpoch,
+    Uint8List? secretStaticSeed,
+    Uint8List? secretIdentitySeed,
+  });
+
+  String crateApiE2EeE2EeOrdinaryBackup({
+    required ApiOrdinarySecretKeys keys,
+    required List<int> secret,
+  });
+
+  String crateApiE2EeE2EeOrdinaryDecrypt({
+    required ApiOrdinarySecretKeys own,
+    required ApiOrdinaryPublicIdentity sender,
+    required String packet,
+    required PlatformInt64 chat,
+    required PlatformInt64 fromUser,
+    PlatformInt64? reply,
+    PlatformInt64? edit,
+    required bool skipEdVerify,
+  });
+
+  Future<List<ApiOrdinaryBatchOutcome>> crateApiE2EeE2EeOrdinaryDecryptBatch({
+    required List<ApiOrdinaryDecryptJob> jobs,
+  });
+
+  String crateApiE2EeE2EeOrdinaryEncrypt({
+    required ApiOrdinarySecretKeys sender,
+    required ApiOrdinaryPublicIdentity peer,
+    required PlatformInt64 chat,
+    required String contentJson,
+    String? messageIdOverride,
+    PlatformInt64? reply,
+    PlatformInt64? edit,
+  });
+
+  String crateApiE2EeE2EeOrdinaryFingerprint({
+    required ApiOrdinaryPublicIdentity identity,
+  });
+
+  String crateApiE2EeE2EeOrdinaryOpenDraft({
+    required ApiOrdinarySecretKeys keys,
+    required PlatformInt64 chatId,
+    required String packet,
+  });
+
+  String crateApiE2EeE2EeOrdinaryPair({
+    required ApiOrdinarySecretKeys own,
+    required List<int> recoveryKey,
+    required String targetPubB64,
+    required String requestId,
+    required List<int> pairingSecret,
+    required String domain,
+    String? oldKeysJson,
+  });
+
+  ApiOrdinaryPublicIdentity crateApiE2EeE2EeOrdinaryPublicKeys({
+    required ApiOrdinarySecretKeys secret,
+  });
+
+  Uint8List crateApiE2EeE2EeOrdinaryRecoveryBytes({required String code});
+
+  String crateApiE2EeE2EeOrdinaryRecoveryCode({required List<int> key});
+
+  ApiOrdinarySecretKeys crateApiE2EeE2EeOrdinaryRestore({
+    required ApiOrdinaryPublicIdentity identity,
+    required String encrypted,
+    required String code,
+  });
+
+  String crateApiE2EeE2EeOrdinarySealDraft({
+    required ApiOrdinarySecretKeys keys,
+    required PlatformInt64 chatId,
+    required String text,
+  });
+
+  String crateApiE2EeE2EeOrdinarySign({
+    required String edSeedB64,
+    required String text,
+  });
+
+  String crateApiE2EeE2EeOrdinaryUnpair({
+    required List<int> deviceDhSeed,
+    required PlatformInt64 userId,
+    required String requestId,
+    required String encoded,
+    required List<int> pairingSecret,
+    required String domain,
+  });
+
+  bool crateApiE2EeE2EeOrdinaryVerify({
+    required String text,
+    required String signatureB64,
+    required String publicEdB64,
+  });
+
+  Uint8List crateApiE2EeE2EeRandom32();
+
+  int crateApiE2EeE2EeRevokeAccount({required PlatformInt64 userId});
+
+  bool crateApiE2EeE2EeRevokeSessionHandle({required BigInt sessionHandle});
+
+  String crateApiE2EeE2EeSecretSafetyNumber({
+    required String ownDhPubB64,
+    required String ownEdPubB64,
+    required String peerDhPubB64,
+    required String peerEdPubB64,
+  });
+
+  void crateApiE2EeE2EeUpdateSessionKeyring({
+    required BigInt sessionHandle,
+    required BigInt accountEpoch,
+    required List<ApiOrdinarySecretKeys> ordinaryKeyring,
+    String? activeEpoch,
   });
 
   Future<Uint8List> crateApiCoreEncryptE2EeBlob({
@@ -545,6 +761,1315 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
+  String crateApiE2EeE2EeDrCompleteHandshake({
+    required String pendingSessionJson,
+    required List<int> theirEphemeralPublic,
+    required String peerStaticEdB64,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(pendingSessionJson, serializer);
+          sse_encode_list_prim_u_8_loose(theirEphemeralPublic, serializer);
+          sse_encode_String(peerStaticEdB64, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 6)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_String,
+          decodeErrorData: sse_decode_api_e_2_ee_error,
+        ),
+        constMeta: kCrateApiE2EeE2EeDrCompleteHandshakeConstMeta,
+        argValues: [pendingSessionJson, theirEphemeralPublic, peerStaticEdB64],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiE2EeE2EeDrCompleteHandshakeConstMeta =>
+      const TaskConstMeta(
+        debugName: "e2ee_dr_complete_handshake",
+        argNames: [
+          "pendingSessionJson",
+          "theirEphemeralPublic",
+          "peerStaticEdB64",
+        ],
+      );
+
+  @override
+  ApiDrDecryptOutcome crateApiE2EeE2EeDrDecryptMetadata({
+    required String sessionJson,
+    required String headerB64,
+    required List<int> ciphertext,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(sessionJson, serializer);
+          sse_encode_String(headerB64, serializer);
+          sse_encode_list_prim_u_8_loose(ciphertext, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 7)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_api_dr_decrypt_outcome,
+          decodeErrorData: sse_decode_api_e_2_ee_error,
+        ),
+        constMeta: kCrateApiE2EeE2EeDrDecryptMetadataConstMeta,
+        argValues: [sessionJson, headerB64, ciphertext],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiE2EeE2EeDrDecryptMetadataConstMeta =>
+      const TaskConstMeta(
+        debugName: "e2ee_dr_decrypt_metadata",
+        argNames: ["sessionJson", "headerB64", "ciphertext"],
+      );
+
+  @override
+  ApiDrEncryptOutcome crateApiE2EeE2EeDrEncrypt({
+    required String sessionJson,
+    required String plaintext,
+    required String messageType,
+    String? fileName,
+    String? fileData,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(sessionJson, serializer);
+          sse_encode_String(plaintext, serializer);
+          sse_encode_String(messageType, serializer);
+          sse_encode_opt_String(fileName, serializer);
+          sse_encode_opt_String(fileData, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 8)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_api_dr_encrypt_outcome,
+          decodeErrorData: sse_decode_api_e_2_ee_error,
+        ),
+        constMeta: kCrateApiE2EeE2EeDrEncryptConstMeta,
+        argValues: [sessionJson, plaintext, messageType, fileName, fileData],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiE2EeE2EeDrEncryptConstMeta => const TaskConstMeta(
+    debugName: "e2ee_dr_encrypt",
+    argNames: [
+      "sessionJson",
+      "plaintext",
+      "messageType",
+      "fileName",
+      "fileData",
+    ],
+  );
+
+  @override
+  String crateApiE2EeE2EeDrInitiateSession({
+    required List<int> ourStaticSeed,
+    required List<int> theirStaticPublic,
+    required String peerStaticEdB64,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_list_prim_u_8_loose(ourStaticSeed, serializer);
+          sse_encode_list_prim_u_8_loose(theirStaticPublic, serializer);
+          sse_encode_String(peerStaticEdB64, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 9)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_String,
+          decodeErrorData: sse_decode_api_e_2_ee_error,
+        ),
+        constMeta: kCrateApiE2EeE2EeDrInitiateSessionConstMeta,
+        argValues: [ourStaticSeed, theirStaticPublic, peerStaticEdB64],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiE2EeE2EeDrInitiateSessionConstMeta =>
+      const TaskConstMeta(
+        debugName: "e2ee_dr_initiate_session",
+        argNames: ["ourStaticSeed", "theirStaticPublic", "peerStaticEdB64"],
+      );
+
+  @override
+  String crateApiE2EeE2EeDrRespondSession({
+    required List<int> ourStaticSeed,
+    required List<int> theirStaticPublic,
+    required List<int> theirEphemeralPublic,
+    required String peerStaticEdB64,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_list_prim_u_8_loose(ourStaticSeed, serializer);
+          sse_encode_list_prim_u_8_loose(theirStaticPublic, serializer);
+          sse_encode_list_prim_u_8_loose(theirEphemeralPublic, serializer);
+          sse_encode_String(peerStaticEdB64, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 10)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_String,
+          decodeErrorData: sse_decode_api_e_2_ee_error,
+        ),
+        constMeta: kCrateApiE2EeE2EeDrRespondSessionConstMeta,
+        argValues: [
+          ourStaticSeed,
+          theirStaticPublic,
+          theirEphemeralPublic,
+          peerStaticEdB64,
+        ],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiE2EeE2EeDrRespondSessionConstMeta =>
+      const TaskConstMeta(
+        debugName: "e2ee_dr_respond_session",
+        argNames: [
+          "ourStaticSeed",
+          "theirStaticPublic",
+          "theirEphemeralPublic",
+          "peerStaticEdB64",
+        ],
+      );
+
+  @override
+  List<ApiDrVisualWord> crateApiE2EeE2EeDrVisualWords({
+    required List<int> keyVal,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_list_prim_u_8_loose(keyVal, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 11)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_list_api_dr_visual_word,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiE2EeE2EeDrVisualWordsConstMeta,
+        argValues: [keyVal],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiE2EeE2EeDrVisualWordsConstMeta =>
+      const TaskConstMeta(
+        debugName: "e2ee_dr_visual_words",
+        argNames: ["keyVal"],
+      );
+
+  @override
+  ApiDrDecryptOutcome crateApiE2EeE2EeFencedDrDecryptMetadata({
+    required BigInt sessionHandle,
+    required BigInt accountEpoch,
+    required String sessionJson,
+    required String headerB64,
+    required List<int> ciphertext,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_u_64(sessionHandle, serializer);
+          sse_encode_u_64(accountEpoch, serializer);
+          sse_encode_String(sessionJson, serializer);
+          sse_encode_String(headerB64, serializer);
+          sse_encode_list_prim_u_8_loose(ciphertext, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 12)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_api_dr_decrypt_outcome,
+          decodeErrorData: sse_decode_api_e_2_ee_error,
+        ),
+        constMeta: kCrateApiE2EeE2EeFencedDrDecryptMetadataConstMeta,
+        argValues: [
+          sessionHandle,
+          accountEpoch,
+          sessionJson,
+          headerB64,
+          ciphertext,
+        ],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiE2EeE2EeFencedDrDecryptMetadataConstMeta =>
+      const TaskConstMeta(
+        debugName: "e2ee_fenced_dr_decrypt_metadata",
+        argNames: [
+          "sessionHandle",
+          "accountEpoch",
+          "sessionJson",
+          "headerB64",
+          "ciphertext",
+        ],
+      );
+
+  @override
+  ApiDrEncryptOutcome crateApiE2EeE2EeFencedDrEncrypt({
+    required BigInt sessionHandle,
+    required BigInt accountEpoch,
+    required String sessionJson,
+    required String plaintext,
+    required String messageType,
+    String? fileName,
+    String? fileData,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_u_64(sessionHandle, serializer);
+          sse_encode_u_64(accountEpoch, serializer);
+          sse_encode_String(sessionJson, serializer);
+          sse_encode_String(plaintext, serializer);
+          sse_encode_String(messageType, serializer);
+          sse_encode_opt_String(fileName, serializer);
+          sse_encode_opt_String(fileData, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 13)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_api_dr_encrypt_outcome,
+          decodeErrorData: sse_decode_api_e_2_ee_error,
+        ),
+        constMeta: kCrateApiE2EeE2EeFencedDrEncryptConstMeta,
+        argValues: [
+          sessionHandle,
+          accountEpoch,
+          sessionJson,
+          plaintext,
+          messageType,
+          fileName,
+          fileData,
+        ],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiE2EeE2EeFencedDrEncryptConstMeta =>
+      const TaskConstMeta(
+        debugName: "e2ee_fenced_dr_encrypt",
+        argNames: [
+          "sessionHandle",
+          "accountEpoch",
+          "sessionJson",
+          "plaintext",
+          "messageType",
+          "fileName",
+          "fileData",
+        ],
+      );
+
+  @override
+  Future<List<ApiOrdinaryBatchOutcome>>
+  crateApiE2EeE2EeFencedOrdinaryDecryptBatch({
+    required BigInt sessionHandle,
+    required BigInt accountEpoch,
+    required List<ApiFencedOrdinaryDecryptItem> items,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_u_64(sessionHandle, serializer);
+          sse_encode_u_64(accountEpoch, serializer);
+          sse_encode_list_api_fenced_ordinary_decrypt_item(items, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 14,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_list_api_ordinary_batch_outcome,
+          decodeErrorData: sse_decode_api_e_2_ee_error,
+        ),
+        constMeta: kCrateApiE2EeE2EeFencedOrdinaryDecryptBatchConstMeta,
+        argValues: [sessionHandle, accountEpoch, items],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiE2EeE2EeFencedOrdinaryDecryptBatchConstMeta =>
+      const TaskConstMeta(
+        debugName: "e2ee_fenced_ordinary_decrypt_batch",
+        argNames: ["sessionHandle", "accountEpoch", "items"],
+      );
+
+  @override
+  String crateApiE2EeE2EeFencedOrdinaryEncrypt({
+    required BigInt sessionHandle,
+    required BigInt accountEpoch,
+    required ApiOrdinaryPublicIdentity peer,
+    required PlatformInt64 chat,
+    required String contentJson,
+    PlatformInt64? reply,
+    PlatformInt64? edit,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_u_64(sessionHandle, serializer);
+          sse_encode_u_64(accountEpoch, serializer);
+          sse_encode_box_autoadd_api_ordinary_public_identity(peer, serializer);
+          sse_encode_i_64(chat, serializer);
+          sse_encode_String(contentJson, serializer);
+          sse_encode_opt_box_autoadd_i_64(reply, serializer);
+          sse_encode_opt_box_autoadd_i_64(edit, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 15)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_String,
+          decodeErrorData: sse_decode_api_e_2_ee_error,
+        ),
+        constMeta: kCrateApiE2EeE2EeFencedOrdinaryEncryptConstMeta,
+        argValues: [
+          sessionHandle,
+          accountEpoch,
+          peer,
+          chat,
+          contentJson,
+          reply,
+          edit,
+        ],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiE2EeE2EeFencedOrdinaryEncryptConstMeta =>
+      const TaskConstMeta(
+        debugName: "e2ee_fenced_ordinary_encrypt",
+        argNames: [
+          "sessionHandle",
+          "accountEpoch",
+          "peer",
+          "chat",
+          "contentJson",
+          "reply",
+          "edit",
+        ],
+      );
+
+  @override
+  String crateApiE2EeE2EeFencedOrdinaryOpenDraft({
+    required BigInt sessionHandle,
+    required BigInt accountEpoch,
+    required String epoch,
+    required PlatformInt64 chatId,
+    required String packet,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_u_64(sessionHandle, serializer);
+          sse_encode_u_64(accountEpoch, serializer);
+          sse_encode_String(epoch, serializer);
+          sse_encode_i_64(chatId, serializer);
+          sse_encode_String(packet, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 16)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_String,
+          decodeErrorData: sse_decode_api_e_2_ee_error,
+        ),
+        constMeta: kCrateApiE2EeE2EeFencedOrdinaryOpenDraftConstMeta,
+        argValues: [sessionHandle, accountEpoch, epoch, chatId, packet],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiE2EeE2EeFencedOrdinaryOpenDraftConstMeta =>
+      const TaskConstMeta(
+        debugName: "e2ee_fenced_ordinary_open_draft",
+        argNames: [
+          "sessionHandle",
+          "accountEpoch",
+          "epoch",
+          "chatId",
+          "packet",
+        ],
+      );
+
+  @override
+  String crateApiE2EeE2EeFencedOrdinarySealDraft({
+    required BigInt sessionHandle,
+    required BigInt accountEpoch,
+    required PlatformInt64 chatId,
+    required String text,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_u_64(sessionHandle, serializer);
+          sse_encode_u_64(accountEpoch, serializer);
+          sse_encode_i_64(chatId, serializer);
+          sse_encode_String(text, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 17)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_String,
+          decodeErrorData: sse_decode_api_e_2_ee_error,
+        ),
+        constMeta: kCrateApiE2EeE2EeFencedOrdinarySealDraftConstMeta,
+        argValues: [sessionHandle, accountEpoch, chatId, text],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiE2EeE2EeFencedOrdinarySealDraftConstMeta =>
+      const TaskConstMeta(
+        debugName: "e2ee_fenced_ordinary_seal_draft",
+        argNames: ["sessionHandle", "accountEpoch", "chatId", "text"],
+      );
+
+  @override
+  bool crateApiE2EeE2EeHasSecretSeeds({
+    required BigInt sessionHandle,
+    required BigInt accountEpoch,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_u_64(sessionHandle, serializer);
+          sse_encode_u_64(accountEpoch, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 18)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_bool,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiE2EeE2EeHasSecretSeedsConstMeta,
+        argValues: [sessionHandle, accountEpoch],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiE2EeE2EeHasSecretSeedsConstMeta =>
+      const TaskConstMeta(
+        debugName: "e2ee_has_secret_seeds",
+        argNames: ["sessionHandle", "accountEpoch"],
+      );
+
+  @override
+  bool crateApiE2EeE2EeIsSessionActive({
+    required BigInt sessionHandle,
+    required BigInt accountEpoch,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_u_64(sessionHandle, serializer);
+          sse_encode_u_64(accountEpoch, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 19)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_bool,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiE2EeE2EeIsSessionActiveConstMeta,
+        argValues: [sessionHandle, accountEpoch],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiE2EeE2EeIsSessionActiveConstMeta =>
+      const TaskConstMeta(
+        debugName: "e2ee_is_session_active",
+        argNames: ["sessionHandle", "accountEpoch"],
+      );
+
+  @override
+  ApiOpenedAccountSession crateApiE2EeE2EeOpenSession({
+    required PlatformInt64 userId,
+    required List<ApiOrdinarySecretKeys> ordinaryKeyring,
+    String? activeEpoch,
+    Uint8List? secretStaticSeed,
+    Uint8List? secretIdentitySeed,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_i_64(userId, serializer);
+          sse_encode_list_api_ordinary_secret_keys(ordinaryKeyring, serializer);
+          sse_encode_opt_String(activeEpoch, serializer);
+          sse_encode_opt_list_prim_u_8_strict(secretStaticSeed, serializer);
+          sse_encode_opt_list_prim_u_8_strict(secretIdentitySeed, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 20)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_api_opened_account_session,
+          decodeErrorData: sse_decode_api_e_2_ee_error,
+        ),
+        constMeta: kCrateApiE2EeE2EeOpenSessionConstMeta,
+        argValues: [
+          userId,
+          ordinaryKeyring,
+          activeEpoch,
+          secretStaticSeed,
+          secretIdentitySeed,
+        ],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiE2EeE2EeOpenSessionConstMeta =>
+      const TaskConstMeta(
+        debugName: "e2ee_open_session",
+        argNames: [
+          "userId",
+          "ordinaryKeyring",
+          "activeEpoch",
+          "secretStaticSeed",
+          "secretIdentitySeed",
+        ],
+      );
+
+  @override
+  String crateApiE2EeE2EeOrdinaryBackup({
+    required ApiOrdinarySecretKeys keys,
+    required List<int> secret,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_box_autoadd_api_ordinary_secret_keys(keys, serializer);
+          sse_encode_list_prim_u_8_loose(secret, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 21)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_String,
+          decodeErrorData: sse_decode_api_e_2_ee_error,
+        ),
+        constMeta: kCrateApiE2EeE2EeOrdinaryBackupConstMeta,
+        argValues: [keys, secret],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiE2EeE2EeOrdinaryBackupConstMeta =>
+      const TaskConstMeta(
+        debugName: "e2ee_ordinary_backup",
+        argNames: ["keys", "secret"],
+      );
+
+  @override
+  String crateApiE2EeE2EeOrdinaryDecrypt({
+    required ApiOrdinarySecretKeys own,
+    required ApiOrdinaryPublicIdentity sender,
+    required String packet,
+    required PlatformInt64 chat,
+    required PlatformInt64 fromUser,
+    PlatformInt64? reply,
+    PlatformInt64? edit,
+    required bool skipEdVerify,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_box_autoadd_api_ordinary_secret_keys(own, serializer);
+          sse_encode_box_autoadd_api_ordinary_public_identity(
+            sender,
+            serializer,
+          );
+          sse_encode_String(packet, serializer);
+          sse_encode_i_64(chat, serializer);
+          sse_encode_i_64(fromUser, serializer);
+          sse_encode_opt_box_autoadd_i_64(reply, serializer);
+          sse_encode_opt_box_autoadd_i_64(edit, serializer);
+          sse_encode_bool(skipEdVerify, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 22)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_String,
+          decodeErrorData: sse_decode_api_e_2_ee_error,
+        ),
+        constMeta: kCrateApiE2EeE2EeOrdinaryDecryptConstMeta,
+        argValues: [
+          own,
+          sender,
+          packet,
+          chat,
+          fromUser,
+          reply,
+          edit,
+          skipEdVerify,
+        ],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiE2EeE2EeOrdinaryDecryptConstMeta =>
+      const TaskConstMeta(
+        debugName: "e2ee_ordinary_decrypt",
+        argNames: [
+          "own",
+          "sender",
+          "packet",
+          "chat",
+          "fromUser",
+          "reply",
+          "edit",
+          "skipEdVerify",
+        ],
+      );
+
+  @override
+  Future<List<ApiOrdinaryBatchOutcome>> crateApiE2EeE2EeOrdinaryDecryptBatch({
+    required List<ApiOrdinaryDecryptJob> jobs,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_list_api_ordinary_decrypt_job(jobs, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 23,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_list_api_ordinary_batch_outcome,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiE2EeE2EeOrdinaryDecryptBatchConstMeta,
+        argValues: [jobs],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiE2EeE2EeOrdinaryDecryptBatchConstMeta =>
+      const TaskConstMeta(
+        debugName: "e2ee_ordinary_decrypt_batch",
+        argNames: ["jobs"],
+      );
+
+  @override
+  String crateApiE2EeE2EeOrdinaryEncrypt({
+    required ApiOrdinarySecretKeys sender,
+    required ApiOrdinaryPublicIdentity peer,
+    required PlatformInt64 chat,
+    required String contentJson,
+    String? messageIdOverride,
+    PlatformInt64? reply,
+    PlatformInt64? edit,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_box_autoadd_api_ordinary_secret_keys(sender, serializer);
+          sse_encode_box_autoadd_api_ordinary_public_identity(peer, serializer);
+          sse_encode_i_64(chat, serializer);
+          sse_encode_String(contentJson, serializer);
+          sse_encode_opt_String(messageIdOverride, serializer);
+          sse_encode_opt_box_autoadd_i_64(reply, serializer);
+          sse_encode_opt_box_autoadd_i_64(edit, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 24)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_String,
+          decodeErrorData: sse_decode_api_e_2_ee_error,
+        ),
+        constMeta: kCrateApiE2EeE2EeOrdinaryEncryptConstMeta,
+        argValues: [
+          sender,
+          peer,
+          chat,
+          contentJson,
+          messageIdOverride,
+          reply,
+          edit,
+        ],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiE2EeE2EeOrdinaryEncryptConstMeta =>
+      const TaskConstMeta(
+        debugName: "e2ee_ordinary_encrypt",
+        argNames: [
+          "sender",
+          "peer",
+          "chat",
+          "contentJson",
+          "messageIdOverride",
+          "reply",
+          "edit",
+        ],
+      );
+
+  @override
+  String crateApiE2EeE2EeOrdinaryFingerprint({
+    required ApiOrdinaryPublicIdentity identity,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_box_autoadd_api_ordinary_public_identity(
+            identity,
+            serializer,
+          );
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 25)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_String,
+          decodeErrorData: sse_decode_api_e_2_ee_error,
+        ),
+        constMeta: kCrateApiE2EeE2EeOrdinaryFingerprintConstMeta,
+        argValues: [identity],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiE2EeE2EeOrdinaryFingerprintConstMeta =>
+      const TaskConstMeta(
+        debugName: "e2ee_ordinary_fingerprint",
+        argNames: ["identity"],
+      );
+
+  @override
+  String crateApiE2EeE2EeOrdinaryOpenDraft({
+    required ApiOrdinarySecretKeys keys,
+    required PlatformInt64 chatId,
+    required String packet,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_box_autoadd_api_ordinary_secret_keys(keys, serializer);
+          sse_encode_i_64(chatId, serializer);
+          sse_encode_String(packet, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 26)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_String,
+          decodeErrorData: sse_decode_api_e_2_ee_error,
+        ),
+        constMeta: kCrateApiE2EeE2EeOrdinaryOpenDraftConstMeta,
+        argValues: [keys, chatId, packet],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiE2EeE2EeOrdinaryOpenDraftConstMeta =>
+      const TaskConstMeta(
+        debugName: "e2ee_ordinary_open_draft",
+        argNames: ["keys", "chatId", "packet"],
+      );
+
+  @override
+  String crateApiE2EeE2EeOrdinaryPair({
+    required ApiOrdinarySecretKeys own,
+    required List<int> recoveryKey,
+    required String targetPubB64,
+    required String requestId,
+    required List<int> pairingSecret,
+    required String domain,
+    String? oldKeysJson,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_box_autoadd_api_ordinary_secret_keys(own, serializer);
+          sse_encode_list_prim_u_8_loose(recoveryKey, serializer);
+          sse_encode_String(targetPubB64, serializer);
+          sse_encode_String(requestId, serializer);
+          sse_encode_list_prim_u_8_loose(pairingSecret, serializer);
+          sse_encode_String(domain, serializer);
+          sse_encode_opt_String(oldKeysJson, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 27)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_String,
+          decodeErrorData: sse_decode_api_e_2_ee_error,
+        ),
+        constMeta: kCrateApiE2EeE2EeOrdinaryPairConstMeta,
+        argValues: [
+          own,
+          recoveryKey,
+          targetPubB64,
+          requestId,
+          pairingSecret,
+          domain,
+          oldKeysJson,
+        ],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiE2EeE2EeOrdinaryPairConstMeta =>
+      const TaskConstMeta(
+        debugName: "e2ee_ordinary_pair",
+        argNames: [
+          "own",
+          "recoveryKey",
+          "targetPubB64",
+          "requestId",
+          "pairingSecret",
+          "domain",
+          "oldKeysJson",
+        ],
+      );
+
+  @override
+  ApiOrdinaryPublicIdentity crateApiE2EeE2EeOrdinaryPublicKeys({
+    required ApiOrdinarySecretKeys secret,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_box_autoadd_api_ordinary_secret_keys(secret, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 28)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_api_ordinary_public_identity,
+          decodeErrorData: sse_decode_api_e_2_ee_error,
+        ),
+        constMeta: kCrateApiE2EeE2EeOrdinaryPublicKeysConstMeta,
+        argValues: [secret],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiE2EeE2EeOrdinaryPublicKeysConstMeta =>
+      const TaskConstMeta(
+        debugName: "e2ee_ordinary_public_keys",
+        argNames: ["secret"],
+      );
+
+  @override
+  Uint8List crateApiE2EeE2EeOrdinaryRecoveryBytes({required String code}) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(code, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 29)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_list_prim_u_8_strict,
+          decodeErrorData: sse_decode_api_e_2_ee_error,
+        ),
+        constMeta: kCrateApiE2EeE2EeOrdinaryRecoveryBytesConstMeta,
+        argValues: [code],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiE2EeE2EeOrdinaryRecoveryBytesConstMeta =>
+      const TaskConstMeta(
+        debugName: "e2ee_ordinary_recovery_bytes",
+        argNames: ["code"],
+      );
+
+  @override
+  String crateApiE2EeE2EeOrdinaryRecoveryCode({required List<int> key}) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_list_prim_u_8_loose(key, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 30)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_String,
+          decodeErrorData: sse_decode_api_e_2_ee_error,
+        ),
+        constMeta: kCrateApiE2EeE2EeOrdinaryRecoveryCodeConstMeta,
+        argValues: [key],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiE2EeE2EeOrdinaryRecoveryCodeConstMeta =>
+      const TaskConstMeta(
+        debugName: "e2ee_ordinary_recovery_code",
+        argNames: ["key"],
+      );
+
+  @override
+  ApiOrdinarySecretKeys crateApiE2EeE2EeOrdinaryRestore({
+    required ApiOrdinaryPublicIdentity identity,
+    required String encrypted,
+    required String code,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_box_autoadd_api_ordinary_public_identity(
+            identity,
+            serializer,
+          );
+          sse_encode_String(encrypted, serializer);
+          sse_encode_String(code, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 31)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_api_ordinary_secret_keys,
+          decodeErrorData: sse_decode_api_e_2_ee_error,
+        ),
+        constMeta: kCrateApiE2EeE2EeOrdinaryRestoreConstMeta,
+        argValues: [identity, encrypted, code],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiE2EeE2EeOrdinaryRestoreConstMeta =>
+      const TaskConstMeta(
+        debugName: "e2ee_ordinary_restore",
+        argNames: ["identity", "encrypted", "code"],
+      );
+
+  @override
+  String crateApiE2EeE2EeOrdinarySealDraft({
+    required ApiOrdinarySecretKeys keys,
+    required PlatformInt64 chatId,
+    required String text,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_box_autoadd_api_ordinary_secret_keys(keys, serializer);
+          sse_encode_i_64(chatId, serializer);
+          sse_encode_String(text, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 32)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_String,
+          decodeErrorData: sse_decode_api_e_2_ee_error,
+        ),
+        constMeta: kCrateApiE2EeE2EeOrdinarySealDraftConstMeta,
+        argValues: [keys, chatId, text],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiE2EeE2EeOrdinarySealDraftConstMeta =>
+      const TaskConstMeta(
+        debugName: "e2ee_ordinary_seal_draft",
+        argNames: ["keys", "chatId", "text"],
+      );
+
+  @override
+  String crateApiE2EeE2EeOrdinarySign({
+    required String edSeedB64,
+    required String text,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(edSeedB64, serializer);
+          sse_encode_String(text, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 33)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_String,
+          decodeErrorData: sse_decode_api_e_2_ee_error,
+        ),
+        constMeta: kCrateApiE2EeE2EeOrdinarySignConstMeta,
+        argValues: [edSeedB64, text],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiE2EeE2EeOrdinarySignConstMeta =>
+      const TaskConstMeta(
+        debugName: "e2ee_ordinary_sign",
+        argNames: ["edSeedB64", "text"],
+      );
+
+  @override
+  String crateApiE2EeE2EeOrdinaryUnpair({
+    required List<int> deviceDhSeed,
+    required PlatformInt64 userId,
+    required String requestId,
+    required String encoded,
+    required List<int> pairingSecret,
+    required String domain,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_list_prim_u_8_loose(deviceDhSeed, serializer);
+          sse_encode_i_64(userId, serializer);
+          sse_encode_String(requestId, serializer);
+          sse_encode_String(encoded, serializer);
+          sse_encode_list_prim_u_8_loose(pairingSecret, serializer);
+          sse_encode_String(domain, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 34)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_String,
+          decodeErrorData: sse_decode_api_e_2_ee_error,
+        ),
+        constMeta: kCrateApiE2EeE2EeOrdinaryUnpairConstMeta,
+        argValues: [
+          deviceDhSeed,
+          userId,
+          requestId,
+          encoded,
+          pairingSecret,
+          domain,
+        ],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiE2EeE2EeOrdinaryUnpairConstMeta =>
+      const TaskConstMeta(
+        debugName: "e2ee_ordinary_unpair",
+        argNames: [
+          "deviceDhSeed",
+          "userId",
+          "requestId",
+          "encoded",
+          "pairingSecret",
+          "domain",
+        ],
+      );
+
+  @override
+  bool crateApiE2EeE2EeOrdinaryVerify({
+    required String text,
+    required String signatureB64,
+    required String publicEdB64,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(text, serializer);
+          sse_encode_String(signatureB64, serializer);
+          sse_encode_String(publicEdB64, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 35)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_bool,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiE2EeE2EeOrdinaryVerifyConstMeta,
+        argValues: [text, signatureB64, publicEdB64],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiE2EeE2EeOrdinaryVerifyConstMeta =>
+      const TaskConstMeta(
+        debugName: "e2ee_ordinary_verify",
+        argNames: ["text", "signatureB64", "publicEdB64"],
+      );
+
+  @override
+  Uint8List crateApiE2EeE2EeRandom32() {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 36)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_list_prim_u_8_strict,
+          decodeErrorData: sse_decode_api_e_2_ee_error,
+        ),
+        constMeta: kCrateApiE2EeE2EeRandom32ConstMeta,
+        argValues: [],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiE2EeE2EeRandom32ConstMeta =>
+      const TaskConstMeta(debugName: "e2ee_random_32", argNames: []);
+
+  @override
+  int crateApiE2EeE2EeRevokeAccount({required PlatformInt64 userId}) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_i_64(userId, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 37)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_u_32,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiE2EeE2EeRevokeAccountConstMeta,
+        argValues: [userId],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiE2EeE2EeRevokeAccountConstMeta =>
+      const TaskConstMeta(
+        debugName: "e2ee_revoke_account",
+        argNames: ["userId"],
+      );
+
+  @override
+  bool crateApiE2EeE2EeRevokeSessionHandle({required BigInt sessionHandle}) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_u_64(sessionHandle, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 38)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_bool,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiE2EeE2EeRevokeSessionHandleConstMeta,
+        argValues: [sessionHandle],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiE2EeE2EeRevokeSessionHandleConstMeta =>
+      const TaskConstMeta(
+        debugName: "e2ee_revoke_session_handle",
+        argNames: ["sessionHandle"],
+      );
+
+  @override
+  String crateApiE2EeE2EeSecretSafetyNumber({
+    required String ownDhPubB64,
+    required String ownEdPubB64,
+    required String peerDhPubB64,
+    required String peerEdPubB64,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(ownDhPubB64, serializer);
+          sse_encode_String(ownEdPubB64, serializer);
+          sse_encode_String(peerDhPubB64, serializer);
+          sse_encode_String(peerEdPubB64, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 39)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_String,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiE2EeE2EeSecretSafetyNumberConstMeta,
+        argValues: [ownDhPubB64, ownEdPubB64, peerDhPubB64, peerEdPubB64],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiE2EeE2EeSecretSafetyNumberConstMeta =>
+      const TaskConstMeta(
+        debugName: "e2ee_secret_safety_number",
+        argNames: [
+          "ownDhPubB64",
+          "ownEdPubB64",
+          "peerDhPubB64",
+          "peerEdPubB64",
+        ],
+      );
+
+  @override
+  void crateApiE2EeE2EeUpdateSessionKeyring({
+    required BigInt sessionHandle,
+    required BigInt accountEpoch,
+    required List<ApiOrdinarySecretKeys> ordinaryKeyring,
+    String? activeEpoch,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_u_64(sessionHandle, serializer);
+          sse_encode_u_64(accountEpoch, serializer);
+          sse_encode_list_api_ordinary_secret_keys(ordinaryKeyring, serializer);
+          sse_encode_opt_String(activeEpoch, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 40)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: sse_decode_api_e_2_ee_error,
+        ),
+        constMeta: kCrateApiE2EeE2EeUpdateSessionKeyringConstMeta,
+        argValues: [sessionHandle, accountEpoch, ordinaryKeyring, activeEpoch],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiE2EeE2EeUpdateSessionKeyringConstMeta =>
+      const TaskConstMeta(
+        debugName: "e2ee_update_session_keyring",
+        argNames: [
+          "sessionHandle",
+          "accountEpoch",
+          "ordinaryKeyring",
+          "activeEpoch",
+        ],
+      );
+
+  @override
   Future<Uint8List> crateApiCoreEncryptE2EeBlob({
     required List<int> plain,
     required List<int> key,
@@ -558,7 +2083,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 6,
+            funcId: 41,
             port: port_,
           );
         },
@@ -590,7 +2115,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_list_prim_u_8_loose(plain, serializer);
           sse_encode_list_prim_u_8_loose(key, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 7)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 42)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_list_prim_u_8_strict,
@@ -625,7 +2150,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 8,
+            funcId: 43,
             port: port_,
           );
         },
@@ -652,7 +2177,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       SyncTask(
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 9)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 44)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_core_runtime_info,
@@ -675,7 +2200,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_String(source, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 10)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 45)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_String,
@@ -712,7 +2237,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 11,
+            funcId: 46,
             port: port_,
           );
         },
@@ -748,7 +2273,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             pdeCallFfi(
               generalizedFrbRustBinding,
               serializer,
-              funcId: 12,
+              funcId: 47,
               port: port_,
             );
           },
@@ -778,7 +2303,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_u_64(clientId, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 13)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 48)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_unit,
@@ -807,7 +2332,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 14,
+            funcId: 49,
             port: port_,
           );
         },
@@ -832,7 +2357,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_box_autoadd_api_ws_client_config(config, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 15)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 50)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_u_64,
@@ -858,7 +2383,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_u_64(clientId, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 16)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 51)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_unit,
@@ -883,7 +2408,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_u_64(clientId, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 17)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 52)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_bool,
@@ -909,7 +2434,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_u_64(clientId, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 18)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 53)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_bool,
@@ -935,7 +2460,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_String(action, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 19)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 54)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_bool,
@@ -965,7 +2490,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_list_prim_u_8_loose(key, serializer);
           sse_encode_String(envelopeJson, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 20)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 55)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_String,
@@ -991,7 +2516,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_u_64(clientId, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 21)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 56)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_unit,
@@ -1017,7 +2542,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_u_64(clientId, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 22)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 57)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_unit,
@@ -1043,7 +2568,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_u_64(clientId, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 23)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 58)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_unit,
@@ -1073,7 +2598,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_list_prim_u_8_loose(key, serializer);
           sse_encode_String(plainJson, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 24)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 59)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_String,
@@ -1103,7 +2628,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_u_64(clientId, serializer);
           sse_encode_String(data, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 25)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 60)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_unit,
@@ -1141,7 +2666,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 26,
+            funcId: 61,
             port: port_,
           );
         },
@@ -1172,7 +2697,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 27,
+            funcId: 62,
             port: port_,
           );
         },
@@ -1200,7 +2725,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 28,
+            funcId: 63,
             port: port_,
           );
         },
@@ -1225,7 +2750,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_list_prim_u_8_loose(data, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 29)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 64)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_String,
@@ -1250,7 +2775,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_i_64(accountId, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 30)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 65)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_i_64,
@@ -1278,7 +2803,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 31,
+            funcId: 66,
             port: port_,
           );
         },
@@ -1305,7 +2830,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       SyncTask(
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 32)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 67)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_i_64,
@@ -1330,7 +2855,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 33,
+            funcId: 68,
             port: port_,
           );
         },
@@ -1360,7 +2885,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 34,
+            funcId: 69,
             port: port_,
           );
         },
@@ -1390,7 +2915,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 35,
+            funcId: 70,
             port: port_,
           );
         },
@@ -1430,7 +2955,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 36,
+            funcId: 71,
             port: port_,
           );
         },
@@ -1482,7 +3007,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           sse_encode_i_64(msgId, serializer);
           sse_encode_i_64(nowMs, serializer);
           sse_encode_opt_box_autoadd_i_64(expectedAccountGen, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 37)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 72)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_bool,
@@ -1523,7 +3048,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 38,
+            funcId: 73,
             port: port_,
           );
         },
@@ -1556,7 +3081,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 39,
+            funcId: 74,
             port: port_,
           );
         },
@@ -1591,7 +3116,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 40,
+            funcId: 75,
             port: port_,
           );
         },
@@ -1623,7 +3148,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_i_64(accountId, serializer);
           sse_encode_opt_box_autoadd_u_32(limit, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 41)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 76)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_list_String,
@@ -1656,7 +3181,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 42,
+            funcId: 77,
             port: port_,
           );
         },
@@ -1693,7 +3218,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 43,
+            funcId: 78,
             port: port_,
           );
         },
@@ -1727,7 +3252,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           sse_encode_i_64(accountId, serializer);
           sse_encode_api_cache_kind(kind, serializer);
           sse_encode_String(entryKey, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 44)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 79)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_opt_String,
@@ -1766,7 +3291,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 45,
+            funcId: 80,
             port: port_,
           );
         },
@@ -1803,7 +3328,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 46,
+            funcId: 81,
             port: port_,
           );
         },
@@ -1830,7 +3355,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       SyncTask(
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 47)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 82)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_bool,
@@ -1858,7 +3383,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 48,
+            funcId: 83,
             port: port_,
           );
         },
@@ -1895,7 +3420,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 49,
+            funcId: 84,
             port: port_,
           );
         },
@@ -1936,7 +3461,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 50,
+            funcId: 85,
             port: port_,
           );
         },
@@ -1977,7 +3502,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 51,
+            funcId: 86,
             port: port_,
           );
         },
@@ -2014,7 +3539,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           sse_encode_i_64(sentMicros, serializer);
           sse_encode_bool(isPending, serializer);
           sse_encode_i_64(msgId, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 52)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 87)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_String,
@@ -2047,7 +3572,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 53,
+            funcId: 88,
             port: port_,
           );
         },
@@ -2092,7 +3617,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 54,
+            funcId: 89,
             port: port_,
           );
         },
@@ -2153,7 +3678,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 55,
+            funcId: 90,
             port: port_,
           );
         },
@@ -2206,7 +3731,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 56,
+            funcId: 91,
             port: port_,
           );
         },
@@ -2245,7 +3770,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 57,
+            funcId: 92,
             port: port_,
           );
         },
@@ -2293,7 +3818,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 58,
+            funcId: 93,
             port: port_,
           );
         },
@@ -2348,7 +3873,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 59,
+            funcId: 94,
             port: port_,
           );
         },
@@ -2389,7 +3914,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 60,
+            funcId: 95,
             port: port_,
           );
         },
@@ -2419,7 +3944,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 61,
+            funcId: 96,
             port: port_,
           );
         },
@@ -2453,7 +3978,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 62,
+            funcId: 97,
             port: port_,
           );
         },
@@ -2496,7 +4021,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 63,
+            funcId: 98,
             port: port_,
           );
         },
@@ -2549,7 +4074,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 64,
+            funcId: 99,
             port: port_,
           );
         },
@@ -2613,6 +4138,47 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  ApiDrDecryptOutcome dco_decode_api_dr_decrypt_outcome(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 6)
+      throw Exception('unexpected arr length: expect 6 but see ${arr.length}');
+    return ApiDrDecryptOutcome(
+      found: dco_decode_bool(arr[0]),
+      sessionJson: dco_decode_String(arr[1]),
+      msgType: dco_decode_opt_String(arr[2]),
+      content: dco_decode_opt_String(arr[3]),
+      fileName: dco_decode_opt_String(arr[4]),
+      fileData: dco_decode_opt_String(arr[5]),
+    );
+  }
+
+  @protected
+  ApiDrEncryptOutcome dco_decode_api_dr_encrypt_outcome(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 3)
+      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+    return ApiDrEncryptOutcome(
+      sessionJson: dco_decode_String(arr[0]),
+      headerB64: dco_decode_String(arr[1]),
+      ciphertext: dco_decode_list_prim_u_8_strict(arr[2]),
+    );
+  }
+
+  @protected
+  ApiDrVisualWord dco_decode_api_dr_visual_word(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 2)
+      throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    return ApiDrVisualWord(
+      word: dco_decode_String(arr[0]),
+      color: dco_decode_String(arr[1]),
+    );
+  }
+
+  @protected
   ApiDraftEntry dco_decode_api_draft_entry(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
@@ -2622,6 +4188,44 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       chatId: dco_decode_i_64(arr[0]),
       text: dco_decode_String(arr[1]),
       updatedMs: dco_decode_i_64(arr[2]),
+    );
+  }
+
+  @protected
+  ApiE2eeError dco_decode_api_e_2_ee_error(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 2)
+      throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    return ApiE2eeError(
+      code: dco_decode_api_e_2_ee_error_code(arr[0]),
+      message: dco_decode_String(arr[1]),
+    );
+  }
+
+  @protected
+  ApiE2eeErrorCode dco_decode_api_e_2_ee_error_code(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return ApiE2eeErrorCode.values[raw as int];
+  }
+
+  @protected
+  ApiFencedOrdinaryDecryptItem dco_decode_api_fenced_ordinary_decrypt_item(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 8)
+      throw Exception('unexpected arr length: expect 8 but see ${arr.length}');
+    return ApiFencedOrdinaryDecryptItem(
+      ownEpoch: dco_decode_String(arr[0]),
+      sender: dco_decode_api_ordinary_public_identity(arr[1]),
+      packet: dco_decode_String(arr[2]),
+      chat: dco_decode_i_64(arr[3]),
+      fromUser: dco_decode_i_64(arr[4]),
+      reply: dco_decode_opt_box_autoadd_i_64(arr[5]),
+      edit: dco_decode_opt_box_autoadd_i_64(arr[6]),
+      skipEdVerify: dco_decode_bool(arr[7]),
     );
   }
 
@@ -2714,6 +4318,79 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ApiNetErrorCode dco_decode_api_net_error_code(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return ApiNetErrorCode.values[raw as int];
+  }
+
+  @protected
+  ApiOpenedAccountSession dco_decode_api_opened_account_session(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 2)
+      throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    return ApiOpenedAccountSession(
+      sessionHandle: dco_decode_u_64(arr[0]),
+      accountEpoch: dco_decode_u_64(arr[1]),
+    );
+  }
+
+  @protected
+  ApiOrdinaryBatchOutcome dco_decode_api_ordinary_batch_outcome(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 3)
+      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+    return ApiOrdinaryBatchOutcome(
+      ok: dco_decode_bool(arr[0]),
+      bodyJson: dco_decode_opt_String(arr[1]),
+      error: dco_decode_opt_String(arr[2]),
+    );
+  }
+
+  @protected
+  ApiOrdinaryDecryptJob dco_decode_api_ordinary_decrypt_job(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 8)
+      throw Exception('unexpected arr length: expect 8 but see ${arr.length}');
+    return ApiOrdinaryDecryptJob(
+      own: dco_decode_api_ordinary_secret_keys(arr[0]),
+      sender: dco_decode_api_ordinary_public_identity(arr[1]),
+      packet: dco_decode_String(arr[2]),
+      chat: dco_decode_i_64(arr[3]),
+      fromUser: dco_decode_i_64(arr[4]),
+      reply: dco_decode_opt_box_autoadd_i_64(arr[5]),
+      edit: dco_decode_opt_box_autoadd_i_64(arr[6]),
+      skipEdVerify: dco_decode_bool(arr[7]),
+    );
+  }
+
+  @protected
+  ApiOrdinaryPublicIdentity dco_decode_api_ordinary_public_identity(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 4)
+      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
+    return ApiOrdinaryPublicIdentity(
+      userId: dco_decode_i_64(arr[0]),
+      epoch: dco_decode_String(arr[1]),
+      dh: dco_decode_String(arr[2]),
+      ed: dco_decode_String(arr[3]),
+    );
+  }
+
+  @protected
+  ApiOrdinarySecretKeys dco_decode_api_ordinary_secret_keys(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 4)
+      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
+    return ApiOrdinarySecretKeys(
+      userId: dco_decode_i_64(arr[0]),
+      epoch: dco_decode_String(arr[1]),
+      dhSeed: dco_decode_String(arr[2]),
+      edSeed: dco_decode_String(arr[3]),
+    );
   }
 
   @protected
@@ -2834,6 +4511,22 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  ApiOrdinaryPublicIdentity dco_decode_box_autoadd_api_ordinary_public_identity(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_api_ordinary_public_identity(raw);
+  }
+
+  @protected
+  ApiOrdinarySecretKeys dco_decode_box_autoadd_api_ordinary_secret_keys(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_api_ordinary_secret_keys(raw);
+  }
+
+  @protected
   ApiScrollAnchor dco_decode_box_autoadd_api_scroll_anchor(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return dco_decode_api_scroll_anchor(raw);
@@ -2900,9 +4593,24 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  List<ApiDrVisualWord> dco_decode_list_api_dr_visual_word(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_api_dr_visual_word).toList();
+  }
+
+  @protected
   List<ApiDraftEntry> dco_decode_list_api_draft_entry(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return (raw as List<dynamic>).map(dco_decode_api_draft_entry).toList();
+  }
+
+  @protected
+  List<ApiFencedOrdinaryDecryptItem>
+  dco_decode_list_api_fenced_ordinary_decrypt_item(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>)
+        .map(dco_decode_api_fenced_ordinary_decrypt_item)
+        .toList();
   }
 
   @protected
@@ -2925,6 +4633,36 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   List<ApiMessageRow> dco_decode_list_api_message_row(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return (raw as List<dynamic>).map(dco_decode_api_message_row).toList();
+  }
+
+  @protected
+  List<ApiOrdinaryBatchOutcome> dco_decode_list_api_ordinary_batch_outcome(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>)
+        .map(dco_decode_api_ordinary_batch_outcome)
+        .toList();
+  }
+
+  @protected
+  List<ApiOrdinaryDecryptJob> dco_decode_list_api_ordinary_decrypt_job(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>)
+        .map(dco_decode_api_ordinary_decrypt_job)
+        .toList();
+  }
+
+  @protected
+  List<ApiOrdinarySecretKeys> dco_decode_list_api_ordinary_secret_keys(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>)
+        .map(dco_decode_api_ordinary_secret_keys)
+        .toList();
   }
 
   @protected
@@ -3084,6 +4822,50 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  ApiDrDecryptOutcome sse_decode_api_dr_decrypt_outcome(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_found = sse_decode_bool(deserializer);
+    var var_sessionJson = sse_decode_String(deserializer);
+    var var_msgType = sse_decode_opt_String(deserializer);
+    var var_content = sse_decode_opt_String(deserializer);
+    var var_fileName = sse_decode_opt_String(deserializer);
+    var var_fileData = sse_decode_opt_String(deserializer);
+    return ApiDrDecryptOutcome(
+      found: var_found,
+      sessionJson: var_sessionJson,
+      msgType: var_msgType,
+      content: var_content,
+      fileName: var_fileName,
+      fileData: var_fileData,
+    );
+  }
+
+  @protected
+  ApiDrEncryptOutcome sse_decode_api_dr_encrypt_outcome(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_sessionJson = sse_decode_String(deserializer);
+    var var_headerB64 = sse_decode_String(deserializer);
+    var var_ciphertext = sse_decode_list_prim_u_8_strict(deserializer);
+    return ApiDrEncryptOutcome(
+      sessionJson: var_sessionJson,
+      headerB64: var_headerB64,
+      ciphertext: var_ciphertext,
+    );
+  }
+
+  @protected
+  ApiDrVisualWord sse_decode_api_dr_visual_word(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_word = sse_decode_String(deserializer);
+    var var_color = sse_decode_String(deserializer);
+    return ApiDrVisualWord(word: var_word, color: var_color);
+  }
+
+  @protected
   ApiDraftEntry sse_decode_api_draft_entry(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_chatId = sse_decode_i_64(deserializer);
@@ -3093,6 +4875,48 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       chatId: var_chatId,
       text: var_text,
       updatedMs: var_updatedMs,
+    );
+  }
+
+  @protected
+  ApiE2eeError sse_decode_api_e_2_ee_error(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_code = sse_decode_api_e_2_ee_error_code(deserializer);
+    var var_message = sse_decode_String(deserializer);
+    return ApiE2eeError(code: var_code, message: var_message);
+  }
+
+  @protected
+  ApiE2eeErrorCode sse_decode_api_e_2_ee_error_code(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var inner = sse_decode_i_32(deserializer);
+    return ApiE2eeErrorCode.values[inner];
+  }
+
+  @protected
+  ApiFencedOrdinaryDecryptItem sse_decode_api_fenced_ordinary_decrypt_item(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_ownEpoch = sse_decode_String(deserializer);
+    var var_sender = sse_decode_api_ordinary_public_identity(deserializer);
+    var var_packet = sse_decode_String(deserializer);
+    var var_chat = sse_decode_i_64(deserializer);
+    var var_fromUser = sse_decode_i_64(deserializer);
+    var var_reply = sse_decode_opt_box_autoadd_i_64(deserializer);
+    var var_edit = sse_decode_opt_box_autoadd_i_64(deserializer);
+    var var_skipEdVerify = sse_decode_bool(deserializer);
+    return ApiFencedOrdinaryDecryptItem(
+      ownEpoch: var_ownEpoch,
+      sender: var_sender,
+      packet: var_packet,
+      chat: var_chat,
+      fromUser: var_fromUser,
+      reply: var_reply,
+      edit: var_edit,
+      skipEdVerify: var_skipEdVerify,
     );
   }
 
@@ -3191,6 +5015,93 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var inner = sse_decode_i_32(deserializer);
     return ApiNetErrorCode.values[inner];
+  }
+
+  @protected
+  ApiOpenedAccountSession sse_decode_api_opened_account_session(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_sessionHandle = sse_decode_u_64(deserializer);
+    var var_accountEpoch = sse_decode_u_64(deserializer);
+    return ApiOpenedAccountSession(
+      sessionHandle: var_sessionHandle,
+      accountEpoch: var_accountEpoch,
+    );
+  }
+
+  @protected
+  ApiOrdinaryBatchOutcome sse_decode_api_ordinary_batch_outcome(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_ok = sse_decode_bool(deserializer);
+    var var_bodyJson = sse_decode_opt_String(deserializer);
+    var var_error = sse_decode_opt_String(deserializer);
+    return ApiOrdinaryBatchOutcome(
+      ok: var_ok,
+      bodyJson: var_bodyJson,
+      error: var_error,
+    );
+  }
+
+  @protected
+  ApiOrdinaryDecryptJob sse_decode_api_ordinary_decrypt_job(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_own = sse_decode_api_ordinary_secret_keys(deserializer);
+    var var_sender = sse_decode_api_ordinary_public_identity(deserializer);
+    var var_packet = sse_decode_String(deserializer);
+    var var_chat = sse_decode_i_64(deserializer);
+    var var_fromUser = sse_decode_i_64(deserializer);
+    var var_reply = sse_decode_opt_box_autoadd_i_64(deserializer);
+    var var_edit = sse_decode_opt_box_autoadd_i_64(deserializer);
+    var var_skipEdVerify = sse_decode_bool(deserializer);
+    return ApiOrdinaryDecryptJob(
+      own: var_own,
+      sender: var_sender,
+      packet: var_packet,
+      chat: var_chat,
+      fromUser: var_fromUser,
+      reply: var_reply,
+      edit: var_edit,
+      skipEdVerify: var_skipEdVerify,
+    );
+  }
+
+  @protected
+  ApiOrdinaryPublicIdentity sse_decode_api_ordinary_public_identity(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_userId = sse_decode_i_64(deserializer);
+    var var_epoch = sse_decode_String(deserializer);
+    var var_dh = sse_decode_String(deserializer);
+    var var_ed = sse_decode_String(deserializer);
+    return ApiOrdinaryPublicIdentity(
+      userId: var_userId,
+      epoch: var_epoch,
+      dh: var_dh,
+      ed: var_ed,
+    );
+  }
+
+  @protected
+  ApiOrdinarySecretKeys sse_decode_api_ordinary_secret_keys(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_userId = sse_decode_i_64(deserializer);
+    var var_epoch = sse_decode_String(deserializer);
+    var var_dhSeed = sse_decode_String(deserializer);
+    var var_edSeed = sse_decode_String(deserializer);
+    return ApiOrdinarySecretKeys(
+      userId: var_userId,
+      epoch: var_epoch,
+      dhSeed: var_dhSeed,
+      edSeed: var_edSeed,
+    );
   }
 
   @protected
@@ -3328,6 +5239,22 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  ApiOrdinaryPublicIdentity sse_decode_box_autoadd_api_ordinary_public_identity(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_api_ordinary_public_identity(deserializer));
+  }
+
+  @protected
+  ApiOrdinarySecretKeys sse_decode_box_autoadd_api_ordinary_secret_keys(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_api_ordinary_secret_keys(deserializer));
+  }
+
+  @protected
   ApiScrollAnchor sse_decode_box_autoadd_api_scroll_anchor(
     SseDeserializer deserializer,
   ) {
@@ -3408,6 +5335,20 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  List<ApiDrVisualWord> sse_decode_list_api_dr_visual_word(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <ApiDrVisualWord>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_api_dr_visual_word(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
   List<ApiDraftEntry> sse_decode_list_api_draft_entry(
     SseDeserializer deserializer,
   ) {
@@ -3417,6 +5358,21 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var ans_ = <ApiDraftEntry>[];
     for (var idx_ = 0; idx_ < len_; ++idx_) {
       ans_.add(sse_decode_api_draft_entry(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<ApiFencedOrdinaryDecryptItem>
+  sse_decode_list_api_fenced_ordinary_decrypt_item(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <ApiFencedOrdinaryDecryptItem>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_api_fenced_ordinary_decrypt_item(deserializer));
     }
     return ans_;
   }
@@ -3457,6 +5413,48 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var ans_ = <ApiMessageRow>[];
     for (var idx_ = 0; idx_ < len_; ++idx_) {
       ans_.add(sse_decode_api_message_row(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<ApiOrdinaryBatchOutcome> sse_decode_list_api_ordinary_batch_outcome(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <ApiOrdinaryBatchOutcome>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_api_ordinary_batch_outcome(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<ApiOrdinaryDecryptJob> sse_decode_list_api_ordinary_decrypt_job(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <ApiOrdinaryDecryptJob>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_api_ordinary_decrypt_job(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<ApiOrdinarySecretKeys> sse_decode_list_api_ordinary_secret_keys(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <ApiOrdinarySecretKeys>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_api_ordinary_secret_keys(deserializer));
     }
     return ans_;
   }
@@ -3665,6 +5663,41 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_api_dr_decrypt_outcome(
+    ApiDrDecryptOutcome self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_bool(self.found, serializer);
+    sse_encode_String(self.sessionJson, serializer);
+    sse_encode_opt_String(self.msgType, serializer);
+    sse_encode_opt_String(self.content, serializer);
+    sse_encode_opt_String(self.fileName, serializer);
+    sse_encode_opt_String(self.fileData, serializer);
+  }
+
+  @protected
+  void sse_encode_api_dr_encrypt_outcome(
+    ApiDrEncryptOutcome self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.sessionJson, serializer);
+    sse_encode_String(self.headerB64, serializer);
+    sse_encode_list_prim_u_8_strict(self.ciphertext, serializer);
+  }
+
+  @protected
+  void sse_encode_api_dr_visual_word(
+    ApiDrVisualWord self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.word, serializer);
+    sse_encode_String(self.color, serializer);
+  }
+
+  @protected
   void sse_encode_api_draft_entry(
     ApiDraftEntry self,
     SseSerializer serializer,
@@ -3673,6 +5706,41 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_i_64(self.chatId, serializer);
     sse_encode_String(self.text, serializer);
     sse_encode_i_64(self.updatedMs, serializer);
+  }
+
+  @protected
+  void sse_encode_api_e_2_ee_error(
+    ApiE2eeError self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_api_e_2_ee_error_code(self.code, serializer);
+    sse_encode_String(self.message, serializer);
+  }
+
+  @protected
+  void sse_encode_api_e_2_ee_error_code(
+    ApiE2eeErrorCode self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.index, serializer);
+  }
+
+  @protected
+  void sse_encode_api_fenced_ordinary_decrypt_item(
+    ApiFencedOrdinaryDecryptItem self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.ownEpoch, serializer);
+    sse_encode_api_ordinary_public_identity(self.sender, serializer);
+    sse_encode_String(self.packet, serializer);
+    sse_encode_i_64(self.chat, serializer);
+    sse_encode_i_64(self.fromUser, serializer);
+    sse_encode_opt_box_autoadd_i_64(self.reply, serializer);
+    sse_encode_opt_box_autoadd_i_64(self.edit, serializer);
+    sse_encode_bool(self.skipEdVerify, serializer);
   }
 
   @protected
@@ -3749,6 +5817,67 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_i_32(self.index, serializer);
+  }
+
+  @protected
+  void sse_encode_api_opened_account_session(
+    ApiOpenedAccountSession self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_u_64(self.sessionHandle, serializer);
+    sse_encode_u_64(self.accountEpoch, serializer);
+  }
+
+  @protected
+  void sse_encode_api_ordinary_batch_outcome(
+    ApiOrdinaryBatchOutcome self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_bool(self.ok, serializer);
+    sse_encode_opt_String(self.bodyJson, serializer);
+    sse_encode_opt_String(self.error, serializer);
+  }
+
+  @protected
+  void sse_encode_api_ordinary_decrypt_job(
+    ApiOrdinaryDecryptJob self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_api_ordinary_secret_keys(self.own, serializer);
+    sse_encode_api_ordinary_public_identity(self.sender, serializer);
+    sse_encode_String(self.packet, serializer);
+    sse_encode_i_64(self.chat, serializer);
+    sse_encode_i_64(self.fromUser, serializer);
+    sse_encode_opt_box_autoadd_i_64(self.reply, serializer);
+    sse_encode_opt_box_autoadd_i_64(self.edit, serializer);
+    sse_encode_bool(self.skipEdVerify, serializer);
+  }
+
+  @protected
+  void sse_encode_api_ordinary_public_identity(
+    ApiOrdinaryPublicIdentity self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_64(self.userId, serializer);
+    sse_encode_String(self.epoch, serializer);
+    sse_encode_String(self.dh, serializer);
+    sse_encode_String(self.ed, serializer);
+  }
+
+  @protected
+  void sse_encode_api_ordinary_secret_keys(
+    ApiOrdinarySecretKeys self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_64(self.userId, serializer);
+    sse_encode_String(self.epoch, serializer);
+    sse_encode_String(self.dhSeed, serializer);
+    sse_encode_String(self.edSeed, serializer);
   }
 
   @protected
@@ -3857,6 +5986,24 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_box_autoadd_api_ordinary_public_identity(
+    ApiOrdinaryPublicIdentity self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_api_ordinary_public_identity(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_api_ordinary_secret_keys(
+    ApiOrdinarySecretKeys self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_api_ordinary_secret_keys(self, serializer);
+  }
+
+  @protected
   void sse_encode_box_autoadd_api_scroll_anchor(
     ApiScrollAnchor self,
     SseSerializer serializer,
@@ -3939,6 +6086,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_list_api_dr_visual_word(
+    List<ApiDrVisualWord> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_api_dr_visual_word(item, serializer);
+    }
+  }
+
+  @protected
   void sse_encode_list_api_draft_entry(
     List<ApiDraftEntry> self,
     SseSerializer serializer,
@@ -3947,6 +6106,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_i_32(self.length, serializer);
     for (final item in self) {
       sse_encode_api_draft_entry(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_api_fenced_ordinary_decrypt_item(
+    List<ApiFencedOrdinaryDecryptItem> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_api_fenced_ordinary_decrypt_item(item, serializer);
     }
   }
 
@@ -3983,6 +6154,42 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_i_32(self.length, serializer);
     for (final item in self) {
       sse_encode_api_message_row(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_api_ordinary_batch_outcome(
+    List<ApiOrdinaryBatchOutcome> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_api_ordinary_batch_outcome(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_api_ordinary_decrypt_job(
+    List<ApiOrdinaryDecryptJob> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_api_ordinary_decrypt_job(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_api_ordinary_secret_keys(
+    List<ApiOrdinarySecretKeys> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_api_ordinary_secret_keys(item, serializer);
     }
   }
 

@@ -7,6 +7,7 @@ import 'package:cryptography/cryptography.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:nios_core_ffi/nios_core_ffi.dart';
 import 'package:uuid/uuid.dart';
 import 'package:crypto/crypto.dart' as hashing;
 import '../bluetooth_mesh/mesh_preferences.dart';
@@ -133,6 +134,7 @@ class OrdinaryE2eeService extends ChangeNotifier {
       ? 'niosmess.ordinary.$userId.v1'
       : 'niosmess.ordinary.$userId.${base64UrlEncode(utf8.encode(_namespace))}.v1';
   final Map<String, OrdinaryKeys> _keyring = {};
+  NiosE2eeSession? _rustSession;
   SimpleKeyPair? _pairKey;
   String? _pairId;
   List<int>? _pairSecret;
@@ -140,9 +142,37 @@ class OrdinaryE2eeService extends ChangeNotifier {
     if (!_disposed) notifyListeners();
   }
 
+  void _syncRustSession() {
+    if (_disposed || !NiosE2ee.isSupported) return;
+    final ring = _keyring.values
+        .map((k) => k.toNiosSecret())
+        .toList(growable: false);
+    final activeEpoch = _keys?.epoch;
+    final current = _rustSession;
+    if (current != null && current.isActive) {
+      try {
+        current.updateKeyring(ordinaryKeyring: ring, activeEpoch: activeEpoch);
+        return;
+      } on NiosE2eeException {
+        _rustSession = null;
+      }
+    }
+    _rustSession = NiosE2ee.openSession(
+      userId: userId,
+      ordinaryKeyring: ring,
+      activeEpoch: activeEpoch,
+    );
+  }
+
+  void _revokeRustSession() {
+    _rustSession?.revoke();
+    _rustSession = null;
+  }
+
   @override
   void dispose() {
     _disposed = true;
+    _revokeRustSession();
     _keys = null;
     _recovery = null;
     _keyring.clear();
@@ -194,6 +224,22 @@ class OrdinaryE2eeService extends ChangeNotifier {
     }
     final keys = _keyring[epoch];
     if (keys == null) throw StateError('DRAFT_KEY_UNAVAILABLE');
+    final session = _rustSession;
+    if (NiosE2ee.isSupported && session != null && session.isActive) {
+      try {
+        return NiosE2ee.fencedOrdinaryOpenDraft(
+          session: session,
+          epoch: epoch,
+          chatId: chatId,
+          packet: packet,
+        );
+      } on NiosE2eeException catch (e) {
+        if (e.code == NiosE2eeErrorCode.sessionRevoked) {
+          throw StateError('DRAFT_SESSION_CHANGED');
+        }
+        throw FormatException(e.message);
+      }
+    }
     return OrdinaryCodec.openDraft(keys, chatId, packet);
   }
 
@@ -201,7 +247,24 @@ class OrdinaryE2eeService extends ChangeNotifier {
     await _draftReady();
     final keys = _keys!;
     final generation = _identityGeneration;
-    final packet = await OrdinaryCodec.sealDraft(keys, chatId, text);
+    final session = _rustSession;
+    final String packet;
+    if (NiosE2ee.isSupported && session != null && session.isActive) {
+      try {
+        packet = NiosE2ee.fencedOrdinarySealDraft(
+          session: session,
+          chatId: chatId,
+          text: text,
+        );
+      } on NiosE2eeException catch (e) {
+        if (e.code == NiosE2eeErrorCode.sessionRevoked) {
+          throw StateError('DRAFT_SESSION_CHANGED');
+        }
+        throw FormatException(e.message);
+      }
+    } else {
+      packet = await OrdinaryCodec.sealDraft(keys, chatId, text);
+    }
     if (_disposed || generation != _identityGeneration) {
       throw StateError('DRAFT_SESSION_CHANGED');
     }
@@ -237,6 +300,7 @@ class OrdinaryE2eeService extends ChangeNotifier {
     }
     final namespace = remote['account_subject'] as String? ?? '';
     if (_namespace != namespace) {
+      _revokeRustSession();
       _keys = null;
       _recovery = null;
       _keyring.clear();
@@ -304,6 +368,7 @@ class OrdinaryE2eeService extends ChangeNotifier {
         jsonEncode(await _keys!.public()) !=
             jsonEncode(OrdinaryCodec.canonical(identity!));
     initialised = true;
+    _syncRustSession();
     if (isOnline() && offlineSessionTag != null) {
       await storage.write(key: _offlineStateKey, value: jsonEncode(_status));
     }
@@ -313,6 +378,7 @@ class OrdinaryE2eeService extends ChangeNotifier {
   Future<void> _save() async {
     final keys = _keys!;
     _keyring[keys.epoch] = keys;
+    _syncRustSession();
     await storage.write(
       key: '$_prefix.keys',
       value: jsonEncode({
@@ -643,17 +709,38 @@ class OrdinaryE2eeService extends ChangeNotifier {
         preparedContext ??
         await prepare(chatId, force: fileKey != null || edit != null);
     if (context == null) throw StateError('E2E не требуется для этого чата');
+    final payload = {
+      ...?extra,
+      'text': text,
+      'file_key': ?fileKey,
+      'name': ?name,
+      'size': ?size,
+    };
+    final session = _rustSession;
+    if (NiosE2ee.isSupported && session != null && session.isActive) {
+      try {
+        return NiosE2ee.fencedOrdinaryEncrypt(
+          session: session,
+          peer: NiosOrdinaryIdentity.fromMap(
+            OrdinaryCodec.canonical(context['peer'] as E2eJson),
+          ),
+          chat: chatId,
+          contentJson: jsonEncode(payload),
+          reply: reply,
+          edit: edit,
+        );
+      } on NiosE2eeException catch (e) {
+        if (e.code == NiosE2eeErrorCode.sessionRevoked) {
+          throw StateError('Сеанс шифрования закрыт');
+        }
+        throw FormatException(e.message);
+      }
+    }
     return OrdinaryCodec.encrypt(
       _keys!,
       context['peer'] as E2eJson,
       chatId,
-      {
-        ...?extra,
-        'text': text,
-        'file_key': ?fileKey,
-        'name': ?name,
-        'size': ?size,
-      },
+      payload,
       reply: reply,
       edit: edit,
     );
@@ -699,8 +786,11 @@ class OrdinaryE2eeService extends ChangeNotifier {
   static Future<List<E2eJson>> _openBatchOffThread(
     List<E2eJson> jobs,
   ) async {
-    // One envelope does not pay for a worker; a history page does.
-    if (kIsWeb || jobs.length < 2) return decryptOrdinaryBatch(jobs);
+    // When Rust nios_core is active, decryptOrdinaryBatch runs off-thread on
+    // Tokio spawn_blocking (native) or in Web-2 WASM without Dart isolate copy.
+    if (NiosE2ee.isSupported || kIsWeb || jobs.length < 2) {
+      return decryptOrdinaryBatch(jobs);
+    }
     final envelope = await Isolate.run(() async {
       final results = await decryptOrdinaryBatch(jobs);
       return <String, dynamic>{
@@ -824,11 +914,48 @@ class OrdinaryE2eeService extends ChangeNotifier {
     if (jobs.isEmpty) {
       opened = const <E2eJson>[];
     } else {
-      try {
-        opened = await _openBatchOffThread(jobs);
-      } catch (_) {
-        // A worker that cannot start must not take the page down with it.
-        opened = await decryptOrdinaryBatch(jobs);
+      final session = _rustSession;
+      if (NiosE2ee.isSupported && session != null && session.isActive) {
+        try {
+          final fencedItems = jobs
+              .map(
+                (j) => NiosFencedOrdinaryDecryptItem(
+                  ownEpoch: (j['own'] as E2eJson)['epoch'] as String,
+                  sender: NiosOrdinaryIdentity.fromMap(
+                    OrdinaryCodec.canonical(j['sender'] as E2eJson),
+                  ),
+                  packet: j['packet'] as String,
+                  chat: j['chat'] as int,
+                  fromUser: j['from'] as int,
+                  reply: j['reply'] as int?,
+                  edit: j['edit'] as int?,
+                ),
+              )
+              .toList(growable: false);
+          final outcomes = await NiosE2ee.fencedOrdinaryDecryptBatch(
+            session: session,
+            items: fencedItems,
+          );
+          opened = outcomes
+              .map<E2eJson>(
+                (o) => o.ok && o.bodyJson != null
+                    ? {'ok': true, 'body': jsonDecode(o.bodyJson!) as E2eJson}
+                    : {'ok': false, 'error': o.error ?? 'Decrypt failed'},
+              )
+              .toList(growable: false);
+        } on NiosE2eeException catch (e) {
+          if (e.code == NiosE2eeErrorCode.sessionRevoked) {
+            throw StateError('Сеанс шифрования закрыт');
+          }
+          opened = await decryptOrdinaryBatch(jobs);
+        }
+      } else {
+        try {
+          opened = await _openBatchOffThread(jobs);
+        } catch (_) {
+          // A worker that cannot start must not take the page down with it.
+          opened = await decryptOrdinaryBatch(jobs);
+        }
       }
     }
     for (var k = 0; k < slots.length && k < opened.length; k++) {
@@ -1263,6 +1390,11 @@ class OrdinaryE2eeService extends ChangeNotifier {
   }
 
   Future<String> fingerprint(E2eJson identity) async {
+    if (NiosE2ee.isSupported) {
+      return NiosE2ee.ordinaryFingerprint(
+        NiosOrdinaryIdentity.fromMap(OrdinaryCodec.canonical(identity)),
+      );
+    }
     final hash = await Sha256().hash(
       utf8.encode(jsonEncode(OrdinaryCodec.canonical(identity))),
     );

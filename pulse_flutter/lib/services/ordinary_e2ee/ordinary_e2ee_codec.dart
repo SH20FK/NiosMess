@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:math';
 import 'package:cryptography/cryptography.dart';
+import 'package:nios_core_ffi/nios_core_ffi.dart';
 import 'package:uuid/uuid.dart';
 
 typedef E2eJson = Map<String, dynamic>;
@@ -39,21 +40,40 @@ class OrdinaryKeys {
     'dh_seed': base64Encode(dhSeed),
     'ed_seed': base64Encode(edSeed),
   };
+  NiosOrdinarySecretKeys toNiosSecret() => NiosOrdinarySecretKeys(
+    userId: userId,
+    epoch: epoch,
+    dhSeed: base64Encode(dhSeed),
+    edSeed: base64Encode(edSeed),
+  );
   static OrdinaryKeys fromJson(E2eJson data) => OrdinaryKeys(
     data['user_id'] as int,
     data['epoch'] as String,
     decodeE2e(data['dh_seed'], 32),
     decodeE2e(data['ed_seed'], 32),
   );
-  Future<E2eJson> public() async => {
-    'user_id': userId,
-    'epoch': epoch,
-    'dh': base64Encode((await (await dh).extractPublicKey()).bytes),
-    'ed': base64Encode((await (await ed).extractPublicKey()).bytes),
-  };
-  Future<String> sign(String text) async => base64Encode(
-    (await Ed25519().sign(utf8.encode(text), keyPair: await ed)).bytes,
-  );
+  Future<E2eJson> public() async {
+    if (NiosE2ee.isSupported) {
+      return NiosE2ee.ordinaryPublicKeys(toNiosSecret()).toMap();
+    }
+    return {
+      'user_id': userId,
+      'epoch': epoch,
+      'dh': base64Encode((await (await dh).extractPublicKey()).bytes),
+      'ed': base64Encode((await (await ed).extractPublicKey()).bytes),
+    };
+  }
+  Future<String> sign(String text) async {
+    if (NiosE2ee.isSupported) {
+      return NiosE2ee.ordinarySign(
+        edSeedB64: base64Encode(edSeed),
+        text: text,
+      );
+    }
+    return base64Encode(
+      (await Ed25519().sign(utf8.encode(text), keyPair: await ed)).bytes,
+    );
+  }
 }
 
 /// Experimental account-based E2E; standard primitives, no Signal code.
@@ -76,6 +96,17 @@ class OrdinaryCodec {
     if (chatId <= 0 || utf8.encode(text).length > 32000) {
       throw const FormatException('Invalid draft');
     }
+    if (NiosE2ee.isSupported) {
+      try {
+        return NiosE2ee.ordinarySealDraft(
+          keys: keys.toNiosSecret(),
+          chatId: chatId,
+          text: text,
+        );
+      } on NiosE2eeException catch (e) {
+        throw FormatException(e.message);
+      }
+    }
     return seal(
       utf8.encode(text),
       await _draftKey(keys),
@@ -89,6 +120,17 @@ class OrdinaryCodec {
     String packet,
   ) async {
     if (chatId <= 0) throw const FormatException('Invalid draft');
+    if (NiosE2ee.isSupported) {
+      try {
+        return NiosE2ee.ordinaryOpenDraft(
+          keys: keys.toNiosSecret(),
+          chatId: chatId,
+          packet: packet,
+        );
+      } on NiosE2eeException catch (e) {
+        throw FormatException(e.message);
+      }
+    }
     final plain = await open(
       packet,
       await _draftKey(keys),
@@ -136,6 +178,13 @@ class OrdinaryCodec {
     String public,
   ) async {
     verifications++;
+    if (NiosE2ee.isSupported) {
+      return NiosE2ee.ordinaryVerify(
+        text: text,
+        signatureB64: signature,
+        publicEdB64: public,
+      );
+    }
     try {
       return await Ed25519().verify(
         utf8.encode(text),
@@ -152,9 +201,25 @@ class OrdinaryCodec {
     }
   }
 
-  static String recoveryCode(List<int> key) =>
-      base64UrlEncode(key).replaceAll('=', '');
+  static String recoveryCode(List<int> key) {
+    if (NiosE2ee.isSupported) {
+      try {
+        return NiosE2ee.ordinaryRecoveryCode(key);
+      } on NiosE2eeException catch (e) {
+        throw FormatException(e.message);
+      }
+    }
+    return base64UrlEncode(key).replaceAll('=', '');
+  }
+
   static List<int> recoveryBytes(String code) {
+    if (NiosE2ee.isSupported) {
+      try {
+        return NiosE2ee.ordinaryRecoveryBytes(code);
+      } on NiosE2eeException catch (e) {
+        throw FormatException(e.message);
+      }
+    }
     final b = base64Url.decode(base64Url.normalize(code.trim()));
     if (b.length != 32) {
       throw const FormatException('Неверный ключ восстановления');
@@ -168,17 +233,41 @@ class OrdinaryCodec {
     'dh': p['dh'],
     'ed': p['ed'],
   };
-  static Future<String> backup(OrdinaryKeys keys, List<int> secret) async =>
-      seal(
-        utf8.encode(jsonEncode(keys.secret())),
-        SecretKey(secret),
-        'niosmess-backup-v1:${jsonEncode(await keys.public())}',
-      );
+  static Future<String> backup(OrdinaryKeys keys, List<int> secret) async {
+    if (NiosE2ee.isSupported) {
+      try {
+        return NiosE2ee.ordinaryBackup(
+          keys: keys.toNiosSecret(),
+          secret: secret,
+        );
+      } on NiosE2eeException catch (e) {
+        throw FormatException(e.message);
+      }
+    }
+    return seal(
+      utf8.encode(jsonEncode(keys.secret())),
+      SecretKey(secret),
+      'niosmess-backup-v1:${jsonEncode(await keys.public())}',
+    );
+  }
+
   static Future<OrdinaryKeys> restore(
     E2eJson identity,
     String encrypted,
     String code,
   ) async {
+    if (NiosE2ee.isSupported) {
+      try {
+        final restored = NiosE2ee.ordinaryRestore(
+          identity: NiosOrdinaryIdentity.fromMap(canonical(identity)),
+          encrypted: encrypted,
+          code: code,
+        );
+        return OrdinaryKeys.fromJson(restored.toMap());
+      } on NiosE2eeException catch (e) {
+        throw FormatException(e.message);
+      }
+    }
     final raw = await open(
       encrypted,
       SecretKey(recoveryBytes(code)),
@@ -244,6 +333,20 @@ class OrdinaryCodec {
     int? reply,
     int? edit,
   }) async {
+    if (NiosE2ee.isSupported) {
+      try {
+        return NiosE2ee.ordinaryEncrypt(
+          sender: sender.toNiosSecret(),
+          peer: NiosOrdinaryIdentity.fromMap(canonical(peer)),
+          chat: chat,
+          contentJson: jsonEncode(content),
+          reply: reply,
+          edit: edit,
+        );
+      } on NiosE2eeException catch (e) {
+        throw FormatException(e.message);
+      }
+    }
     final ephemeral = await X25519().newKeyPair();
     final h = <String, dynamic>{
       'v': 1,
@@ -299,6 +402,38 @@ class OrdinaryCodec {
     int? edit,
     VerifiedSignature? authenticated,
   }) async {
+    if (NiosE2ee.isSupported) {
+      var skipVerify = false;
+      if (authenticated != null) {
+        try {
+          final p = packet(encoded);
+          final body = p['body'];
+          final sig = p['signature'];
+          final author = sender['ed'];
+          if (body is String && sig is String && author is String) {
+            skipVerify = authenticated.seals(author, body, sig);
+          }
+        } catch (_) {
+          skipVerify = false;
+        }
+      }
+      if (!skipVerify) verifications++;
+      try {
+        final rawJson = NiosE2ee.ordinaryDecrypt(
+          own: own.toNiosSecret(),
+          sender: NiosOrdinaryIdentity.fromMap(canonical(sender)),
+          packet: encoded,
+          chat: chat,
+          fromUser: from,
+          reply: reply,
+          edit: edit,
+          skipEdVerify: skipVerify,
+        );
+        return jsonDecode(rawJson) as E2eJson;
+      } on NiosE2eeException catch (e) {
+        throw FormatException(e.message);
+      }
+    }
     final p = packet(encoded), h = header(encoded);
     if (h['v'] != 1 ||
         h['chat'] != chat ||
@@ -348,6 +483,21 @@ class OrdinaryCodec {
     String domain = 'niosmess-pair-v1',
     List<E2eJson> old = const [],
   }) async {
+    if (NiosE2ee.isSupported) {
+      try {
+        return NiosE2ee.ordinaryPair(
+          own: own.toNiosSecret(),
+          recoveryKey: recovery,
+          targetPubB64: target,
+          requestId: request,
+          pairingSecret: pairingSecret,
+          domain: domain,
+          oldKeysJson: old.isEmpty ? null : jsonEncode(old),
+        );
+      } on NiosE2eeException catch (e) {
+        throw FormatException(e.message);
+      }
+    }
     final ephemeral = await X25519().newKeyPair();
     final aad = '$domain:${own.userId}:$request:$target';
     return base64Encode(
@@ -378,6 +528,22 @@ class OrdinaryCodec {
     List<int> pairingSecret, {
     String domain = 'niosmess-pair-v1',
   }) async {
+    if (NiosE2ee.isSupported) {
+      try {
+        final seed = (await device.extract()).bytes;
+        final rawJson = NiosE2ee.ordinaryUnpair(
+          deviceDhSeed: seed,
+          userId: user,
+          requestId: request,
+          encoded: encoded,
+          pairingSecret: pairingSecret,
+          domain: domain,
+        );
+        return jsonDecode(rawJson) as E2eJson;
+      } on NiosE2eeException catch (e) {
+        throw FormatException(e.message);
+      }
+    }
     final target = base64Encode((await device.extractPublicKey()).bytes),
         p = packet(encoded);
     final aad = '$domain:$user:$request:$target';
@@ -407,6 +573,32 @@ class OrdinaryCodec {
 /// No network or storage access happens here. A failure is reported for its
 /// own job and never aborts the page; results keep the input order.
 Future<List<E2eJson>> decryptOrdinaryBatch(List<E2eJson> jobs) async {
+  if (NiosE2ee.isSupported) {
+    final rustJobs = <NiosOrdinaryDecryptJob>[];
+    for (final job in jobs) {
+      rustJobs.add(
+        NiosOrdinaryDecryptJob(
+          own: NiosOrdinarySecretKeys.fromMap(job['own'] as E2eJson),
+          sender: NiosOrdinaryIdentity.fromMap(
+            OrdinaryCodec.canonical(job['sender'] as E2eJson),
+          ),
+          packet: job['packet'] as String,
+          chat: job['chat'] as int,
+          fromUser: job['from'] as int,
+          reply: job['reply'] as int?,
+          edit: job['edit'] as int?,
+        ),
+      );
+    }
+    final outcomes = await NiosE2ee.ordinaryDecryptBatch(rustJobs);
+    return outcomes
+        .map<E2eJson>(
+          (o) => o.ok && o.bodyJson != null
+              ? {'ok': true, 'body': jsonDecode(o.bodyJson!) as E2eJson}
+              : {'ok': false, 'error': o.error ?? 'Decrypt failed'},
+        )
+        .toList(growable: false);
+  }
   final results = <E2eJson>[];
   for (final job in jobs) {
     try {

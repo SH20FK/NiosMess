@@ -7,357 +7,659 @@ import '../frb_generated.dart';
 import 'core.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-
-            // These functions are ignored because they are not marked as `pub`: `map_storage_err`
+// These functions are ignored because they are not marked as `pub`: `map_storage_err`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`
 
-
-            Future<ApiStorageStats>  storageOpen({required String dbPath , required List<int> keyBytes }) => RustLib.instance.api.crateApiStorageStorageOpen(dbPath: dbPath, keyBytes: keyBytes);
-
-Future<void>  storageClose() => RustLib.instance.api.crateApiStorageStorageClose();
-
-bool  storageIsOpen() => RustLib.instance.api.crateApiStorageStorageIsOpen();
-
-Future<ApiStorageStats>  storageStats() => RustLib.instance.api.crateApiStorageStorageStats();
-
-Future<bool>  storageGetMetaFlag({required String key }) => RustLib.instance.api.crateApiStorageStorageGetMetaFlag(key: key);
-
-Future<void>  storageSetMetaFlag({required String key , required bool value }) => RustLib.instance.api.crateApiStorageStorageSetMetaFlag(key: key, value: value);
-
-PlatformInt64  storageAccountGeneration({required PlatformInt64 accountId }) => RustLib.instance.api.crateApiStorageStorageAccountGeneration(accountId: accountId);
-
-PlatformInt64  storageClearEpoch() => RustLib.instance.api.crateApiStorageStorageClearEpoch();
-
-Future<void>  storageSaveChats({required PlatformInt64 accountId , required List<ApiChatRowInput> rows , PlatformInt64? expectedAccountGen , PlatformInt64? expectedClearEpoch }) => RustLib.instance.api.crateApiStorageStorageSaveChats(accountId: accountId, rows: rows, expectedAccountGen: expectedAccountGen, expectedClearEpoch: expectedClearEpoch);
-
-List<String>  storageGetChatsSync({required PlatformInt64 accountId , int? limit }) => RustLib.instance.api.crateApiStorageStorageGetChatsSync(accountId: accountId, limit: limit);
-
-Future<List<String>>  storageGetChats({required PlatformInt64 accountId , int? limit }) => RustLib.instance.api.crateApiStorageStorageGetChats(accountId: accountId, limit: limit);
-
-Future<void>  storagePutKv({required PlatformInt64 accountId , required ApiCacheKind kind , required String entryKey , required String value , required PlatformInt64 updatedMs , PlatformInt64? expectedAccountGen , PlatformInt64? expectedClearEpoch }) => RustLib.instance.api.crateApiStorageStoragePutKv(accountId: accountId, kind: kind, entryKey: entryKey, value: value, updatedMs: updatedMs, expectedAccountGen: expectedAccountGen, expectedClearEpoch: expectedClearEpoch);
-
-String?  storageGetKvSync({required PlatformInt64 accountId , required ApiCacheKind kind , required String entryKey }) => RustLib.instance.api.crateApiStorageStorageGetKvSync(accountId: accountId, kind: kind, entryKey: entryKey);
-
-Future<String?>  storageGetKv({required PlatformInt64 accountId , required ApiCacheKind kind , required String entryKey }) => RustLib.instance.api.crateApiStorageStorageGetKv(accountId: accountId, kind: kind, entryKey: entryKey);
-
-Future<List<ApiKvEntry>>  storageListKvPrefix({required PlatformInt64 accountId , required ApiCacheKind kind , required String prefix }) => RustLib.instance.api.crateApiStorageStorageListKvPrefix(accountId: accountId, kind: kind, prefix: prefix);
-
-Future<void>  storageDeleteKv({required PlatformInt64 accountId , required ApiCacheKind kind , required String entryKey }) => RustLib.instance.api.crateApiStorageStorageDeleteKv(accountId: accountId, kind: kind, entryKey: entryKey);
-
-Future<ApiWindowBounds>  storageWriteMessages({required PlatformInt64 accountId , required PlatformInt64 chatId , required List<ApiMessageRecordInput> messages , required Int64List removeIds , required PlatformInt64 nowMs , PlatformInt64? expectedAccountGen }) => RustLib.instance.api.crateApiStorageStorageWriteMessages(accountId: accountId, chatId: chatId, messages: messages, removeIds: removeIds, nowMs: nowMs, expectedAccountGen: expectedAccountGen);
-
-Future<ApiHistoryPage>  storageReadHistory({required PlatformInt64 accountId , required PlatformInt64 chatId , required int limit , String? beforeOrderKey , String? afterOrderKey , required PlatformInt64 nowMs , PlatformInt64? expectedAccountGen }) => RustLib.instance.api.crateApiStorageStorageReadHistory(accountId: accountId, chatId: chatId, limit: limit, beforeOrderKey: beforeOrderKey, afterOrderKey: afterOrderKey, nowMs: nowMs, expectedAccountGen: expectedAccountGen);
-
-Future<ApiMessageRow?>  storageGetMessage({required PlatformInt64 accountId , required PlatformInt64 chatId , required PlatformInt64 msgId , required PlatformInt64 nowMs , PlatformInt64? expectedAccountGen }) => RustLib.instance.api.crateApiStorageStorageGetMessage(accountId: accountId, chatId: chatId, msgId: msgId, nowMs: nowMs, expectedAccountGen: expectedAccountGen);
-
-bool  storageContainsMessageSync({required PlatformInt64 accountId , required PlatformInt64 chatId , required PlatformInt64 msgId , required PlatformInt64 nowMs , PlatformInt64? expectedAccountGen }) => RustLib.instance.api.crateApiStorageStorageContainsMessageSync(accountId: accountId, chatId: chatId, msgId: msgId, nowMs: nowMs, expectedAccountGen: expectedAccountGen);
-
-Future<ApiWindowBounds>  storageWindowBounds({required PlatformInt64 accountId , required PlatformInt64 chatId , required PlatformInt64 nowMs }) => RustLib.instance.api.crateApiStorageStorageWindowBounds(accountId: accountId, chatId: chatId, nowMs: nowMs);
-
-Future<void>  storageMarkReadBy({required PlatformInt64 accountId , required PlatformInt64 chatId , required PlatformInt64 readerId , PlatformInt64? upToMsgId , PlatformInt64? expectedAccountGen }) => RustLib.instance.api.crateApiStorageStorageMarkReadBy(accountId: accountId, chatId: chatId, readerId: readerId, upToMsgId: upToMsgId, expectedAccountGen: expectedAccountGen);
-
-Future<ApiScrollAnchor?>  storageReadScrollAnchor({required PlatformInt64 accountId , required PlatformInt64 chatId , PlatformInt64? expectedAccountGen }) => RustLib.instance.api.crateApiStorageStorageReadScrollAnchor(accountId: accountId, chatId: chatId, expectedAccountGen: expectedAccountGen);
-
-Future<void>  storageWriteScrollAnchor({required PlatformInt64 accountId , required PlatformInt64 chatId , ApiScrollAnchor? anchor , PlatformInt64? expectedAccountGen }) => RustLib.instance.api.crateApiStorageStorageWriteScrollAnchor(accountId: accountId, chatId: chatId, anchor: anchor, expectedAccountGen: expectedAccountGen);
-
-Future<List<ApiSearchHit>>  storageSearchMessages({required PlatformInt64 accountId , required String query , PlatformInt64? chatIdFilter , required int limit , required PlatformInt64 nowMs , PlatformInt64? expectedAccountGen }) => RustLib.instance.api.crateApiStorageStorageSearchMessages(accountId: accountId, query: query, chatIdFilter: chatIdFilter, limit: limit, nowMs: nowMs, expectedAccountGen: expectedAccountGen);
-
-String  storageOrderKey({required PlatformInt64 accountId , required PlatformInt64 chatId , required PlatformInt64 sentMicros , required bool isPending , required PlatformInt64 msgId }) => RustLib.instance.api.crateApiStorageStorageOrderKey(accountId: accountId, chatId: chatId, sentMicros: sentMicros, isPending: isPending, msgId: msgId);
-
-Future<String?>  storageGetDraft({required PlatformInt64 accountId , required PlatformInt64 chatId }) => RustLib.instance.api.crateApiStorageStorageGetDraft(accountId: accountId, chatId: chatId);
-
-Future<void>  storageSetDraft({required PlatformInt64 accountId , required PlatformInt64 chatId , required String text , required PlatformInt64 updatedMs , PlatformInt64? expectedAccountGen }) => RustLib.instance.api.crateApiStorageStorageSetDraft(accountId: accountId, chatId: chatId, text: text, updatedMs: updatedMs, expectedAccountGen: expectedAccountGen);
-
-Future<bool>  storageCompareAndSetDraft({required PlatformInt64 accountId , required PlatformInt64 chatId , required String expected , required String replacement , required PlatformInt64 updatedMs , PlatformInt64? expectedAccountGen }) => RustLib.instance.api.crateApiStorageStorageCompareAndSetDraft(accountId: accountId, chatId: chatId, expected: expected, replacement: replacement, updatedMs: updatedMs, expectedAccountGen: expectedAccountGen);
-
-Future<List<ApiDraftEntry>>  storageListDrafts({required PlatformInt64 accountId }) => RustLib.instance.api.crateApiStorageStorageListDrafts(accountId: accountId);
-
-Future<void>  storagePurgeChat({required PlatformInt64 accountId , required PlatformInt64 chatId }) => RustLib.instance.api.crateApiStorageStoragePurgeChat(accountId: accountId, chatId: chatId);
-
-Future<PlatformInt64>  storageEraseAccount({required PlatformInt64 accountId }) => RustLib.instance.api.crateApiStorageStorageEraseAccount(accountId: accountId);
-
-Future<PlatformInt64>  storageClearPublicCaches() => RustLib.instance.api.crateApiStorageStorageClearPublicCaches();
-
-Future<void>  storageClearChatMediaCache() => RustLib.instance.api.crateApiStorageStorageClearChatMediaCache();
-
-Future<void>  storageClearLegacyMessagesCache() => RustLib.instance.api.crateApiStorageStorageClearLegacyMessagesCache();
-
-            enum ApiCacheKind {
-                    contacts,
-profiles,
-feed,
-stickers,
-legacyMessages,
-senderPlaintexts,
-chatMedia,
-metaFlags,
-                    ;
-                    
-                }
-
-class ApiChatRowInput  {
-                final PlatformInt64 chatId;
-final PlatformInt64 sortOrder;
-final bool isSecret;
-final bool isPinned;
-final PlatformInt64 lastActivityMs;
-final String payloadJson;
-
-                const ApiChatRowInput({required this.chatId ,required this.sortOrder ,required this.isSecret ,required this.isPinned ,required this.lastActivityMs ,required this.payloadJson ,});
-
-
-
-
-
-        @override
-        int get hashCode => chatId.hashCode^sortOrder.hashCode^isSecret.hashCode^isPinned.hashCode^lastActivityMs.hashCode^payloadJson.hashCode;
-
-
-
-        @override
-        bool operator ==(Object other) =>
-            identical(this, other) ||
-            other is ApiChatRowInput &&
-                runtimeType == other.runtimeType
-                && chatId == other.chatId&& sortOrder == other.sortOrder&& isSecret == other.isSecret&& isPinned == other.isPinned&& lastActivityMs == other.lastActivityMs&& payloadJson == other.payloadJson;
-
-            }
-
-class ApiDraftEntry  {
-                final PlatformInt64 chatId;
-final String text;
-final PlatformInt64 updatedMs;
-
-                const ApiDraftEntry({required this.chatId ,required this.text ,required this.updatedMs ,});
-
-
-
-
-
-        @override
-        int get hashCode => chatId.hashCode^text.hashCode^updatedMs.hashCode;
-
-
-
-        @override
-        bool operator ==(Object other) =>
-            identical(this, other) ||
-            other is ApiDraftEntry &&
-                runtimeType == other.runtimeType
-                && chatId == other.chatId&& text == other.text&& updatedMs == other.updatedMs;
-
-            }
-
-class ApiHistoryPage  {
-                final List<ApiMessageRow> messages;
-final ApiWindowBounds bounds;
-
-                const ApiHistoryPage({required this.messages ,required this.bounds ,});
-
-
-
-
-
-        @override
-        int get hashCode => messages.hashCode^bounds.hashCode;
-
-
-
-        @override
-        bool operator ==(Object other) =>
-            identical(this, other) ||
-            other is ApiHistoryPage &&
-                runtimeType == other.runtimeType
-                && messages == other.messages&& bounds == other.bounds;
-
-            }
-
-class ApiKvEntry  {
-                final String entryKey;
-final String value;
-final PlatformInt64 updatedMs;
-
-                const ApiKvEntry({required this.entryKey ,required this.value ,required this.updatedMs ,});
-
-
-
-
-
-        @override
-        int get hashCode => entryKey.hashCode^value.hashCode^updatedMs.hashCode;
-
-
-
-        @override
-        bool operator ==(Object other) =>
-            identical(this, other) ||
-            other is ApiKvEntry &&
-                runtimeType == other.runtimeType
-                && entryKey == other.entryKey&& value == other.value&& updatedMs == other.updatedMs;
-
-            }
-
-class ApiMessageRecordInput  {
-                final PlatformInt64 msgId;
-final String? clientMsgId;
-final PlatformInt64 senderId;
-final PlatformInt64 sentMicros;
-final bool isPending;
-final bool isDeleted;
-final PlatformInt64? expiresAtMs;
-final String searchText;
-final String payloadJson;
-
-                const ApiMessageRecordInput({required this.msgId ,this.clientMsgId ,required this.senderId ,required this.sentMicros ,required this.isPending ,required this.isDeleted ,this.expiresAtMs ,required this.searchText ,required this.payloadJson ,});
-
-
-
-
-
-        @override
-        int get hashCode => msgId.hashCode^clientMsgId.hashCode^senderId.hashCode^sentMicros.hashCode^isPending.hashCode^isDeleted.hashCode^expiresAtMs.hashCode^searchText.hashCode^payloadJson.hashCode;
-
-
-
-        @override
-        bool operator ==(Object other) =>
-            identical(this, other) ||
-            other is ApiMessageRecordInput &&
-                runtimeType == other.runtimeType
-                && msgId == other.msgId&& clientMsgId == other.clientMsgId&& senderId == other.senderId&& sentMicros == other.sentMicros&& isPending == other.isPending&& isDeleted == other.isDeleted&& expiresAtMs == other.expiresAtMs&& searchText == other.searchText&& payloadJson == other.payloadJson;
-
-            }
-
-class ApiMessageRow  {
-                final PlatformInt64 msgId;
-final PlatformInt64 senderId;
-final String payloadJson;
-final bool readByWatermark;
-final String orderKey;
-
-                const ApiMessageRow({required this.msgId ,required this.senderId ,required this.payloadJson ,required this.readByWatermark ,required this.orderKey ,});
-
-
-
-
-
-        @override
-        int get hashCode => msgId.hashCode^senderId.hashCode^payloadJson.hashCode^readByWatermark.hashCode^orderKey.hashCode;
-
-
-
-        @override
-        bool operator ==(Object other) =>
-            identical(this, other) ||
-            other is ApiMessageRow &&
-                runtimeType == other.runtimeType
-                && msgId == other.msgId&& senderId == other.senderId&& payloadJson == other.payloadJson&& readByWatermark == other.readByWatermark&& orderKey == other.orderKey;
-
-            }
-
-class ApiScrollAnchor  {
-                final PlatformInt64 messageId;
-final double fraction;
-final bool followingLatest;
-
-                const ApiScrollAnchor({required this.messageId ,required this.fraction ,required this.followingLatest ,});
-
-
-
-
-
-        @override
-        int get hashCode => messageId.hashCode^fraction.hashCode^followingLatest.hashCode;
-
-
-
-        @override
-        bool operator ==(Object other) =>
-            identical(this, other) ||
-            other is ApiScrollAnchor &&
-                runtimeType == other.runtimeType
-                && messageId == other.messageId&& fraction == other.fraction&& followingLatest == other.followingLatest;
-
-            }
-
-class ApiSearchHit  {
-                final PlatformInt64 chatId;
-final PlatformInt64 msgId;
-final PlatformInt64 sentMicros;
-final String payloadJson;
-
-                const ApiSearchHit({required this.chatId ,required this.msgId ,required this.sentMicros ,required this.payloadJson ,});
-
-
-
-
-
-        @override
-        int get hashCode => chatId.hashCode^msgId.hashCode^sentMicros.hashCode^payloadJson.hashCode;
-
-
-
-        @override
-        bool operator ==(Object other) =>
-            identical(this, other) ||
-            other is ApiSearchHit &&
-                runtimeType == other.runtimeType
-                && chatId == other.chatId&& msgId == other.msgId&& sentMicros == other.sentMicros&& payloadJson == other.payloadJson;
-
-            }
-
-class ApiStorageStats  {
-                final String backend;
-final int schemaVersion;
-final String dbPath;
-final PlatformInt64 messageCount;
-final PlatformInt64 chatCount;
-final PlatformInt64 searchTokenCount;
-final bool hiveMigratedV1;
-
-                const ApiStorageStats({required this.backend ,required this.schemaVersion ,required this.dbPath ,required this.messageCount ,required this.chatCount ,required this.searchTokenCount ,required this.hiveMigratedV1 ,});
-
-
-
-
-
-        @override
-        int get hashCode => backend.hashCode^schemaVersion.hashCode^dbPath.hashCode^messageCount.hashCode^chatCount.hashCode^searchTokenCount.hashCode^hiveMigratedV1.hashCode;
-
-
-
-        @override
-        bool operator ==(Object other) =>
-            identical(this, other) ||
-            other is ApiStorageStats &&
-                runtimeType == other.runtimeType
-                && backend == other.backend&& schemaVersion == other.schemaVersion&& dbPath == other.dbPath&& messageCount == other.messageCount&& chatCount == other.chatCount&& searchTokenCount == other.searchTokenCount&& hiveMigratedV1 == other.hiveMigratedV1;
-
-            }
-
-class ApiWindowBounds  {
-                final PlatformInt64 storedCount;
-final PlatformInt64 highestServerId;
-final String? firstOrderKey;
-final String? lastOrderKey;
-
-                const ApiWindowBounds({required this.storedCount ,required this.highestServerId ,this.firstOrderKey ,this.lastOrderKey ,});
-
-
-
-
-
-        @override
-        int get hashCode => storedCount.hashCode^highestServerId.hashCode^firstOrderKey.hashCode^lastOrderKey.hashCode;
-
-
-
-        @override
-        bool operator ==(Object other) =>
-            identical(this, other) ||
-            other is ApiWindowBounds &&
-                runtimeType == other.runtimeType
-                && storedCount == other.storedCount&& highestServerId == other.highestServerId&& firstOrderKey == other.firstOrderKey&& lastOrderKey == other.lastOrderKey;
-
-            }
-            
+Future<ApiStorageStats> storageOpen({
+  required String dbPath,
+  required List<int> keyBytes,
+}) => RustLib.instance.api.crateApiStorageStorageOpen(
+  dbPath: dbPath,
+  keyBytes: keyBytes,
+);
+
+Future<void> storageClose() =>
+    RustLib.instance.api.crateApiStorageStorageClose();
+
+bool storageIsOpen() => RustLib.instance.api.crateApiStorageStorageIsOpen();
+
+Future<ApiStorageStats> storageStats() =>
+    RustLib.instance.api.crateApiStorageStorageStats();
+
+Future<bool> storageGetMetaFlag({required String key}) =>
+    RustLib.instance.api.crateApiStorageStorageGetMetaFlag(key: key);
+
+Future<void> storageSetMetaFlag({required String key, required bool value}) =>
+    RustLib.instance.api.crateApiStorageStorageSetMetaFlag(
+      key: key,
+      value: value,
+    );
+
+PlatformInt64 storageAccountGeneration({required PlatformInt64 accountId}) =>
+    RustLib.instance.api.crateApiStorageStorageAccountGeneration(
+      accountId: accountId,
+    );
+
+PlatformInt64 storageClearEpoch() =>
+    RustLib.instance.api.crateApiStorageStorageClearEpoch();
+
+Future<void> storageSaveChats({
+  required PlatformInt64 accountId,
+  required List<ApiChatRowInput> rows,
+  PlatformInt64? expectedAccountGen,
+  PlatformInt64? expectedClearEpoch,
+}) => RustLib.instance.api.crateApiStorageStorageSaveChats(
+  accountId: accountId,
+  rows: rows,
+  expectedAccountGen: expectedAccountGen,
+  expectedClearEpoch: expectedClearEpoch,
+);
+
+List<String> storageGetChatsSync({
+  required PlatformInt64 accountId,
+  int? limit,
+}) => RustLib.instance.api.crateApiStorageStorageGetChatsSync(
+  accountId: accountId,
+  limit: limit,
+);
+
+Future<List<String>> storageGetChats({
+  required PlatformInt64 accountId,
+  int? limit,
+}) => RustLib.instance.api.crateApiStorageStorageGetChats(
+  accountId: accountId,
+  limit: limit,
+);
+
+Future<void> storagePutKv({
+  required PlatformInt64 accountId,
+  required ApiCacheKind kind,
+  required String entryKey,
+  required String value,
+  required PlatformInt64 updatedMs,
+  PlatformInt64? expectedAccountGen,
+  PlatformInt64? expectedClearEpoch,
+}) => RustLib.instance.api.crateApiStorageStoragePutKv(
+  accountId: accountId,
+  kind: kind,
+  entryKey: entryKey,
+  value: value,
+  updatedMs: updatedMs,
+  expectedAccountGen: expectedAccountGen,
+  expectedClearEpoch: expectedClearEpoch,
+);
+
+String? storageGetKvSync({
+  required PlatformInt64 accountId,
+  required ApiCacheKind kind,
+  required String entryKey,
+}) => RustLib.instance.api.crateApiStorageStorageGetKvSync(
+  accountId: accountId,
+  kind: kind,
+  entryKey: entryKey,
+);
+
+Future<String?> storageGetKv({
+  required PlatformInt64 accountId,
+  required ApiCacheKind kind,
+  required String entryKey,
+}) => RustLib.instance.api.crateApiStorageStorageGetKv(
+  accountId: accountId,
+  kind: kind,
+  entryKey: entryKey,
+);
+
+Future<List<ApiKvEntry>> storageListKvPrefix({
+  required PlatformInt64 accountId,
+  required ApiCacheKind kind,
+  required String prefix,
+}) => RustLib.instance.api.crateApiStorageStorageListKvPrefix(
+  accountId: accountId,
+  kind: kind,
+  prefix: prefix,
+);
+
+Future<void> storageDeleteKv({
+  required PlatformInt64 accountId,
+  required ApiCacheKind kind,
+  required String entryKey,
+}) => RustLib.instance.api.crateApiStorageStorageDeleteKv(
+  accountId: accountId,
+  kind: kind,
+  entryKey: entryKey,
+);
+
+Future<ApiWindowBounds> storageWriteMessages({
+  required PlatformInt64 accountId,
+  required PlatformInt64 chatId,
+  required List<ApiMessageRecordInput> messages,
+  required Int64List removeIds,
+  required PlatformInt64 nowMs,
+  PlatformInt64? expectedAccountGen,
+}) => RustLib.instance.api.crateApiStorageStorageWriteMessages(
+  accountId: accountId,
+  chatId: chatId,
+  messages: messages,
+  removeIds: removeIds,
+  nowMs: nowMs,
+  expectedAccountGen: expectedAccountGen,
+);
+
+Future<ApiHistoryPage> storageReadHistory({
+  required PlatformInt64 accountId,
+  required PlatformInt64 chatId,
+  required int limit,
+  String? beforeOrderKey,
+  String? afterOrderKey,
+  required PlatformInt64 nowMs,
+  PlatformInt64? expectedAccountGen,
+}) => RustLib.instance.api.crateApiStorageStorageReadHistory(
+  accountId: accountId,
+  chatId: chatId,
+  limit: limit,
+  beforeOrderKey: beforeOrderKey,
+  afterOrderKey: afterOrderKey,
+  nowMs: nowMs,
+  expectedAccountGen: expectedAccountGen,
+);
+
+Future<ApiMessageRow?> storageGetMessage({
+  required PlatformInt64 accountId,
+  required PlatformInt64 chatId,
+  required PlatformInt64 msgId,
+  required PlatformInt64 nowMs,
+  PlatformInt64? expectedAccountGen,
+}) => RustLib.instance.api.crateApiStorageStorageGetMessage(
+  accountId: accountId,
+  chatId: chatId,
+  msgId: msgId,
+  nowMs: nowMs,
+  expectedAccountGen: expectedAccountGen,
+);
+
+bool storageContainsMessageSync({
+  required PlatformInt64 accountId,
+  required PlatformInt64 chatId,
+  required PlatformInt64 msgId,
+  required PlatformInt64 nowMs,
+  PlatformInt64? expectedAccountGen,
+}) => RustLib.instance.api.crateApiStorageStorageContainsMessageSync(
+  accountId: accountId,
+  chatId: chatId,
+  msgId: msgId,
+  nowMs: nowMs,
+  expectedAccountGen: expectedAccountGen,
+);
+
+Future<ApiWindowBounds> storageWindowBounds({
+  required PlatformInt64 accountId,
+  required PlatformInt64 chatId,
+  required PlatformInt64 nowMs,
+}) => RustLib.instance.api.crateApiStorageStorageWindowBounds(
+  accountId: accountId,
+  chatId: chatId,
+  nowMs: nowMs,
+);
+
+Future<void> storageMarkReadBy({
+  required PlatformInt64 accountId,
+  required PlatformInt64 chatId,
+  required PlatformInt64 readerId,
+  PlatformInt64? upToMsgId,
+  PlatformInt64? expectedAccountGen,
+}) => RustLib.instance.api.crateApiStorageStorageMarkReadBy(
+  accountId: accountId,
+  chatId: chatId,
+  readerId: readerId,
+  upToMsgId: upToMsgId,
+  expectedAccountGen: expectedAccountGen,
+);
+
+Future<ApiScrollAnchor?> storageReadScrollAnchor({
+  required PlatformInt64 accountId,
+  required PlatformInt64 chatId,
+  PlatformInt64? expectedAccountGen,
+}) => RustLib.instance.api.crateApiStorageStorageReadScrollAnchor(
+  accountId: accountId,
+  chatId: chatId,
+  expectedAccountGen: expectedAccountGen,
+);
+
+Future<void> storageWriteScrollAnchor({
+  required PlatformInt64 accountId,
+  required PlatformInt64 chatId,
+  ApiScrollAnchor? anchor,
+  PlatformInt64? expectedAccountGen,
+}) => RustLib.instance.api.crateApiStorageStorageWriteScrollAnchor(
+  accountId: accountId,
+  chatId: chatId,
+  anchor: anchor,
+  expectedAccountGen: expectedAccountGen,
+);
+
+Future<List<ApiSearchHit>> storageSearchMessages({
+  required PlatformInt64 accountId,
+  required String query,
+  PlatformInt64? chatIdFilter,
+  required int limit,
+  required PlatformInt64 nowMs,
+  PlatformInt64? expectedAccountGen,
+}) => RustLib.instance.api.crateApiStorageStorageSearchMessages(
+  accountId: accountId,
+  query: query,
+  chatIdFilter: chatIdFilter,
+  limit: limit,
+  nowMs: nowMs,
+  expectedAccountGen: expectedAccountGen,
+);
+
+String storageOrderKey({
+  required PlatformInt64 accountId,
+  required PlatformInt64 chatId,
+  required PlatformInt64 sentMicros,
+  required bool isPending,
+  required PlatformInt64 msgId,
+}) => RustLib.instance.api.crateApiStorageStorageOrderKey(
+  accountId: accountId,
+  chatId: chatId,
+  sentMicros: sentMicros,
+  isPending: isPending,
+  msgId: msgId,
+);
+
+Future<String?> storageGetDraft({
+  required PlatformInt64 accountId,
+  required PlatformInt64 chatId,
+}) => RustLib.instance.api.crateApiStorageStorageGetDraft(
+  accountId: accountId,
+  chatId: chatId,
+);
+
+Future<void> storageSetDraft({
+  required PlatformInt64 accountId,
+  required PlatformInt64 chatId,
+  required String text,
+  required PlatformInt64 updatedMs,
+  PlatformInt64? expectedAccountGen,
+}) => RustLib.instance.api.crateApiStorageStorageSetDraft(
+  accountId: accountId,
+  chatId: chatId,
+  text: text,
+  updatedMs: updatedMs,
+  expectedAccountGen: expectedAccountGen,
+);
+
+Future<bool> storageCompareAndSetDraft({
+  required PlatformInt64 accountId,
+  required PlatformInt64 chatId,
+  required String expected,
+  required String replacement,
+  required PlatformInt64 updatedMs,
+  PlatformInt64? expectedAccountGen,
+}) => RustLib.instance.api.crateApiStorageStorageCompareAndSetDraft(
+  accountId: accountId,
+  chatId: chatId,
+  expected: expected,
+  replacement: replacement,
+  updatedMs: updatedMs,
+  expectedAccountGen: expectedAccountGen,
+);
+
+Future<List<ApiDraftEntry>> storageListDrafts({
+  required PlatformInt64 accountId,
+}) =>
+    RustLib.instance.api.crateApiStorageStorageListDrafts(accountId: accountId);
+
+Future<void> storagePurgeChat({
+  required PlatformInt64 accountId,
+  required PlatformInt64 chatId,
+}) => RustLib.instance.api.crateApiStorageStoragePurgeChat(
+  accountId: accountId,
+  chatId: chatId,
+);
+
+Future<PlatformInt64> storageEraseAccount({required PlatformInt64 accountId}) =>
+    RustLib.instance.api.crateApiStorageStorageEraseAccount(
+      accountId: accountId,
+    );
+
+Future<PlatformInt64> storageClearPublicCaches() =>
+    RustLib.instance.api.crateApiStorageStorageClearPublicCaches();
+
+Future<void> storageClearChatMediaCache() =>
+    RustLib.instance.api.crateApiStorageStorageClearChatMediaCache();
+
+Future<void> storageClearLegacyMessagesCache() =>
+    RustLib.instance.api.crateApiStorageStorageClearLegacyMessagesCache();
+
+enum ApiCacheKind {
+  contacts,
+  profiles,
+  feed,
+  stickers,
+  legacyMessages,
+  senderPlaintexts,
+  chatMedia,
+  metaFlags,
+}
+
+class ApiChatRowInput {
+  final PlatformInt64 chatId;
+  final PlatformInt64 sortOrder;
+  final bool isSecret;
+  final bool isPinned;
+  final PlatformInt64 lastActivityMs;
+  final String payloadJson;
+
+  const ApiChatRowInput({
+    required this.chatId,
+    required this.sortOrder,
+    required this.isSecret,
+    required this.isPinned,
+    required this.lastActivityMs,
+    required this.payloadJson,
+  });
+
+  @override
+  int get hashCode =>
+      chatId.hashCode ^
+      sortOrder.hashCode ^
+      isSecret.hashCode ^
+      isPinned.hashCode ^
+      lastActivityMs.hashCode ^
+      payloadJson.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ApiChatRowInput &&
+          runtimeType == other.runtimeType &&
+          chatId == other.chatId &&
+          sortOrder == other.sortOrder &&
+          isSecret == other.isSecret &&
+          isPinned == other.isPinned &&
+          lastActivityMs == other.lastActivityMs &&
+          payloadJson == other.payloadJson;
+}
+
+class ApiDraftEntry {
+  final PlatformInt64 chatId;
+  final String text;
+  final PlatformInt64 updatedMs;
+
+  const ApiDraftEntry({
+    required this.chatId,
+    required this.text,
+    required this.updatedMs,
+  });
+
+  @override
+  int get hashCode => chatId.hashCode ^ text.hashCode ^ updatedMs.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ApiDraftEntry &&
+          runtimeType == other.runtimeType &&
+          chatId == other.chatId &&
+          text == other.text &&
+          updatedMs == other.updatedMs;
+}
+
+class ApiHistoryPage {
+  final List<ApiMessageRow> messages;
+  final ApiWindowBounds bounds;
+
+  const ApiHistoryPage({required this.messages, required this.bounds});
+
+  @override
+  int get hashCode => messages.hashCode ^ bounds.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ApiHistoryPage &&
+          runtimeType == other.runtimeType &&
+          messages == other.messages &&
+          bounds == other.bounds;
+}
+
+class ApiKvEntry {
+  final String entryKey;
+  final String value;
+  final PlatformInt64 updatedMs;
+
+  const ApiKvEntry({
+    required this.entryKey,
+    required this.value,
+    required this.updatedMs,
+  });
+
+  @override
+  int get hashCode => entryKey.hashCode ^ value.hashCode ^ updatedMs.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ApiKvEntry &&
+          runtimeType == other.runtimeType &&
+          entryKey == other.entryKey &&
+          value == other.value &&
+          updatedMs == other.updatedMs;
+}
+
+class ApiMessageRecordInput {
+  final PlatformInt64 msgId;
+  final String? clientMsgId;
+  final PlatformInt64 senderId;
+  final PlatformInt64 sentMicros;
+  final bool isPending;
+  final bool isDeleted;
+  final PlatformInt64? expiresAtMs;
+  final String searchText;
+  final String payloadJson;
+
+  const ApiMessageRecordInput({
+    required this.msgId,
+    this.clientMsgId,
+    required this.senderId,
+    required this.sentMicros,
+    required this.isPending,
+    required this.isDeleted,
+    this.expiresAtMs,
+    required this.searchText,
+    required this.payloadJson,
+  });
+
+  @override
+  int get hashCode =>
+      msgId.hashCode ^
+      clientMsgId.hashCode ^
+      senderId.hashCode ^
+      sentMicros.hashCode ^
+      isPending.hashCode ^
+      isDeleted.hashCode ^
+      expiresAtMs.hashCode ^
+      searchText.hashCode ^
+      payloadJson.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ApiMessageRecordInput &&
+          runtimeType == other.runtimeType &&
+          msgId == other.msgId &&
+          clientMsgId == other.clientMsgId &&
+          senderId == other.senderId &&
+          sentMicros == other.sentMicros &&
+          isPending == other.isPending &&
+          isDeleted == other.isDeleted &&
+          expiresAtMs == other.expiresAtMs &&
+          searchText == other.searchText &&
+          payloadJson == other.payloadJson;
+}
+
+class ApiMessageRow {
+  final PlatformInt64 msgId;
+  final PlatformInt64 senderId;
+  final String payloadJson;
+  final bool readByWatermark;
+  final String orderKey;
+
+  const ApiMessageRow({
+    required this.msgId,
+    required this.senderId,
+    required this.payloadJson,
+    required this.readByWatermark,
+    required this.orderKey,
+  });
+
+  @override
+  int get hashCode =>
+      msgId.hashCode ^
+      senderId.hashCode ^
+      payloadJson.hashCode ^
+      readByWatermark.hashCode ^
+      orderKey.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ApiMessageRow &&
+          runtimeType == other.runtimeType &&
+          msgId == other.msgId &&
+          senderId == other.senderId &&
+          payloadJson == other.payloadJson &&
+          readByWatermark == other.readByWatermark &&
+          orderKey == other.orderKey;
+}
+
+class ApiScrollAnchor {
+  final PlatformInt64 messageId;
+  final double fraction;
+  final bool followingLatest;
+
+  const ApiScrollAnchor({
+    required this.messageId,
+    required this.fraction,
+    required this.followingLatest,
+  });
+
+  @override
+  int get hashCode =>
+      messageId.hashCode ^ fraction.hashCode ^ followingLatest.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ApiScrollAnchor &&
+          runtimeType == other.runtimeType &&
+          messageId == other.messageId &&
+          fraction == other.fraction &&
+          followingLatest == other.followingLatest;
+}
+
+class ApiSearchHit {
+  final PlatformInt64 chatId;
+  final PlatformInt64 msgId;
+  final PlatformInt64 sentMicros;
+  final String payloadJson;
+
+  const ApiSearchHit({
+    required this.chatId,
+    required this.msgId,
+    required this.sentMicros,
+    required this.payloadJson,
+  });
+
+  @override
+  int get hashCode =>
+      chatId.hashCode ^
+      msgId.hashCode ^
+      sentMicros.hashCode ^
+      payloadJson.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ApiSearchHit &&
+          runtimeType == other.runtimeType &&
+          chatId == other.chatId &&
+          msgId == other.msgId &&
+          sentMicros == other.sentMicros &&
+          payloadJson == other.payloadJson;
+}
+
+class ApiStorageStats {
+  final String backend;
+  final int schemaVersion;
+  final String dbPath;
+  final PlatformInt64 messageCount;
+  final PlatformInt64 chatCount;
+  final PlatformInt64 searchTokenCount;
+  final bool hiveMigratedV1;
+
+  const ApiStorageStats({
+    required this.backend,
+    required this.schemaVersion,
+    required this.dbPath,
+    required this.messageCount,
+    required this.chatCount,
+    required this.searchTokenCount,
+    required this.hiveMigratedV1,
+  });
+
+  @override
+  int get hashCode =>
+      backend.hashCode ^
+      schemaVersion.hashCode ^
+      dbPath.hashCode ^
+      messageCount.hashCode ^
+      chatCount.hashCode ^
+      searchTokenCount.hashCode ^
+      hiveMigratedV1.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ApiStorageStats &&
+          runtimeType == other.runtimeType &&
+          backend == other.backend &&
+          schemaVersion == other.schemaVersion &&
+          dbPath == other.dbPath &&
+          messageCount == other.messageCount &&
+          chatCount == other.chatCount &&
+          searchTokenCount == other.searchTokenCount &&
+          hiveMigratedV1 == other.hiveMigratedV1;
+}
+
+class ApiWindowBounds {
+  final PlatformInt64 storedCount;
+  final PlatformInt64 highestServerId;
+  final String? firstOrderKey;
+  final String? lastOrderKey;
+
+  const ApiWindowBounds({
+    required this.storedCount,
+    required this.highestServerId,
+    this.firstOrderKey,
+    this.lastOrderKey,
+  });
+
+  @override
+  int get hashCode =>
+      storedCount.hashCode ^
+      highestServerId.hashCode ^
+      firstOrderKey.hashCode ^
+      lastOrderKey.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ApiWindowBounds &&
+          runtimeType == other.runtimeType &&
+          storedCount == other.storedCount &&
+          highestServerId == other.highestServerId &&
+          firstOrderKey == other.firstOrderKey &&
+          lastOrderKey == other.lastOrderKey;
+}

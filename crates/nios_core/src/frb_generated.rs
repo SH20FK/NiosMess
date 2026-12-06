@@ -39,7 +39,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
                     default_rust_auto_opaque = RustAutoOpaqueMoi,
                 );
                 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-                pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 1234181362;
+                pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -1254037945;
             
 
 // Section: executor
@@ -97,6 +97,372 @@ let api_key = <Vec<u8>>::sse_decode(&mut deserializer);
 let api_iv = <Option<Vec<u8>>>::sse_decode(&mut deserializer);deserializer.end();
                 transform_result_sse::<_, crate::api::core::NiosCoreError>((move || {
                      let output_ok = crate::api::core::decrypt_e2ee_blob_sync(api_blob, api_key, api_iv)?;   std::result::Result::Ok(output_ok)
+                })()) })
+            }fn wire__crate__api__e2ee__e2ee_dr_complete_handshake_impl(ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,rust_vec_len_: i32,data_len_: i32) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+                FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec,_>(flutter_rust_bridge::for_generated::TaskInfo{ debug_name: "e2ee_dr_complete_handshake", port: None, mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync }, move || {
+            let message = unsafe { flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_) };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_pending_session_json = <String>::sse_decode(&mut deserializer);
+let api_their_ephemeral_public = <Vec<u8>>::sse_decode(&mut deserializer);
+let api_peer_static_ed_b64 = <String>::sse_decode(&mut deserializer);deserializer.end();
+                transform_result_sse::<_, crate::api::e2ee::ApiE2eeError>((move || {
+                     let output_ok = crate::api::e2ee::e2ee_dr_complete_handshake(api_pending_session_json, api_their_ephemeral_public, api_peer_static_ed_b64)?;   std::result::Result::Ok(output_ok)
+                })()) })
+            }fn wire__crate__api__e2ee__e2ee_dr_decrypt_metadata_impl(ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,rust_vec_len_: i32,data_len_: i32) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+                FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec,_>(flutter_rust_bridge::for_generated::TaskInfo{ debug_name: "e2ee_dr_decrypt_metadata", port: None, mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync }, move || {
+            let message = unsafe { flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_) };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_session_json = <String>::sse_decode(&mut deserializer);
+let api_header_b64 = <String>::sse_decode(&mut deserializer);
+let api_ciphertext = <Vec<u8>>::sse_decode(&mut deserializer);deserializer.end();
+                transform_result_sse::<_, crate::api::e2ee::ApiE2eeError>((move || {
+                     let output_ok = crate::api::e2ee::e2ee_dr_decrypt_metadata(api_session_json, api_header_b64, api_ciphertext)?;   std::result::Result::Ok(output_ok)
+                })()) })
+            }fn wire__crate__api__e2ee__e2ee_dr_encrypt_impl(ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,rust_vec_len_: i32,data_len_: i32) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+                FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec,_>(flutter_rust_bridge::for_generated::TaskInfo{ debug_name: "e2ee_dr_encrypt", port: None, mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync }, move || {
+            let message = unsafe { flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_) };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_session_json = <String>::sse_decode(&mut deserializer);
+let api_plaintext = <String>::sse_decode(&mut deserializer);
+let api_message_type = <String>::sse_decode(&mut deserializer);
+let api_file_name = <Option<String>>::sse_decode(&mut deserializer);
+let api_file_data = <Option<String>>::sse_decode(&mut deserializer);deserializer.end();
+                transform_result_sse::<_, crate::api::e2ee::ApiE2eeError>((move || {
+                     let output_ok = crate::api::e2ee::e2ee_dr_encrypt(api_session_json, api_plaintext, api_message_type, api_file_name, api_file_data)?;   std::result::Result::Ok(output_ok)
+                })()) })
+            }fn wire__crate__api__e2ee__e2ee_dr_initiate_session_impl(ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,rust_vec_len_: i32,data_len_: i32) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+                FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec,_>(flutter_rust_bridge::for_generated::TaskInfo{ debug_name: "e2ee_dr_initiate_session", port: None, mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync }, move || {
+            let message = unsafe { flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_) };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_our_static_seed = <Vec<u8>>::sse_decode(&mut deserializer);
+let api_their_static_public = <Vec<u8>>::sse_decode(&mut deserializer);
+let api_peer_static_ed_b64 = <String>::sse_decode(&mut deserializer);deserializer.end();
+                transform_result_sse::<_, crate::api::e2ee::ApiE2eeError>((move || {
+                     let output_ok = crate::api::e2ee::e2ee_dr_initiate_session(api_our_static_seed, api_their_static_public, api_peer_static_ed_b64)?;   std::result::Result::Ok(output_ok)
+                })()) })
+            }fn wire__crate__api__e2ee__e2ee_dr_respond_session_impl(ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,rust_vec_len_: i32,data_len_: i32) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+                FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec,_>(flutter_rust_bridge::for_generated::TaskInfo{ debug_name: "e2ee_dr_respond_session", port: None, mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync }, move || {
+            let message = unsafe { flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_) };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_our_static_seed = <Vec<u8>>::sse_decode(&mut deserializer);
+let api_their_static_public = <Vec<u8>>::sse_decode(&mut deserializer);
+let api_their_ephemeral_public = <Vec<u8>>::sse_decode(&mut deserializer);
+let api_peer_static_ed_b64 = <String>::sse_decode(&mut deserializer);deserializer.end();
+                transform_result_sse::<_, crate::api::e2ee::ApiE2eeError>((move || {
+                     let output_ok = crate::api::e2ee::e2ee_dr_respond_session(api_our_static_seed, api_their_static_public, api_their_ephemeral_public, api_peer_static_ed_b64)?;   std::result::Result::Ok(output_ok)
+                })()) })
+            }fn wire__crate__api__e2ee__e2ee_dr_visual_words_impl(ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,rust_vec_len_: i32,data_len_: i32) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+                FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec,_>(flutter_rust_bridge::for_generated::TaskInfo{ debug_name: "e2ee_dr_visual_words", port: None, mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync }, move || {
+            let message = unsafe { flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_) };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_key_val = <Vec<u8>>::sse_decode(&mut deserializer);deserializer.end();
+                transform_result_sse::<_, ()>((move || {
+                     let output_ok = Ok::<_, ()>(crate::api::e2ee::e2ee_dr_visual_words(api_key_val))?;   std::result::Result::Ok(output_ok)
+                })()) })
+            }fn wire__crate__api__e2ee__e2ee_fenced_dr_decrypt_metadata_impl(ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,rust_vec_len_: i32,data_len_: i32) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+                FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec,_>(flutter_rust_bridge::for_generated::TaskInfo{ debug_name: "e2ee_fenced_dr_decrypt_metadata", port: None, mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync }, move || {
+            let message = unsafe { flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_) };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_session_handle = <u64>::sse_decode(&mut deserializer);
+let api_account_epoch = <u64>::sse_decode(&mut deserializer);
+let api_session_json = <String>::sse_decode(&mut deserializer);
+let api_header_b64 = <String>::sse_decode(&mut deserializer);
+let api_ciphertext = <Vec<u8>>::sse_decode(&mut deserializer);deserializer.end();
+                transform_result_sse::<_, crate::api::e2ee::ApiE2eeError>((move || {
+                     let output_ok = crate::api::e2ee::e2ee_fenced_dr_decrypt_metadata(api_session_handle, api_account_epoch, api_session_json, api_header_b64, api_ciphertext)?;   std::result::Result::Ok(output_ok)
+                })()) })
+            }fn wire__crate__api__e2ee__e2ee_fenced_dr_encrypt_impl(ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,rust_vec_len_: i32,data_len_: i32) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+                FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec,_>(flutter_rust_bridge::for_generated::TaskInfo{ debug_name: "e2ee_fenced_dr_encrypt", port: None, mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync }, move || {
+            let message = unsafe { flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_) };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_session_handle = <u64>::sse_decode(&mut deserializer);
+let api_account_epoch = <u64>::sse_decode(&mut deserializer);
+let api_session_json = <String>::sse_decode(&mut deserializer);
+let api_plaintext = <String>::sse_decode(&mut deserializer);
+let api_message_type = <String>::sse_decode(&mut deserializer);
+let api_file_name = <Option<String>>::sse_decode(&mut deserializer);
+let api_file_data = <Option<String>>::sse_decode(&mut deserializer);deserializer.end();
+                transform_result_sse::<_, crate::api::e2ee::ApiE2eeError>((move || {
+                     let output_ok = crate::api::e2ee::e2ee_fenced_dr_encrypt(api_session_handle, api_account_epoch, api_session_json, api_plaintext, api_message_type, api_file_name, api_file_data)?;   std::result::Result::Ok(output_ok)
+                })()) })
+            }fn wire__crate__api__e2ee__e2ee_fenced_ordinary_decrypt_batch_impl(port_: flutter_rust_bridge::for_generated::MessagePort,ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,rust_vec_len_: i32,data_len_: i32)  {
+                FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec,_,_,_>(flutter_rust_bridge::for_generated::TaskInfo{ debug_name: "e2ee_fenced_ordinary_decrypt_batch", port: Some(port_), mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal }, move || {
+            let message = unsafe { flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_) };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_session_handle = <u64>::sse_decode(&mut deserializer);
+let api_account_epoch = <u64>::sse_decode(&mut deserializer);
+let api_items = <Vec<crate::api::e2ee::ApiFencedOrdinaryDecryptItem>>::sse_decode(&mut deserializer);deserializer.end(); move |context| async move {
+                    transform_result_sse::<_, crate::api::e2ee::ApiE2eeError>((move || async move {
+                         let output_ok = crate::api::e2ee::e2ee_fenced_ordinary_decrypt_batch(api_session_handle, api_account_epoch, api_items).await?;   std::result::Result::Ok(output_ok)
+                    })().await)
+                } })
+            }fn wire__crate__api__e2ee__e2ee_fenced_ordinary_encrypt_impl(ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,rust_vec_len_: i32,data_len_: i32) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+                FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec,_>(flutter_rust_bridge::for_generated::TaskInfo{ debug_name: "e2ee_fenced_ordinary_encrypt", port: None, mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync }, move || {
+            let message = unsafe { flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_) };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_session_handle = <u64>::sse_decode(&mut deserializer);
+let api_account_epoch = <u64>::sse_decode(&mut deserializer);
+let api_peer = <crate::api::e2ee::ApiOrdinaryPublicIdentity>::sse_decode(&mut deserializer);
+let api_chat = <i64>::sse_decode(&mut deserializer);
+let api_content_json = <String>::sse_decode(&mut deserializer);
+let api_reply = <Option<i64>>::sse_decode(&mut deserializer);
+let api_edit = <Option<i64>>::sse_decode(&mut deserializer);deserializer.end();
+                transform_result_sse::<_, crate::api::e2ee::ApiE2eeError>((move || {
+                     let output_ok = crate::api::e2ee::e2ee_fenced_ordinary_encrypt(api_session_handle, api_account_epoch, api_peer, api_chat, api_content_json, api_reply, api_edit)?;   std::result::Result::Ok(output_ok)
+                })()) })
+            }fn wire__crate__api__e2ee__e2ee_fenced_ordinary_open_draft_impl(ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,rust_vec_len_: i32,data_len_: i32) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+                FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec,_>(flutter_rust_bridge::for_generated::TaskInfo{ debug_name: "e2ee_fenced_ordinary_open_draft", port: None, mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync }, move || {
+            let message = unsafe { flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_) };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_session_handle = <u64>::sse_decode(&mut deserializer);
+let api_account_epoch = <u64>::sse_decode(&mut deserializer);
+let api_epoch = <String>::sse_decode(&mut deserializer);
+let api_chat_id = <i64>::sse_decode(&mut deserializer);
+let api_packet = <String>::sse_decode(&mut deserializer);deserializer.end();
+                transform_result_sse::<_, crate::api::e2ee::ApiE2eeError>((move || {
+                     let output_ok = crate::api::e2ee::e2ee_fenced_ordinary_open_draft(api_session_handle, api_account_epoch, api_epoch, api_chat_id, api_packet)?;   std::result::Result::Ok(output_ok)
+                })()) })
+            }fn wire__crate__api__e2ee__e2ee_fenced_ordinary_seal_draft_impl(ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,rust_vec_len_: i32,data_len_: i32) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+                FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec,_>(flutter_rust_bridge::for_generated::TaskInfo{ debug_name: "e2ee_fenced_ordinary_seal_draft", port: None, mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync }, move || {
+            let message = unsafe { flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_) };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_session_handle = <u64>::sse_decode(&mut deserializer);
+let api_account_epoch = <u64>::sse_decode(&mut deserializer);
+let api_chat_id = <i64>::sse_decode(&mut deserializer);
+let api_text = <String>::sse_decode(&mut deserializer);deserializer.end();
+                transform_result_sse::<_, crate::api::e2ee::ApiE2eeError>((move || {
+                     let output_ok = crate::api::e2ee::e2ee_fenced_ordinary_seal_draft(api_session_handle, api_account_epoch, api_chat_id, api_text)?;   std::result::Result::Ok(output_ok)
+                })()) })
+            }fn wire__crate__api__e2ee__e2ee_has_secret_seeds_impl(ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,rust_vec_len_: i32,data_len_: i32) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+                FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec,_>(flutter_rust_bridge::for_generated::TaskInfo{ debug_name: "e2ee_has_secret_seeds", port: None, mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync }, move || {
+            let message = unsafe { flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_) };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_session_handle = <u64>::sse_decode(&mut deserializer);
+let api_account_epoch = <u64>::sse_decode(&mut deserializer);deserializer.end();
+                transform_result_sse::<_, ()>((move || {
+                     let output_ok = Ok::<_, ()>(crate::api::e2ee::e2ee_has_secret_seeds(api_session_handle, api_account_epoch))?;   std::result::Result::Ok(output_ok)
+                })()) })
+            }fn wire__crate__api__e2ee__e2ee_is_session_active_impl(ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,rust_vec_len_: i32,data_len_: i32) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+                FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec,_>(flutter_rust_bridge::for_generated::TaskInfo{ debug_name: "e2ee_is_session_active", port: None, mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync }, move || {
+            let message = unsafe { flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_) };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_session_handle = <u64>::sse_decode(&mut deserializer);
+let api_account_epoch = <u64>::sse_decode(&mut deserializer);deserializer.end();
+                transform_result_sse::<_, ()>((move || {
+                     let output_ok = Ok::<_, ()>(crate::api::e2ee::e2ee_is_session_active(api_session_handle, api_account_epoch))?;   std::result::Result::Ok(output_ok)
+                })()) })
+            }fn wire__crate__api__e2ee__e2ee_open_session_impl(ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,rust_vec_len_: i32,data_len_: i32) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+                FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec,_>(flutter_rust_bridge::for_generated::TaskInfo{ debug_name: "e2ee_open_session", port: None, mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync }, move || {
+            let message = unsafe { flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_) };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_user_id = <i64>::sse_decode(&mut deserializer);
+let api_ordinary_keyring = <Vec<crate::api::e2ee::ApiOrdinarySecretKeys>>::sse_decode(&mut deserializer);
+let api_active_epoch = <Option<String>>::sse_decode(&mut deserializer);
+let api_secret_static_seed = <Option<Vec<u8>>>::sse_decode(&mut deserializer);
+let api_secret_identity_seed = <Option<Vec<u8>>>::sse_decode(&mut deserializer);deserializer.end();
+                transform_result_sse::<_, crate::api::e2ee::ApiE2eeError>((move || {
+                     let output_ok = crate::api::e2ee::e2ee_open_session(api_user_id, api_ordinary_keyring, api_active_epoch, api_secret_static_seed, api_secret_identity_seed)?;   std::result::Result::Ok(output_ok)
+                })()) })
+            }fn wire__crate__api__e2ee__e2ee_ordinary_backup_impl(ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,rust_vec_len_: i32,data_len_: i32) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+                FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec,_>(flutter_rust_bridge::for_generated::TaskInfo{ debug_name: "e2ee_ordinary_backup", port: None, mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync }, move || {
+            let message = unsafe { flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_) };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_keys = <crate::api::e2ee::ApiOrdinarySecretKeys>::sse_decode(&mut deserializer);
+let api_secret = <Vec<u8>>::sse_decode(&mut deserializer);deserializer.end();
+                transform_result_sse::<_, crate::api::e2ee::ApiE2eeError>((move || {
+                     let output_ok = crate::api::e2ee::e2ee_ordinary_backup(api_keys, api_secret)?;   std::result::Result::Ok(output_ok)
+                })()) })
+            }fn wire__crate__api__e2ee__e2ee_ordinary_decrypt_impl(ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,rust_vec_len_: i32,data_len_: i32) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+                FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec,_>(flutter_rust_bridge::for_generated::TaskInfo{ debug_name: "e2ee_ordinary_decrypt", port: None, mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync }, move || {
+            let message = unsafe { flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_) };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_own = <crate::api::e2ee::ApiOrdinarySecretKeys>::sse_decode(&mut deserializer);
+let api_sender = <crate::api::e2ee::ApiOrdinaryPublicIdentity>::sse_decode(&mut deserializer);
+let api_packet = <String>::sse_decode(&mut deserializer);
+let api_chat = <i64>::sse_decode(&mut deserializer);
+let api_from_user = <i64>::sse_decode(&mut deserializer);
+let api_reply = <Option<i64>>::sse_decode(&mut deserializer);
+let api_edit = <Option<i64>>::sse_decode(&mut deserializer);
+let api_skip_ed_verify = <bool>::sse_decode(&mut deserializer);deserializer.end();
+                transform_result_sse::<_, crate::api::e2ee::ApiE2eeError>((move || {
+                     let output_ok = crate::api::e2ee::e2ee_ordinary_decrypt(api_own, api_sender, api_packet, api_chat, api_from_user, api_reply, api_edit, api_skip_ed_verify)?;   std::result::Result::Ok(output_ok)
+                })()) })
+            }fn wire__crate__api__e2ee__e2ee_ordinary_decrypt_batch_impl(port_: flutter_rust_bridge::for_generated::MessagePort,ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,rust_vec_len_: i32,data_len_: i32)  {
+                FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec,_,_,_>(flutter_rust_bridge::for_generated::TaskInfo{ debug_name: "e2ee_ordinary_decrypt_batch", port: Some(port_), mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal }, move || {
+            let message = unsafe { flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_) };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_jobs = <Vec<crate::api::e2ee::ApiOrdinaryDecryptJob>>::sse_decode(&mut deserializer);deserializer.end(); move |context| async move {
+                    transform_result_sse::<_, ()>((move || async move {
+                         let output_ok = Ok::<_, ()>(crate::api::e2ee::e2ee_ordinary_decrypt_batch(api_jobs).await)?;   std::result::Result::Ok(output_ok)
+                    })().await)
+                } })
+            }fn wire__crate__api__e2ee__e2ee_ordinary_encrypt_impl(ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,rust_vec_len_: i32,data_len_: i32) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+                FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec,_>(flutter_rust_bridge::for_generated::TaskInfo{ debug_name: "e2ee_ordinary_encrypt", port: None, mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync }, move || {
+            let message = unsafe { flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_) };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_sender = <crate::api::e2ee::ApiOrdinarySecretKeys>::sse_decode(&mut deserializer);
+let api_peer = <crate::api::e2ee::ApiOrdinaryPublicIdentity>::sse_decode(&mut deserializer);
+let api_chat = <i64>::sse_decode(&mut deserializer);
+let api_content_json = <String>::sse_decode(&mut deserializer);
+let api_message_id_override = <Option<String>>::sse_decode(&mut deserializer);
+let api_reply = <Option<i64>>::sse_decode(&mut deserializer);
+let api_edit = <Option<i64>>::sse_decode(&mut deserializer);deserializer.end();
+                transform_result_sse::<_, crate::api::e2ee::ApiE2eeError>((move || {
+                     let output_ok = crate::api::e2ee::e2ee_ordinary_encrypt(api_sender, api_peer, api_chat, api_content_json, api_message_id_override, api_reply, api_edit)?;   std::result::Result::Ok(output_ok)
+                })()) })
+            }fn wire__crate__api__e2ee__e2ee_ordinary_fingerprint_impl(ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,rust_vec_len_: i32,data_len_: i32) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+                FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec,_>(flutter_rust_bridge::for_generated::TaskInfo{ debug_name: "e2ee_ordinary_fingerprint", port: None, mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync }, move || {
+            let message = unsafe { flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_) };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_identity = <crate::api::e2ee::ApiOrdinaryPublicIdentity>::sse_decode(&mut deserializer);deserializer.end();
+                transform_result_sse::<_, crate::api::e2ee::ApiE2eeError>((move || {
+                     let output_ok = crate::api::e2ee::e2ee_ordinary_fingerprint(api_identity)?;   std::result::Result::Ok(output_ok)
+                })()) })
+            }fn wire__crate__api__e2ee__e2ee_ordinary_open_draft_impl(ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,rust_vec_len_: i32,data_len_: i32) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+                FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec,_>(flutter_rust_bridge::for_generated::TaskInfo{ debug_name: "e2ee_ordinary_open_draft", port: None, mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync }, move || {
+            let message = unsafe { flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_) };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_keys = <crate::api::e2ee::ApiOrdinarySecretKeys>::sse_decode(&mut deserializer);
+let api_chat_id = <i64>::sse_decode(&mut deserializer);
+let api_packet = <String>::sse_decode(&mut deserializer);deserializer.end();
+                transform_result_sse::<_, crate::api::e2ee::ApiE2eeError>((move || {
+                     let output_ok = crate::api::e2ee::e2ee_ordinary_open_draft(api_keys, api_chat_id, api_packet)?;   std::result::Result::Ok(output_ok)
+                })()) })
+            }fn wire__crate__api__e2ee__e2ee_ordinary_pair_impl(ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,rust_vec_len_: i32,data_len_: i32) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+                FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec,_>(flutter_rust_bridge::for_generated::TaskInfo{ debug_name: "e2ee_ordinary_pair", port: None, mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync }, move || {
+            let message = unsafe { flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_) };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_own = <crate::api::e2ee::ApiOrdinarySecretKeys>::sse_decode(&mut deserializer);
+let api_recovery_key = <Vec<u8>>::sse_decode(&mut deserializer);
+let api_target_pub_b64 = <String>::sse_decode(&mut deserializer);
+let api_request_id = <String>::sse_decode(&mut deserializer);
+let api_pairing_secret = <Vec<u8>>::sse_decode(&mut deserializer);
+let api_domain = <String>::sse_decode(&mut deserializer);
+let api_old_keys_json = <Option<String>>::sse_decode(&mut deserializer);deserializer.end();
+                transform_result_sse::<_, crate::api::e2ee::ApiE2eeError>((move || {
+                     let output_ok = crate::api::e2ee::e2ee_ordinary_pair(api_own, api_recovery_key, api_target_pub_b64, api_request_id, api_pairing_secret, api_domain, api_old_keys_json)?;   std::result::Result::Ok(output_ok)
+                })()) })
+            }fn wire__crate__api__e2ee__e2ee_ordinary_public_keys_impl(ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,rust_vec_len_: i32,data_len_: i32) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+                FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec,_>(flutter_rust_bridge::for_generated::TaskInfo{ debug_name: "e2ee_ordinary_public_keys", port: None, mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync }, move || {
+            let message = unsafe { flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_) };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_secret = <crate::api::e2ee::ApiOrdinarySecretKeys>::sse_decode(&mut deserializer);deserializer.end();
+                transform_result_sse::<_, crate::api::e2ee::ApiE2eeError>((move || {
+                     let output_ok = crate::api::e2ee::e2ee_ordinary_public_keys(api_secret)?;   std::result::Result::Ok(output_ok)
+                })()) })
+            }fn wire__crate__api__e2ee__e2ee_ordinary_recovery_bytes_impl(ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,rust_vec_len_: i32,data_len_: i32) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+                FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec,_>(flutter_rust_bridge::for_generated::TaskInfo{ debug_name: "e2ee_ordinary_recovery_bytes", port: None, mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync }, move || {
+            let message = unsafe { flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_) };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_code = <String>::sse_decode(&mut deserializer);deserializer.end();
+                transform_result_sse::<_, crate::api::e2ee::ApiE2eeError>((move || {
+                     let output_ok = crate::api::e2ee::e2ee_ordinary_recovery_bytes(api_code)?;   std::result::Result::Ok(output_ok)
+                })()) })
+            }fn wire__crate__api__e2ee__e2ee_ordinary_recovery_code_impl(ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,rust_vec_len_: i32,data_len_: i32) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+                FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec,_>(flutter_rust_bridge::for_generated::TaskInfo{ debug_name: "e2ee_ordinary_recovery_code", port: None, mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync }, move || {
+            let message = unsafe { flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_) };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_key = <Vec<u8>>::sse_decode(&mut deserializer);deserializer.end();
+                transform_result_sse::<_, crate::api::e2ee::ApiE2eeError>((move || {
+                     let output_ok = crate::api::e2ee::e2ee_ordinary_recovery_code(api_key)?;   std::result::Result::Ok(output_ok)
+                })()) })
+            }fn wire__crate__api__e2ee__e2ee_ordinary_restore_impl(ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,rust_vec_len_: i32,data_len_: i32) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+                FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec,_>(flutter_rust_bridge::for_generated::TaskInfo{ debug_name: "e2ee_ordinary_restore", port: None, mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync }, move || {
+            let message = unsafe { flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_) };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_identity = <crate::api::e2ee::ApiOrdinaryPublicIdentity>::sse_decode(&mut deserializer);
+let api_encrypted = <String>::sse_decode(&mut deserializer);
+let api_code = <String>::sse_decode(&mut deserializer);deserializer.end();
+                transform_result_sse::<_, crate::api::e2ee::ApiE2eeError>((move || {
+                     let output_ok = crate::api::e2ee::e2ee_ordinary_restore(api_identity, api_encrypted, api_code)?;   std::result::Result::Ok(output_ok)
+                })()) })
+            }fn wire__crate__api__e2ee__e2ee_ordinary_seal_draft_impl(ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,rust_vec_len_: i32,data_len_: i32) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+                FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec,_>(flutter_rust_bridge::for_generated::TaskInfo{ debug_name: "e2ee_ordinary_seal_draft", port: None, mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync }, move || {
+            let message = unsafe { flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_) };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_keys = <crate::api::e2ee::ApiOrdinarySecretKeys>::sse_decode(&mut deserializer);
+let api_chat_id = <i64>::sse_decode(&mut deserializer);
+let api_text = <String>::sse_decode(&mut deserializer);deserializer.end();
+                transform_result_sse::<_, crate::api::e2ee::ApiE2eeError>((move || {
+                     let output_ok = crate::api::e2ee::e2ee_ordinary_seal_draft(api_keys, api_chat_id, api_text)?;   std::result::Result::Ok(output_ok)
+                })()) })
+            }fn wire__crate__api__e2ee__e2ee_ordinary_sign_impl(ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,rust_vec_len_: i32,data_len_: i32) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+                FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec,_>(flutter_rust_bridge::for_generated::TaskInfo{ debug_name: "e2ee_ordinary_sign", port: None, mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync }, move || {
+            let message = unsafe { flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_) };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_ed_seed_b64 = <String>::sse_decode(&mut deserializer);
+let api_text = <String>::sse_decode(&mut deserializer);deserializer.end();
+                transform_result_sse::<_, crate::api::e2ee::ApiE2eeError>((move || {
+                     let output_ok = crate::api::e2ee::e2ee_ordinary_sign(api_ed_seed_b64, api_text)?;   std::result::Result::Ok(output_ok)
+                })()) })
+            }fn wire__crate__api__e2ee__e2ee_ordinary_unpair_impl(ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,rust_vec_len_: i32,data_len_: i32) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+                FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec,_>(flutter_rust_bridge::for_generated::TaskInfo{ debug_name: "e2ee_ordinary_unpair", port: None, mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync }, move || {
+            let message = unsafe { flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_) };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_device_dh_seed = <Vec<u8>>::sse_decode(&mut deserializer);
+let api_user_id = <i64>::sse_decode(&mut deserializer);
+let api_request_id = <String>::sse_decode(&mut deserializer);
+let api_encoded = <String>::sse_decode(&mut deserializer);
+let api_pairing_secret = <Vec<u8>>::sse_decode(&mut deserializer);
+let api_domain = <String>::sse_decode(&mut deserializer);deserializer.end();
+                transform_result_sse::<_, crate::api::e2ee::ApiE2eeError>((move || {
+                     let output_ok = crate::api::e2ee::e2ee_ordinary_unpair(api_device_dh_seed, api_user_id, api_request_id, api_encoded, api_pairing_secret, api_domain)?;   std::result::Result::Ok(output_ok)
+                })()) })
+            }fn wire__crate__api__e2ee__e2ee_ordinary_verify_impl(ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,rust_vec_len_: i32,data_len_: i32) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+                FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec,_>(flutter_rust_bridge::for_generated::TaskInfo{ debug_name: "e2ee_ordinary_verify", port: None, mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync }, move || {
+            let message = unsafe { flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_) };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_text = <String>::sse_decode(&mut deserializer);
+let api_signature_b64 = <String>::sse_decode(&mut deserializer);
+let api_public_ed_b64 = <String>::sse_decode(&mut deserializer);deserializer.end();
+                transform_result_sse::<_, ()>((move || {
+                     let output_ok = Ok::<_, ()>(crate::api::e2ee::e2ee_ordinary_verify(api_text, api_signature_b64, api_public_ed_b64))?;   std::result::Result::Ok(output_ok)
+                })()) })
+            }fn wire__crate__api__e2ee__e2ee_random_32_impl(ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,rust_vec_len_: i32,data_len_: i32) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+                FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec,_>(flutter_rust_bridge::for_generated::TaskInfo{ debug_name: "e2ee_random_32", port: None, mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync }, move || {
+            let message = unsafe { flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_) };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            deserializer.end();
+                transform_result_sse::<_, crate::api::e2ee::ApiE2eeError>((move || {
+                     let output_ok = crate::api::e2ee::e2ee_random_32()?;   std::result::Result::Ok(output_ok)
+                })()) })
+            }fn wire__crate__api__e2ee__e2ee_revoke_account_impl(ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,rust_vec_len_: i32,data_len_: i32) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+                FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec,_>(flutter_rust_bridge::for_generated::TaskInfo{ debug_name: "e2ee_revoke_account", port: None, mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync }, move || {
+            let message = unsafe { flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_) };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_user_id = <i64>::sse_decode(&mut deserializer);deserializer.end();
+                transform_result_sse::<_, ()>((move || {
+                     let output_ok = Ok::<_, ()>(crate::api::e2ee::e2ee_revoke_account(api_user_id))?;   std::result::Result::Ok(output_ok)
+                })()) })
+            }fn wire__crate__api__e2ee__e2ee_revoke_session_handle_impl(ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,rust_vec_len_: i32,data_len_: i32) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+                FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec,_>(flutter_rust_bridge::for_generated::TaskInfo{ debug_name: "e2ee_revoke_session_handle", port: None, mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync }, move || {
+            let message = unsafe { flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_) };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_session_handle = <u64>::sse_decode(&mut deserializer);deserializer.end();
+                transform_result_sse::<_, ()>((move || {
+                     let output_ok = Ok::<_, ()>(crate::api::e2ee::e2ee_revoke_session_handle(api_session_handle))?;   std::result::Result::Ok(output_ok)
+                })()) })
+            }fn wire__crate__api__e2ee__e2ee_secret_safety_number_impl(ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,rust_vec_len_: i32,data_len_: i32) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+                FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec,_>(flutter_rust_bridge::for_generated::TaskInfo{ debug_name: "e2ee_secret_safety_number", port: None, mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync }, move || {
+            let message = unsafe { flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_) };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_own_dh_pub_b64 = <String>::sse_decode(&mut deserializer);
+let api_own_ed_pub_b64 = <String>::sse_decode(&mut deserializer);
+let api_peer_dh_pub_b64 = <String>::sse_decode(&mut deserializer);
+let api_peer_ed_pub_b64 = <String>::sse_decode(&mut deserializer);deserializer.end();
+                transform_result_sse::<_, ()>((move || {
+                     let output_ok = Ok::<_, ()>(crate::api::e2ee::e2ee_secret_safety_number(api_own_dh_pub_b64, api_own_ed_pub_b64, api_peer_dh_pub_b64, api_peer_ed_pub_b64))?;   std::result::Result::Ok(output_ok)
+                })()) })
+            }fn wire__crate__api__e2ee__e2ee_update_session_keyring_impl(ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,rust_vec_len_: i32,data_len_: i32) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+                FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec,_>(flutter_rust_bridge::for_generated::TaskInfo{ debug_name: "e2ee_update_session_keyring", port: None, mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync }, move || {
+            let message = unsafe { flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_) };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_session_handle = <u64>::sse_decode(&mut deserializer);
+let api_account_epoch = <u64>::sse_decode(&mut deserializer);
+let api_ordinary_keyring = <Vec<crate::api::e2ee::ApiOrdinarySecretKeys>>::sse_decode(&mut deserializer);
+let api_active_epoch = <Option<String>>::sse_decode(&mut deserializer);deserializer.end();
+                transform_result_sse::<_, crate::api::e2ee::ApiE2eeError>((move || {
+                     let output_ok = crate::api::e2ee::e2ee_update_session_keyring(api_session_handle, api_account_epoch, api_ordinary_keyring, api_active_epoch)?;   std::result::Result::Ok(output_ok)
                 })()) })
             }fn wire__crate__api__core__encrypt_e2ee_blob_impl(port_: flutter_rust_bridge::for_generated::MessagePort,ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,rust_vec_len_: i32,data_len_: i32)  {
                 FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec,_,_,_>(flutter_rust_bridge::for_generated::TaskInfo{ debug_name: "encrypt_e2ee_blob", port: Some(port_), mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal }, move || {
@@ -742,12 +1108,74 @@ let mut var_payloadJson = <String>::sse_decode(deserializer);
 return crate::api::storage::ApiChatRowInput{chat_id: var_chatId, sort_order: var_sortOrder, is_secret: var_isSecret, is_pinned: var_isPinned, last_activity_ms: var_lastActivityMs, payload_json: var_payloadJson};}
                 }
                 
+                impl SseDecode for crate::api::e2ee::ApiDrDecryptOutcome {
+                    // Codec=Sse (Serialization based), see doc to use other codecs
+                    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {let mut var_found = <bool>::sse_decode(deserializer);
+let mut var_sessionJson = <String>::sse_decode(deserializer);
+let mut var_msgType = <Option<String>>::sse_decode(deserializer);
+let mut var_content = <Option<String>>::sse_decode(deserializer);
+let mut var_fileName = <Option<String>>::sse_decode(deserializer);
+let mut var_fileData = <Option<String>>::sse_decode(deserializer);
+return crate::api::e2ee::ApiDrDecryptOutcome{found: var_found, session_json: var_sessionJson, msg_type: var_msgType, content: var_content, file_name: var_fileName, file_data: var_fileData};}
+                }
+                
+                impl SseDecode for crate::api::e2ee::ApiDrEncryptOutcome {
+                    // Codec=Sse (Serialization based), see doc to use other codecs
+                    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {let mut var_sessionJson = <String>::sse_decode(deserializer);
+let mut var_headerB64 = <String>::sse_decode(deserializer);
+let mut var_ciphertext = <Vec<u8>>::sse_decode(deserializer);
+return crate::api::e2ee::ApiDrEncryptOutcome{session_json: var_sessionJson, header_b64: var_headerB64, ciphertext: var_ciphertext};}
+                }
+                
+                impl SseDecode for crate::api::e2ee::ApiDrVisualWord {
+                    // Codec=Sse (Serialization based), see doc to use other codecs
+                    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {let mut var_word = <String>::sse_decode(deserializer);
+let mut var_color = <String>::sse_decode(deserializer);
+return crate::api::e2ee::ApiDrVisualWord{word: var_word, color: var_color};}
+                }
+                
                 impl SseDecode for crate::api::storage::ApiDraftEntry {
                     // Codec=Sse (Serialization based), see doc to use other codecs
                     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {let mut var_chatId = <i64>::sse_decode(deserializer);
 let mut var_text = <String>::sse_decode(deserializer);
 let mut var_updatedMs = <i64>::sse_decode(deserializer);
 return crate::api::storage::ApiDraftEntry{chat_id: var_chatId, text: var_text, updated_ms: var_updatedMs};}
+                }
+                
+                impl SseDecode for crate::api::e2ee::ApiE2eeError {
+                    // Codec=Sse (Serialization based), see doc to use other codecs
+                    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {let mut var_code = <crate::api::e2ee::ApiE2eeErrorCode>::sse_decode(deserializer);
+let mut var_message = <String>::sse_decode(deserializer);
+return crate::api::e2ee::ApiE2eeError{code: var_code, message: var_message};}
+                }
+                
+                impl SseDecode for crate::api::e2ee::ApiE2eeErrorCode {
+                    // Codec=Sse (Serialization based), see doc to use other codecs
+                    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {let mut inner = <i32>::sse_decode(deserializer);
+        return match inner {
+            0 => crate::api::e2ee::ApiE2eeErrorCode::InvalidFormat,
+1 => crate::api::e2ee::ApiE2eeErrorCode::InvalidKey,
+2 => crate::api::e2ee::ApiE2eeErrorCode::AuthenticationFailed,
+3 => crate::api::e2ee::ApiE2eeErrorCode::InvalidRecipients,
+4 => crate::api::e2ee::ApiE2eeErrorCode::KeyUnavailable,
+5 => crate::api::e2ee::ApiE2eeErrorCode::TooManySkippedMessages,
+6 => crate::api::e2ee::ApiE2eeErrorCode::SessionRevoked,
+7 => crate::api::e2ee::ApiE2eeErrorCode::Crypto,
+            _ => unreachable!("Invalid variant for ApiE2eeErrorCode: {}", inner),
+        };}
+                }
+                
+                impl SseDecode for crate::api::e2ee::ApiFencedOrdinaryDecryptItem {
+                    // Codec=Sse (Serialization based), see doc to use other codecs
+                    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {let mut var_ownEpoch = <String>::sse_decode(deserializer);
+let mut var_sender = <crate::api::e2ee::ApiOrdinaryPublicIdentity>::sse_decode(deserializer);
+let mut var_packet = <String>::sse_decode(deserializer);
+let mut var_chat = <i64>::sse_decode(deserializer);
+let mut var_fromUser = <i64>::sse_decode(deserializer);
+let mut var_reply = <Option<i64>>::sse_decode(deserializer);
+let mut var_edit = <Option<i64>>::sse_decode(deserializer);
+let mut var_skipEdVerify = <bool>::sse_decode(deserializer);
+return crate::api::e2ee::ApiFencedOrdinaryDecryptItem{own_epoch: var_ownEpoch, sender: var_sender, packet: var_packet, chat: var_chat, from_user: var_fromUser, reply: var_reply, edit: var_edit, skip_ed_verify: var_skipEdVerify};}
                 }
                 
                 impl SseDecode for crate::api::storage::ApiHistoryPage {
@@ -819,6 +1247,52 @@ return crate::api::net::ApiNetError{code: var_code, status_code: var_statusCode,
 7 => crate::api::net::ApiNetErrorCode::Transport,
             _ => unreachable!("Invalid variant for ApiNetErrorCode: {}", inner),
         };}
+                }
+                
+                impl SseDecode for crate::api::e2ee::ApiOpenedAccountSession {
+                    // Codec=Sse (Serialization based), see doc to use other codecs
+                    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {let mut var_sessionHandle = <u64>::sse_decode(deserializer);
+let mut var_accountEpoch = <u64>::sse_decode(deserializer);
+return crate::api::e2ee::ApiOpenedAccountSession{session_handle: var_sessionHandle, account_epoch: var_accountEpoch};}
+                }
+                
+                impl SseDecode for crate::api::e2ee::ApiOrdinaryBatchOutcome {
+                    // Codec=Sse (Serialization based), see doc to use other codecs
+                    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {let mut var_ok = <bool>::sse_decode(deserializer);
+let mut var_bodyJson = <Option<String>>::sse_decode(deserializer);
+let mut var_error = <Option<String>>::sse_decode(deserializer);
+return crate::api::e2ee::ApiOrdinaryBatchOutcome{ok: var_ok, body_json: var_bodyJson, error: var_error};}
+                }
+                
+                impl SseDecode for crate::api::e2ee::ApiOrdinaryDecryptJob {
+                    // Codec=Sse (Serialization based), see doc to use other codecs
+                    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {let mut var_own = <crate::api::e2ee::ApiOrdinarySecretKeys>::sse_decode(deserializer);
+let mut var_sender = <crate::api::e2ee::ApiOrdinaryPublicIdentity>::sse_decode(deserializer);
+let mut var_packet = <String>::sse_decode(deserializer);
+let mut var_chat = <i64>::sse_decode(deserializer);
+let mut var_fromUser = <i64>::sse_decode(deserializer);
+let mut var_reply = <Option<i64>>::sse_decode(deserializer);
+let mut var_edit = <Option<i64>>::sse_decode(deserializer);
+let mut var_skipEdVerify = <bool>::sse_decode(deserializer);
+return crate::api::e2ee::ApiOrdinaryDecryptJob{own: var_own, sender: var_sender, packet: var_packet, chat: var_chat, from_user: var_fromUser, reply: var_reply, edit: var_edit, skip_ed_verify: var_skipEdVerify};}
+                }
+                
+                impl SseDecode for crate::api::e2ee::ApiOrdinaryPublicIdentity {
+                    // Codec=Sse (Serialization based), see doc to use other codecs
+                    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {let mut var_userId = <i64>::sse_decode(deserializer);
+let mut var_epoch = <String>::sse_decode(deserializer);
+let mut var_dh = <String>::sse_decode(deserializer);
+let mut var_ed = <String>::sse_decode(deserializer);
+return crate::api::e2ee::ApiOrdinaryPublicIdentity{user_id: var_userId, epoch: var_epoch, dh: var_dh, ed: var_ed};}
+                }
+                
+                impl SseDecode for crate::api::e2ee::ApiOrdinarySecretKeys {
+                    // Codec=Sse (Serialization based), see doc to use other codecs
+                    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {let mut var_userId = <i64>::sse_decode(deserializer);
+let mut var_epoch = <String>::sse_decode(deserializer);
+let mut var_dhSeed = <String>::sse_decode(deserializer);
+let mut var_edSeed = <String>::sse_decode(deserializer);
+return crate::api::e2ee::ApiOrdinarySecretKeys{user_id: var_userId, epoch: var_epoch, dh_seed: var_dhSeed, ed_seed: var_edSeed};}
                 }
                 
                 impl SseDecode for crate::api::storage::ApiScrollAnchor {
@@ -942,11 +1416,27 @@ return crate::api::core::CoreRuntimeInfo{crate_version: var_crateVersion, target
         return ans_;}
                 }
                 
+                impl SseDecode for Vec<crate::api::e2ee::ApiDrVisualWord> {
+                    // Codec=Sse (Serialization based), see doc to use other codecs
+                    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ { ans_.push(<crate::api::e2ee::ApiDrVisualWord>::sse_decode(deserializer)); }
+        return ans_;}
+                }
+                
                 impl SseDecode for Vec<crate::api::storage::ApiDraftEntry> {
                     // Codec=Sse (Serialization based), see doc to use other codecs
                     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {let mut len_ = <i32>::sse_decode(deserializer);
         let mut ans_ = Vec::with_capacity(len_ as usize);
         for idx_ in 0..len_ { ans_.push(<crate::api::storage::ApiDraftEntry>::sse_decode(deserializer)); }
+        return ans_;}
+                }
+                
+                impl SseDecode for Vec<crate::api::e2ee::ApiFencedOrdinaryDecryptItem> {
+                    // Codec=Sse (Serialization based), see doc to use other codecs
+                    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ { ans_.push(<crate::api::e2ee::ApiFencedOrdinaryDecryptItem>::sse_decode(deserializer)); }
         return ans_;}
                 }
                 
@@ -971,6 +1461,30 @@ return crate::api::core::CoreRuntimeInfo{crate_version: var_crateVersion, target
                     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {let mut len_ = <i32>::sse_decode(deserializer);
         let mut ans_ = Vec::with_capacity(len_ as usize);
         for idx_ in 0..len_ { ans_.push(<crate::api::storage::ApiMessageRow>::sse_decode(deserializer)); }
+        return ans_;}
+                }
+                
+                impl SseDecode for Vec<crate::api::e2ee::ApiOrdinaryBatchOutcome> {
+                    // Codec=Sse (Serialization based), see doc to use other codecs
+                    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ { ans_.push(<crate::api::e2ee::ApiOrdinaryBatchOutcome>::sse_decode(deserializer)); }
+        return ans_;}
+                }
+                
+                impl SseDecode for Vec<crate::api::e2ee::ApiOrdinaryDecryptJob> {
+                    // Codec=Sse (Serialization based), see doc to use other codecs
+                    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ { ans_.push(<crate::api::e2ee::ApiOrdinaryDecryptJob>::sse_decode(deserializer)); }
+        return ans_;}
+                }
+                
+                impl SseDecode for Vec<crate::api::e2ee::ApiOrdinarySecretKeys> {
+                    // Codec=Sse (Serialization based), see doc to use other codecs
+                    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ { ans_.push(<crate::api::e2ee::ApiOrdinarySecretKeys>::sse_decode(deserializer)); }
         return ans_;}
                 }
                 
@@ -1112,42 +1626,44 @@ return crate::api::core::NiosCoreError{code: var_code, message: var_message};}
                         1 => wire__crate__api__core__blake3_bytes_impl(port, ptr, rust_vec_len, data_len),
 3 => wire__crate__api__core__compress_image_bytes_impl(port, ptr, rust_vec_len, data_len),
 4 => wire__crate__api__core__decrypt_e2ee_blob_impl(port, ptr, rust_vec_len, data_len),
-6 => wire__crate__api__core__encrypt_e2ee_blob_impl(port, ptr, rust_vec_len, data_len),
-8 => wire__crate__api__core__encrypt_e2ee_blob_with_nonce_impl(port, ptr, rust_vec_len, data_len),
-11 => wire__crate__api__net__net_http_download_media_impl(port, ptr, rust_vec_len, data_len),
-12 => wire__crate__api__net__net_ws_attach_event_stream_impl(port, ptr, rust_vec_len, data_len),
-14 => wire__crate__api__net__net_ws_connect_impl(port, ptr, rust_vec_len, data_len),
-26 => wire__crate__api__net__net_ws_send_request_impl(port, ptr, rust_vec_len, data_len),
-27 => wire__crate__api__core__sha256_bytes_impl(port, ptr, rust_vec_len, data_len),
-28 => wire__crate__api__core__sha256_file_impl(port, ptr, rust_vec_len, data_len),
-31 => wire__crate__api__storage__storage_clear_chat_media_cache_impl(port, ptr, rust_vec_len, data_len),
-33 => wire__crate__api__storage__storage_clear_legacy_messages_cache_impl(port, ptr, rust_vec_len, data_len),
-34 => wire__crate__api__storage__storage_clear_public_caches_impl(port, ptr, rust_vec_len, data_len),
-35 => wire__crate__api__storage__storage_close_impl(port, ptr, rust_vec_len, data_len),
-36 => wire__crate__api__storage__storage_compare_and_set_draft_impl(port, ptr, rust_vec_len, data_len),
-38 => wire__crate__api__storage__storage_delete_kv_impl(port, ptr, rust_vec_len, data_len),
-39 => wire__crate__api__storage__storage_erase_account_impl(port, ptr, rust_vec_len, data_len),
-40 => wire__crate__api__storage__storage_get_chats_impl(port, ptr, rust_vec_len, data_len),
-42 => wire__crate__api__storage__storage_get_draft_impl(port, ptr, rust_vec_len, data_len),
-43 => wire__crate__api__storage__storage_get_kv_impl(port, ptr, rust_vec_len, data_len),
-45 => wire__crate__api__storage__storage_get_message_impl(port, ptr, rust_vec_len, data_len),
-46 => wire__crate__api__storage__storage_get_meta_flag_impl(port, ptr, rust_vec_len, data_len),
-48 => wire__crate__api__storage__storage_list_drafts_impl(port, ptr, rust_vec_len, data_len),
-49 => wire__crate__api__storage__storage_list_kv_prefix_impl(port, ptr, rust_vec_len, data_len),
-50 => wire__crate__api__storage__storage_mark_read_by_impl(port, ptr, rust_vec_len, data_len),
-51 => wire__crate__api__storage__storage_open_impl(port, ptr, rust_vec_len, data_len),
-53 => wire__crate__api__storage__storage_purge_chat_impl(port, ptr, rust_vec_len, data_len),
-54 => wire__crate__api__storage__storage_put_kv_impl(port, ptr, rust_vec_len, data_len),
-55 => wire__crate__api__storage__storage_read_history_impl(port, ptr, rust_vec_len, data_len),
-56 => wire__crate__api__storage__storage_read_scroll_anchor_impl(port, ptr, rust_vec_len, data_len),
-57 => wire__crate__api__storage__storage_save_chats_impl(port, ptr, rust_vec_len, data_len),
-58 => wire__crate__api__storage__storage_search_messages_impl(port, ptr, rust_vec_len, data_len),
-59 => wire__crate__api__storage__storage_set_draft_impl(port, ptr, rust_vec_len, data_len),
-60 => wire__crate__api__storage__storage_set_meta_flag_impl(port, ptr, rust_vec_len, data_len),
-61 => wire__crate__api__storage__storage_stats_impl(port, ptr, rust_vec_len, data_len),
-62 => wire__crate__api__storage__storage_window_bounds_impl(port, ptr, rust_vec_len, data_len),
-63 => wire__crate__api__storage__storage_write_messages_impl(port, ptr, rust_vec_len, data_len),
-64 => wire__crate__api__storage__storage_write_scroll_anchor_impl(port, ptr, rust_vec_len, data_len),
+14 => wire__crate__api__e2ee__e2ee_fenced_ordinary_decrypt_batch_impl(port, ptr, rust_vec_len, data_len),
+23 => wire__crate__api__e2ee__e2ee_ordinary_decrypt_batch_impl(port, ptr, rust_vec_len, data_len),
+41 => wire__crate__api__core__encrypt_e2ee_blob_impl(port, ptr, rust_vec_len, data_len),
+43 => wire__crate__api__core__encrypt_e2ee_blob_with_nonce_impl(port, ptr, rust_vec_len, data_len),
+46 => wire__crate__api__net__net_http_download_media_impl(port, ptr, rust_vec_len, data_len),
+47 => wire__crate__api__net__net_ws_attach_event_stream_impl(port, ptr, rust_vec_len, data_len),
+49 => wire__crate__api__net__net_ws_connect_impl(port, ptr, rust_vec_len, data_len),
+61 => wire__crate__api__net__net_ws_send_request_impl(port, ptr, rust_vec_len, data_len),
+62 => wire__crate__api__core__sha256_bytes_impl(port, ptr, rust_vec_len, data_len),
+63 => wire__crate__api__core__sha256_file_impl(port, ptr, rust_vec_len, data_len),
+66 => wire__crate__api__storage__storage_clear_chat_media_cache_impl(port, ptr, rust_vec_len, data_len),
+68 => wire__crate__api__storage__storage_clear_legacy_messages_cache_impl(port, ptr, rust_vec_len, data_len),
+69 => wire__crate__api__storage__storage_clear_public_caches_impl(port, ptr, rust_vec_len, data_len),
+70 => wire__crate__api__storage__storage_close_impl(port, ptr, rust_vec_len, data_len),
+71 => wire__crate__api__storage__storage_compare_and_set_draft_impl(port, ptr, rust_vec_len, data_len),
+73 => wire__crate__api__storage__storage_delete_kv_impl(port, ptr, rust_vec_len, data_len),
+74 => wire__crate__api__storage__storage_erase_account_impl(port, ptr, rust_vec_len, data_len),
+75 => wire__crate__api__storage__storage_get_chats_impl(port, ptr, rust_vec_len, data_len),
+77 => wire__crate__api__storage__storage_get_draft_impl(port, ptr, rust_vec_len, data_len),
+78 => wire__crate__api__storage__storage_get_kv_impl(port, ptr, rust_vec_len, data_len),
+80 => wire__crate__api__storage__storage_get_message_impl(port, ptr, rust_vec_len, data_len),
+81 => wire__crate__api__storage__storage_get_meta_flag_impl(port, ptr, rust_vec_len, data_len),
+83 => wire__crate__api__storage__storage_list_drafts_impl(port, ptr, rust_vec_len, data_len),
+84 => wire__crate__api__storage__storage_list_kv_prefix_impl(port, ptr, rust_vec_len, data_len),
+85 => wire__crate__api__storage__storage_mark_read_by_impl(port, ptr, rust_vec_len, data_len),
+86 => wire__crate__api__storage__storage_open_impl(port, ptr, rust_vec_len, data_len),
+88 => wire__crate__api__storage__storage_purge_chat_impl(port, ptr, rust_vec_len, data_len),
+89 => wire__crate__api__storage__storage_put_kv_impl(port, ptr, rust_vec_len, data_len),
+90 => wire__crate__api__storage__storage_read_history_impl(port, ptr, rust_vec_len, data_len),
+91 => wire__crate__api__storage__storage_read_scroll_anchor_impl(port, ptr, rust_vec_len, data_len),
+92 => wire__crate__api__storage__storage_save_chats_impl(port, ptr, rust_vec_len, data_len),
+93 => wire__crate__api__storage__storage_search_messages_impl(port, ptr, rust_vec_len, data_len),
+94 => wire__crate__api__storage__storage_set_draft_impl(port, ptr, rust_vec_len, data_len),
+95 => wire__crate__api__storage__storage_set_meta_flag_impl(port, ptr, rust_vec_len, data_len),
+96 => wire__crate__api__storage__storage_stats_impl(port, ptr, rust_vec_len, data_len),
+97 => wire__crate__api__storage__storage_window_bounds_impl(port, ptr, rust_vec_len, data_len),
+98 => wire__crate__api__storage__storage_write_messages_impl(port, ptr, rust_vec_len, data_len),
+99 => wire__crate__api__storage__storage_write_scroll_anchor_impl(port, ptr, rust_vec_len, data_len),
                         _ => unreachable!(),
                     }
                 }
@@ -1162,29 +1678,62 @@ return crate::api::core::NiosCoreError{code: var_code, message: var_message};}
                     match func_id {
                         2 => wire__crate__api__core__blake3_hex_impl(ptr, rust_vec_len, data_len),
 5 => wire__crate__api__core__decrypt_e2ee_blob_sync_impl(ptr, rust_vec_len, data_len),
-7 => wire__crate__api__core__encrypt_e2ee_blob_sync_impl(ptr, rust_vec_len, data_len),
-9 => wire__crate__api__core__init_nios_core_impl(ptr, rust_vec_len, data_len),
-10 => wire__crate__api__core__message_preview_text_impl(ptr, rust_vec_len, data_len),
-13 => wire__crate__api__net__net_ws_close_client_impl(ptr, rust_vec_len, data_len),
-15 => wire__crate__api__net__net_ws_create_client_impl(ptr, rust_vec_len, data_len),
-16 => wire__crate__api__net__net_ws_disconnect_impl(ptr, rust_vec_len, data_len),
-17 => wire__crate__api__net__net_ws_is_background_paused_impl(ptr, rust_vec_len, data_len),
-18 => wire__crate__api__net__net_ws_is_connected_impl(ptr, rust_vec_len, data_len),
-19 => wire__crate__api__net__net_ws_is_safe_to_retry_impl(ptr, rust_vec_len, data_len),
-20 => wire__crate__api__net__net_ws_open_envelope_impl(ptr, rust_vec_len, data_len),
-21 => wire__crate__api__net__net_ws_pause_for_background_impl(ptr, rust_vec_len, data_len),
-22 => wire__crate__api__net__net_ws_reconnect_now_impl(ptr, rust_vec_len, data_len),
-23 => wire__crate__api__net__net_ws_resume_from_background_impl(ptr, rust_vec_len, data_len),
-24 => wire__crate__api__net__net_ws_seal_envelope_impl(ptr, rust_vec_len, data_len),
-25 => wire__crate__api__net__net_ws_send_raw_impl(ptr, rust_vec_len, data_len),
-29 => wire__crate__api__core__sha256_hex_impl(ptr, rust_vec_len, data_len),
-30 => wire__crate__api__storage__storage_account_generation_impl(ptr, rust_vec_len, data_len),
-32 => wire__crate__api__storage__storage_clear_epoch_impl(ptr, rust_vec_len, data_len),
-37 => wire__crate__api__storage__storage_contains_message_sync_impl(ptr, rust_vec_len, data_len),
-41 => wire__crate__api__storage__storage_get_chats_sync_impl(ptr, rust_vec_len, data_len),
-44 => wire__crate__api__storage__storage_get_kv_sync_impl(ptr, rust_vec_len, data_len),
-47 => wire__crate__api__storage__storage_is_open_impl(ptr, rust_vec_len, data_len),
-52 => wire__crate__api__storage__storage_order_key_impl(ptr, rust_vec_len, data_len),
+6 => wire__crate__api__e2ee__e2ee_dr_complete_handshake_impl(ptr, rust_vec_len, data_len),
+7 => wire__crate__api__e2ee__e2ee_dr_decrypt_metadata_impl(ptr, rust_vec_len, data_len),
+8 => wire__crate__api__e2ee__e2ee_dr_encrypt_impl(ptr, rust_vec_len, data_len),
+9 => wire__crate__api__e2ee__e2ee_dr_initiate_session_impl(ptr, rust_vec_len, data_len),
+10 => wire__crate__api__e2ee__e2ee_dr_respond_session_impl(ptr, rust_vec_len, data_len),
+11 => wire__crate__api__e2ee__e2ee_dr_visual_words_impl(ptr, rust_vec_len, data_len),
+12 => wire__crate__api__e2ee__e2ee_fenced_dr_decrypt_metadata_impl(ptr, rust_vec_len, data_len),
+13 => wire__crate__api__e2ee__e2ee_fenced_dr_encrypt_impl(ptr, rust_vec_len, data_len),
+15 => wire__crate__api__e2ee__e2ee_fenced_ordinary_encrypt_impl(ptr, rust_vec_len, data_len),
+16 => wire__crate__api__e2ee__e2ee_fenced_ordinary_open_draft_impl(ptr, rust_vec_len, data_len),
+17 => wire__crate__api__e2ee__e2ee_fenced_ordinary_seal_draft_impl(ptr, rust_vec_len, data_len),
+18 => wire__crate__api__e2ee__e2ee_has_secret_seeds_impl(ptr, rust_vec_len, data_len),
+19 => wire__crate__api__e2ee__e2ee_is_session_active_impl(ptr, rust_vec_len, data_len),
+20 => wire__crate__api__e2ee__e2ee_open_session_impl(ptr, rust_vec_len, data_len),
+21 => wire__crate__api__e2ee__e2ee_ordinary_backup_impl(ptr, rust_vec_len, data_len),
+22 => wire__crate__api__e2ee__e2ee_ordinary_decrypt_impl(ptr, rust_vec_len, data_len),
+24 => wire__crate__api__e2ee__e2ee_ordinary_encrypt_impl(ptr, rust_vec_len, data_len),
+25 => wire__crate__api__e2ee__e2ee_ordinary_fingerprint_impl(ptr, rust_vec_len, data_len),
+26 => wire__crate__api__e2ee__e2ee_ordinary_open_draft_impl(ptr, rust_vec_len, data_len),
+27 => wire__crate__api__e2ee__e2ee_ordinary_pair_impl(ptr, rust_vec_len, data_len),
+28 => wire__crate__api__e2ee__e2ee_ordinary_public_keys_impl(ptr, rust_vec_len, data_len),
+29 => wire__crate__api__e2ee__e2ee_ordinary_recovery_bytes_impl(ptr, rust_vec_len, data_len),
+30 => wire__crate__api__e2ee__e2ee_ordinary_recovery_code_impl(ptr, rust_vec_len, data_len),
+31 => wire__crate__api__e2ee__e2ee_ordinary_restore_impl(ptr, rust_vec_len, data_len),
+32 => wire__crate__api__e2ee__e2ee_ordinary_seal_draft_impl(ptr, rust_vec_len, data_len),
+33 => wire__crate__api__e2ee__e2ee_ordinary_sign_impl(ptr, rust_vec_len, data_len),
+34 => wire__crate__api__e2ee__e2ee_ordinary_unpair_impl(ptr, rust_vec_len, data_len),
+35 => wire__crate__api__e2ee__e2ee_ordinary_verify_impl(ptr, rust_vec_len, data_len),
+36 => wire__crate__api__e2ee__e2ee_random_32_impl(ptr, rust_vec_len, data_len),
+37 => wire__crate__api__e2ee__e2ee_revoke_account_impl(ptr, rust_vec_len, data_len),
+38 => wire__crate__api__e2ee__e2ee_revoke_session_handle_impl(ptr, rust_vec_len, data_len),
+39 => wire__crate__api__e2ee__e2ee_secret_safety_number_impl(ptr, rust_vec_len, data_len),
+40 => wire__crate__api__e2ee__e2ee_update_session_keyring_impl(ptr, rust_vec_len, data_len),
+42 => wire__crate__api__core__encrypt_e2ee_blob_sync_impl(ptr, rust_vec_len, data_len),
+44 => wire__crate__api__core__init_nios_core_impl(ptr, rust_vec_len, data_len),
+45 => wire__crate__api__core__message_preview_text_impl(ptr, rust_vec_len, data_len),
+48 => wire__crate__api__net__net_ws_close_client_impl(ptr, rust_vec_len, data_len),
+50 => wire__crate__api__net__net_ws_create_client_impl(ptr, rust_vec_len, data_len),
+51 => wire__crate__api__net__net_ws_disconnect_impl(ptr, rust_vec_len, data_len),
+52 => wire__crate__api__net__net_ws_is_background_paused_impl(ptr, rust_vec_len, data_len),
+53 => wire__crate__api__net__net_ws_is_connected_impl(ptr, rust_vec_len, data_len),
+54 => wire__crate__api__net__net_ws_is_safe_to_retry_impl(ptr, rust_vec_len, data_len),
+55 => wire__crate__api__net__net_ws_open_envelope_impl(ptr, rust_vec_len, data_len),
+56 => wire__crate__api__net__net_ws_pause_for_background_impl(ptr, rust_vec_len, data_len),
+57 => wire__crate__api__net__net_ws_reconnect_now_impl(ptr, rust_vec_len, data_len),
+58 => wire__crate__api__net__net_ws_resume_from_background_impl(ptr, rust_vec_len, data_len),
+59 => wire__crate__api__net__net_ws_seal_envelope_impl(ptr, rust_vec_len, data_len),
+60 => wire__crate__api__net__net_ws_send_raw_impl(ptr, rust_vec_len, data_len),
+64 => wire__crate__api__core__sha256_hex_impl(ptr, rust_vec_len, data_len),
+65 => wire__crate__api__storage__storage_account_generation_impl(ptr, rust_vec_len, data_len),
+67 => wire__crate__api__storage__storage_clear_epoch_impl(ptr, rust_vec_len, data_len),
+72 => wire__crate__api__storage__storage_contains_message_sync_impl(ptr, rust_vec_len, data_len),
+76 => wire__crate__api__storage__storage_get_chats_sync_impl(ptr, rust_vec_len, data_len),
+79 => wire__crate__api__storage__storage_get_kv_sync_impl(ptr, rust_vec_len, data_len),
+82 => wire__crate__api__storage__storage_is_open_impl(ptr, rust_vec_len, data_len),
+87 => wire__crate__api__storage__storage_order_key_impl(ptr, rust_vec_len, data_len),
                         _ => unreachable!(),
                     }
                 }
@@ -1234,6 +1783,56 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::storage::ApiChatRowInput> for
             }
         }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+            impl flutter_rust_bridge::IntoDart for crate::api::e2ee::ApiDrDecryptOutcome {
+                fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+                    [
+                    self.found.into_into_dart().into_dart(),
+self.session_json.into_into_dart().into_dart(),
+self.msg_type.into_into_dart().into_dart(),
+self.content.into_into_dart().into_dart(),
+self.file_name.into_into_dart().into_dart(),
+self.file_data.into_into_dart().into_dart()
+                ].into_dart()
+                }
+            }
+            impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::e2ee::ApiDrDecryptOutcome {}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::e2ee::ApiDrDecryptOutcome> for crate::api::e2ee::ApiDrDecryptOutcome {
+            fn into_into_dart(self) -> crate::api::e2ee::ApiDrDecryptOutcome {
+                self
+            }
+        }
+// Codec=Dco (DartCObject based), see doc to use other codecs
+            impl flutter_rust_bridge::IntoDart for crate::api::e2ee::ApiDrEncryptOutcome {
+                fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+                    [
+                    self.session_json.into_into_dart().into_dart(),
+self.header_b64.into_into_dart().into_dart(),
+self.ciphertext.into_into_dart().into_dart()
+                ].into_dart()
+                }
+            }
+            impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::e2ee::ApiDrEncryptOutcome {}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::e2ee::ApiDrEncryptOutcome> for crate::api::e2ee::ApiDrEncryptOutcome {
+            fn into_into_dart(self) -> crate::api::e2ee::ApiDrEncryptOutcome {
+                self
+            }
+        }
+// Codec=Dco (DartCObject based), see doc to use other codecs
+            impl flutter_rust_bridge::IntoDart for crate::api::e2ee::ApiDrVisualWord {
+                fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+                    [
+                    self.word.into_into_dart().into_dart(),
+self.color.into_into_dart().into_dart()
+                ].into_dart()
+                }
+            }
+            impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::e2ee::ApiDrVisualWord {}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::e2ee::ApiDrVisualWord> for crate::api::e2ee::ApiDrVisualWord {
+            fn into_into_dart(self) -> crate::api::e2ee::ApiDrVisualWord {
+                self
+            }
+        }
+// Codec=Dco (DartCObject based), see doc to use other codecs
             impl flutter_rust_bridge::IntoDart for crate::api::storage::ApiDraftEntry {
                 fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
                     [
@@ -1246,6 +1845,64 @@ self.updated_ms.into_into_dart().into_dart()
             impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::storage::ApiDraftEntry {}
 impl flutter_rust_bridge::IntoIntoDart<crate::api::storage::ApiDraftEntry> for crate::api::storage::ApiDraftEntry {
             fn into_into_dart(self) -> crate::api::storage::ApiDraftEntry {
+                self
+            }
+        }
+// Codec=Dco (DartCObject based), see doc to use other codecs
+            impl flutter_rust_bridge::IntoDart for crate::api::e2ee::ApiE2eeError {
+                fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+                    [
+                    self.code.into_into_dart().into_dart(),
+self.message.into_into_dart().into_dart()
+                ].into_dart()
+                }
+            }
+            impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::e2ee::ApiE2eeError {}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::e2ee::ApiE2eeError> for crate::api::e2ee::ApiE2eeError {
+            fn into_into_dart(self) -> crate::api::e2ee::ApiE2eeError {
+                self
+            }
+        }
+// Codec=Dco (DartCObject based), see doc to use other codecs
+            impl flutter_rust_bridge::IntoDart for crate::api::e2ee::ApiE2eeErrorCode {
+                fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+                    match self {
+                    Self::InvalidFormat => 0.into_dart(),
+Self::InvalidKey => 1.into_dart(),
+Self::AuthenticationFailed => 2.into_dart(),
+Self::InvalidRecipients => 3.into_dart(),
+Self::KeyUnavailable => 4.into_dart(),
+Self::TooManySkippedMessages => 5.into_dart(),
+Self::SessionRevoked => 6.into_dart(),
+Self::Crypto => 7.into_dart(),
+                    _ => unreachable!(),
+                }
+                }
+            }
+            impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::e2ee::ApiE2eeErrorCode {}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::e2ee::ApiE2eeErrorCode> for crate::api::e2ee::ApiE2eeErrorCode {
+            fn into_into_dart(self) -> crate::api::e2ee::ApiE2eeErrorCode {
+                self
+            }
+        }
+// Codec=Dco (DartCObject based), see doc to use other codecs
+            impl flutter_rust_bridge::IntoDart for crate::api::e2ee::ApiFencedOrdinaryDecryptItem {
+                fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+                    [
+                    self.own_epoch.into_into_dart().into_dart(),
+self.sender.into_into_dart().into_dart(),
+self.packet.into_into_dart().into_dart(),
+self.chat.into_into_dart().into_dart(),
+self.from_user.into_into_dart().into_dart(),
+self.reply.into_into_dart().into_dart(),
+self.edit.into_into_dart().into_dart(),
+self.skip_ed_verify.into_into_dart().into_dart()
+                ].into_dart()
+                }
+            }
+            impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::e2ee::ApiFencedOrdinaryDecryptItem {}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::e2ee::ApiFencedOrdinaryDecryptItem> for crate::api::e2ee::ApiFencedOrdinaryDecryptItem {
+            fn into_into_dart(self) -> crate::api::e2ee::ApiFencedOrdinaryDecryptItem {
                 self
             }
         }
@@ -1371,6 +2028,92 @@ Self::Transport => 7.into_dart(),
             impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::net::ApiNetErrorCode {}
 impl flutter_rust_bridge::IntoIntoDart<crate::api::net::ApiNetErrorCode> for crate::api::net::ApiNetErrorCode {
             fn into_into_dart(self) -> crate::api::net::ApiNetErrorCode {
+                self
+            }
+        }
+// Codec=Dco (DartCObject based), see doc to use other codecs
+            impl flutter_rust_bridge::IntoDart for crate::api::e2ee::ApiOpenedAccountSession {
+                fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+                    [
+                    self.session_handle.into_into_dart().into_dart(),
+self.account_epoch.into_into_dart().into_dart()
+                ].into_dart()
+                }
+            }
+            impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::e2ee::ApiOpenedAccountSession {}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::e2ee::ApiOpenedAccountSession> for crate::api::e2ee::ApiOpenedAccountSession {
+            fn into_into_dart(self) -> crate::api::e2ee::ApiOpenedAccountSession {
+                self
+            }
+        }
+// Codec=Dco (DartCObject based), see doc to use other codecs
+            impl flutter_rust_bridge::IntoDart for crate::api::e2ee::ApiOrdinaryBatchOutcome {
+                fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+                    [
+                    self.ok.into_into_dart().into_dart(),
+self.body_json.into_into_dart().into_dart(),
+self.error.into_into_dart().into_dart()
+                ].into_dart()
+                }
+            }
+            impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::e2ee::ApiOrdinaryBatchOutcome {}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::e2ee::ApiOrdinaryBatchOutcome> for crate::api::e2ee::ApiOrdinaryBatchOutcome {
+            fn into_into_dart(self) -> crate::api::e2ee::ApiOrdinaryBatchOutcome {
+                self
+            }
+        }
+// Codec=Dco (DartCObject based), see doc to use other codecs
+            impl flutter_rust_bridge::IntoDart for crate::api::e2ee::ApiOrdinaryDecryptJob {
+                fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+                    [
+                    self.own.into_into_dart().into_dart(),
+self.sender.into_into_dart().into_dart(),
+self.packet.into_into_dart().into_dart(),
+self.chat.into_into_dart().into_dart(),
+self.from_user.into_into_dart().into_dart(),
+self.reply.into_into_dart().into_dart(),
+self.edit.into_into_dart().into_dart(),
+self.skip_ed_verify.into_into_dart().into_dart()
+                ].into_dart()
+                }
+            }
+            impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::e2ee::ApiOrdinaryDecryptJob {}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::e2ee::ApiOrdinaryDecryptJob> for crate::api::e2ee::ApiOrdinaryDecryptJob {
+            fn into_into_dart(self) -> crate::api::e2ee::ApiOrdinaryDecryptJob {
+                self
+            }
+        }
+// Codec=Dco (DartCObject based), see doc to use other codecs
+            impl flutter_rust_bridge::IntoDart for crate::api::e2ee::ApiOrdinaryPublicIdentity {
+                fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+                    [
+                    self.user_id.into_into_dart().into_dart(),
+self.epoch.into_into_dart().into_dart(),
+self.dh.into_into_dart().into_dart(),
+self.ed.into_into_dart().into_dart()
+                ].into_dart()
+                }
+            }
+            impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::e2ee::ApiOrdinaryPublicIdentity {}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::e2ee::ApiOrdinaryPublicIdentity> for crate::api::e2ee::ApiOrdinaryPublicIdentity {
+            fn into_into_dart(self) -> crate::api::e2ee::ApiOrdinaryPublicIdentity {
+                self
+            }
+        }
+// Codec=Dco (DartCObject based), see doc to use other codecs
+            impl flutter_rust_bridge::IntoDart for crate::api::e2ee::ApiOrdinarySecretKeys {
+                fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+                    [
+                    self.user_id.into_into_dart().into_dart(),
+self.epoch.into_into_dart().into_dart(),
+self.dh_seed.into_into_dart().into_dart(),
+self.ed_seed.into_into_dart().into_dart()
+                ].into_dart()
+                }
+            }
+            impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::e2ee::ApiOrdinarySecretKeys {}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::e2ee::ApiOrdinarySecretKeys> for crate::api::e2ee::ApiOrdinarySecretKeys {
+            fn into_into_dart(self) -> crate::api::e2ee::ApiOrdinarySecretKeys {
                 self
             }
         }
@@ -1606,11 +2349,65 @@ crate::api::storage::ApiCacheKind::MetaFlags => { 7 }
 <String>::sse_encode(self.payload_json, serializer);}
                 }
                 
+                impl SseEncode for crate::api::e2ee::ApiDrDecryptOutcome {
+                    // Codec=Sse (Serialization based), see doc to use other codecs
+                    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {<bool>::sse_encode(self.found, serializer);
+<String>::sse_encode(self.session_json, serializer);
+<Option<String>>::sse_encode(self.msg_type, serializer);
+<Option<String>>::sse_encode(self.content, serializer);
+<Option<String>>::sse_encode(self.file_name, serializer);
+<Option<String>>::sse_encode(self.file_data, serializer);}
+                }
+                
+                impl SseEncode for crate::api::e2ee::ApiDrEncryptOutcome {
+                    // Codec=Sse (Serialization based), see doc to use other codecs
+                    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {<String>::sse_encode(self.session_json, serializer);
+<String>::sse_encode(self.header_b64, serializer);
+<Vec<u8>>::sse_encode(self.ciphertext, serializer);}
+                }
+                
+                impl SseEncode for crate::api::e2ee::ApiDrVisualWord {
+                    // Codec=Sse (Serialization based), see doc to use other codecs
+                    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {<String>::sse_encode(self.word, serializer);
+<String>::sse_encode(self.color, serializer);}
+                }
+                
                 impl SseEncode for crate::api::storage::ApiDraftEntry {
                     // Codec=Sse (Serialization based), see doc to use other codecs
                     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {<i64>::sse_encode(self.chat_id, serializer);
 <String>::sse_encode(self.text, serializer);
 <i64>::sse_encode(self.updated_ms, serializer);}
+                }
+                
+                impl SseEncode for crate::api::e2ee::ApiE2eeError {
+                    // Codec=Sse (Serialization based), see doc to use other codecs
+                    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {<crate::api::e2ee::ApiE2eeErrorCode>::sse_encode(self.code, serializer);
+<String>::sse_encode(self.message, serializer);}
+                }
+                
+                impl SseEncode for crate::api::e2ee::ApiE2eeErrorCode {
+                    // Codec=Sse (Serialization based), see doc to use other codecs
+                    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {<i32>::sse_encode(match self {crate::api::e2ee::ApiE2eeErrorCode::InvalidFormat => { 0 }
+crate::api::e2ee::ApiE2eeErrorCode::InvalidKey => { 1 }
+crate::api::e2ee::ApiE2eeErrorCode::AuthenticationFailed => { 2 }
+crate::api::e2ee::ApiE2eeErrorCode::InvalidRecipients => { 3 }
+crate::api::e2ee::ApiE2eeErrorCode::KeyUnavailable => { 4 }
+crate::api::e2ee::ApiE2eeErrorCode::TooManySkippedMessages => { 5 }
+crate::api::e2ee::ApiE2eeErrorCode::SessionRevoked => { 6 }
+crate::api::e2ee::ApiE2eeErrorCode::Crypto => { 7 }
+ _ => { unimplemented!(""); }}, serializer);}
+                }
+                
+                impl SseEncode for crate::api::e2ee::ApiFencedOrdinaryDecryptItem {
+                    // Codec=Sse (Serialization based), see doc to use other codecs
+                    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {<String>::sse_encode(self.own_epoch, serializer);
+<crate::api::e2ee::ApiOrdinaryPublicIdentity>::sse_encode(self.sender, serializer);
+<String>::sse_encode(self.packet, serializer);
+<i64>::sse_encode(self.chat, serializer);
+<i64>::sse_encode(self.from_user, serializer);
+<Option<i64>>::sse_encode(self.reply, serializer);
+<Option<i64>>::sse_encode(self.edit, serializer);
+<bool>::sse_encode(self.skip_ed_verify, serializer);}
                 }
                 
                 impl SseEncode for crate::api::storage::ApiHistoryPage {
@@ -1673,6 +2470,47 @@ crate::api::net::ApiNetErrorCode::Crypto => { 5 }
 crate::api::net::ApiNetErrorCode::ServerError => { 6 }
 crate::api::net::ApiNetErrorCode::Transport => { 7 }
  _ => { unimplemented!(""); }}, serializer);}
+                }
+                
+                impl SseEncode for crate::api::e2ee::ApiOpenedAccountSession {
+                    // Codec=Sse (Serialization based), see doc to use other codecs
+                    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {<u64>::sse_encode(self.session_handle, serializer);
+<u64>::sse_encode(self.account_epoch, serializer);}
+                }
+                
+                impl SseEncode for crate::api::e2ee::ApiOrdinaryBatchOutcome {
+                    // Codec=Sse (Serialization based), see doc to use other codecs
+                    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {<bool>::sse_encode(self.ok, serializer);
+<Option<String>>::sse_encode(self.body_json, serializer);
+<Option<String>>::sse_encode(self.error, serializer);}
+                }
+                
+                impl SseEncode for crate::api::e2ee::ApiOrdinaryDecryptJob {
+                    // Codec=Sse (Serialization based), see doc to use other codecs
+                    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {<crate::api::e2ee::ApiOrdinarySecretKeys>::sse_encode(self.own, serializer);
+<crate::api::e2ee::ApiOrdinaryPublicIdentity>::sse_encode(self.sender, serializer);
+<String>::sse_encode(self.packet, serializer);
+<i64>::sse_encode(self.chat, serializer);
+<i64>::sse_encode(self.from_user, serializer);
+<Option<i64>>::sse_encode(self.reply, serializer);
+<Option<i64>>::sse_encode(self.edit, serializer);
+<bool>::sse_encode(self.skip_ed_verify, serializer);}
+                }
+                
+                impl SseEncode for crate::api::e2ee::ApiOrdinaryPublicIdentity {
+                    // Codec=Sse (Serialization based), see doc to use other codecs
+                    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {<i64>::sse_encode(self.user_id, serializer);
+<String>::sse_encode(self.epoch, serializer);
+<String>::sse_encode(self.dh, serializer);
+<String>::sse_encode(self.ed, serializer);}
+                }
+                
+                impl SseEncode for crate::api::e2ee::ApiOrdinarySecretKeys {
+                    // Codec=Sse (Serialization based), see doc to use other codecs
+                    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {<i64>::sse_encode(self.user_id, serializer);
+<String>::sse_encode(self.epoch, serializer);
+<String>::sse_encode(self.dh_seed, serializer);
+<String>::sse_encode(self.ed_seed, serializer);}
                 }
                 
                 impl SseEncode for crate::api::storage::ApiScrollAnchor {
@@ -1781,10 +2619,22 @@ crate::api::net::ApiWsEventKind::Closed => { 3 }
         for item in self { <crate::api::storage::ApiChatRowInput>::sse_encode(item, serializer); }}
                 }
                 
+                impl SseEncode for Vec<crate::api::e2ee::ApiDrVisualWord> {
+                    // Codec=Sse (Serialization based), see doc to use other codecs
+                    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {<i32>::sse_encode(self.len() as _, serializer);
+        for item in self { <crate::api::e2ee::ApiDrVisualWord>::sse_encode(item, serializer); }}
+                }
+                
                 impl SseEncode for Vec<crate::api::storage::ApiDraftEntry> {
                     // Codec=Sse (Serialization based), see doc to use other codecs
                     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {<i32>::sse_encode(self.len() as _, serializer);
         for item in self { <crate::api::storage::ApiDraftEntry>::sse_encode(item, serializer); }}
+                }
+                
+                impl SseEncode for Vec<crate::api::e2ee::ApiFencedOrdinaryDecryptItem> {
+                    // Codec=Sse (Serialization based), see doc to use other codecs
+                    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {<i32>::sse_encode(self.len() as _, serializer);
+        for item in self { <crate::api::e2ee::ApiFencedOrdinaryDecryptItem>::sse_encode(item, serializer); }}
                 }
                 
                 impl SseEncode for Vec<crate::api::storage::ApiKvEntry> {
@@ -1803,6 +2653,24 @@ crate::api::net::ApiWsEventKind::Closed => { 3 }
                     // Codec=Sse (Serialization based), see doc to use other codecs
                     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {<i32>::sse_encode(self.len() as _, serializer);
         for item in self { <crate::api::storage::ApiMessageRow>::sse_encode(item, serializer); }}
+                }
+                
+                impl SseEncode for Vec<crate::api::e2ee::ApiOrdinaryBatchOutcome> {
+                    // Codec=Sse (Serialization based), see doc to use other codecs
+                    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {<i32>::sse_encode(self.len() as _, serializer);
+        for item in self { <crate::api::e2ee::ApiOrdinaryBatchOutcome>::sse_encode(item, serializer); }}
+                }
+                
+                impl SseEncode for Vec<crate::api::e2ee::ApiOrdinaryDecryptJob> {
+                    // Codec=Sse (Serialization based), see doc to use other codecs
+                    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {<i32>::sse_encode(self.len() as _, serializer);
+        for item in self { <crate::api::e2ee::ApiOrdinaryDecryptJob>::sse_encode(item, serializer); }}
+                }
+                
+                impl SseEncode for Vec<crate::api::e2ee::ApiOrdinarySecretKeys> {
+                    // Codec=Sse (Serialization based), see doc to use other codecs
+                    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {<i32>::sse_encode(self.len() as _, serializer);
+        for item in self { <crate::api::e2ee::ApiOrdinarySecretKeys>::sse_encode(item, serializer); }}
                 }
                 
                 impl SseEncode for Vec<crate::api::storage::ApiSearchHit> {

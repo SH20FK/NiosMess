@@ -7,6 +7,7 @@
 // ignore_for_file: argument_type_not_assignable
 
 import 'api/core.dart';
+import 'api/e2ee.dart';
 import 'api/net.dart';
 import 'api/storage.dart';
 import 'dart:async';
@@ -40,7 +41,27 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   ApiChatRowInput dco_decode_api_chat_row_input(dynamic raw);
 
   @protected
+  ApiDrDecryptOutcome dco_decode_api_dr_decrypt_outcome(dynamic raw);
+
+  @protected
+  ApiDrEncryptOutcome dco_decode_api_dr_encrypt_outcome(dynamic raw);
+
+  @protected
+  ApiDrVisualWord dco_decode_api_dr_visual_word(dynamic raw);
+
+  @protected
   ApiDraftEntry dco_decode_api_draft_entry(dynamic raw);
+
+  @protected
+  ApiE2eeError dco_decode_api_e_2_ee_error(dynamic raw);
+
+  @protected
+  ApiE2eeErrorCode dco_decode_api_e_2_ee_error_code(dynamic raw);
+
+  @protected
+  ApiFencedOrdinaryDecryptItem dco_decode_api_fenced_ordinary_decrypt_item(
+    dynamic raw,
+  );
 
   @protected
   ApiHistoryPage dco_decode_api_history_page(dynamic raw);
@@ -62,6 +83,23 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ApiNetErrorCode dco_decode_api_net_error_code(dynamic raw);
+
+  @protected
+  ApiOpenedAccountSession dco_decode_api_opened_account_session(dynamic raw);
+
+  @protected
+  ApiOrdinaryBatchOutcome dco_decode_api_ordinary_batch_outcome(dynamic raw);
+
+  @protected
+  ApiOrdinaryDecryptJob dco_decode_api_ordinary_decrypt_job(dynamic raw);
+
+  @protected
+  ApiOrdinaryPublicIdentity dco_decode_api_ordinary_public_identity(
+    dynamic raw,
+  );
+
+  @protected
+  ApiOrdinarySecretKeys dco_decode_api_ordinary_secret_keys(dynamic raw);
 
   @protected
   ApiScrollAnchor dco_decode_api_scroll_anchor(dynamic raw);
@@ -94,6 +132,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   ApiMessageRow dco_decode_box_autoadd_api_message_row(dynamic raw);
 
   @protected
+  ApiOrdinaryPublicIdentity dco_decode_box_autoadd_api_ordinary_public_identity(
+    dynamic raw,
+  );
+
+  @protected
+  ApiOrdinarySecretKeys dco_decode_box_autoadd_api_ordinary_secret_keys(
+    dynamic raw,
+  );
+
+  @protected
   ApiScrollAnchor dco_decode_box_autoadd_api_scroll_anchor(dynamic raw);
 
   @protected
@@ -124,7 +172,14 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<ApiChatRowInput> dco_decode_list_api_chat_row_input(dynamic raw);
 
   @protected
+  List<ApiDrVisualWord> dco_decode_list_api_dr_visual_word(dynamic raw);
+
+  @protected
   List<ApiDraftEntry> dco_decode_list_api_draft_entry(dynamic raw);
+
+  @protected
+  List<ApiFencedOrdinaryDecryptItem>
+  dco_decode_list_api_fenced_ordinary_decrypt_item(dynamic raw);
 
   @protected
   List<ApiKvEntry> dco_decode_list_api_kv_entry(dynamic raw);
@@ -136,6 +191,21 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<ApiMessageRow> dco_decode_list_api_message_row(dynamic raw);
+
+  @protected
+  List<ApiOrdinaryBatchOutcome> dco_decode_list_api_ordinary_batch_outcome(
+    dynamic raw,
+  );
+
+  @protected
+  List<ApiOrdinaryDecryptJob> dco_decode_list_api_ordinary_decrypt_job(
+    dynamic raw,
+  );
+
+  @protected
+  List<ApiOrdinarySecretKeys> dco_decode_list_api_ordinary_secret_keys(
+    dynamic raw,
+  );
 
   @protected
   List<ApiSearchHit> dco_decode_list_api_search_hit(dynamic raw);
@@ -206,7 +276,33 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   ApiChatRowInput sse_decode_api_chat_row_input(SseDeserializer deserializer);
 
   @protected
+  ApiDrDecryptOutcome sse_decode_api_dr_decrypt_outcome(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ApiDrEncryptOutcome sse_decode_api_dr_encrypt_outcome(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ApiDrVisualWord sse_decode_api_dr_visual_word(SseDeserializer deserializer);
+
+  @protected
   ApiDraftEntry sse_decode_api_draft_entry(SseDeserializer deserializer);
+
+  @protected
+  ApiE2eeError sse_decode_api_e_2_ee_error(SseDeserializer deserializer);
+
+  @protected
+  ApiE2eeErrorCode sse_decode_api_e_2_ee_error_code(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ApiFencedOrdinaryDecryptItem sse_decode_api_fenced_ordinary_decrypt_item(
+    SseDeserializer deserializer,
+  );
 
   @protected
   ApiHistoryPage sse_decode_api_history_page(SseDeserializer deserializer);
@@ -232,6 +328,31 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ApiNetErrorCode sse_decode_api_net_error_code(SseDeserializer deserializer);
+
+  @protected
+  ApiOpenedAccountSession sse_decode_api_opened_account_session(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ApiOrdinaryBatchOutcome sse_decode_api_ordinary_batch_outcome(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ApiOrdinaryDecryptJob sse_decode_api_ordinary_decrypt_job(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ApiOrdinaryPublicIdentity sse_decode_api_ordinary_public_identity(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ApiOrdinarySecretKeys sse_decode_api_ordinary_secret_keys(
+    SseDeserializer deserializer,
+  );
 
   @protected
   ApiScrollAnchor sse_decode_api_scroll_anchor(SseDeserializer deserializer);
@@ -266,6 +387,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ApiMessageRow sse_decode_box_autoadd_api_message_row(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ApiOrdinaryPublicIdentity sse_decode_box_autoadd_api_ordinary_public_identity(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ApiOrdinarySecretKeys sse_decode_box_autoadd_api_ordinary_secret_keys(
     SseDeserializer deserializer,
   );
 
@@ -306,7 +437,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  List<ApiDrVisualWord> sse_decode_list_api_dr_visual_word(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   List<ApiDraftEntry> sse_decode_list_api_draft_entry(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<ApiFencedOrdinaryDecryptItem>
+  sse_decode_list_api_fenced_ordinary_decrypt_item(
     SseDeserializer deserializer,
   );
 
@@ -320,6 +462,21 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<ApiMessageRow> sse_decode_list_api_message_row(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<ApiOrdinaryBatchOutcome> sse_decode_list_api_ordinary_batch_outcome(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<ApiOrdinaryDecryptJob> sse_decode_list_api_ordinary_decrypt_job(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<ApiOrdinarySecretKeys> sse_decode_list_api_ordinary_secret_keys(
     SseDeserializer deserializer,
   );
 
@@ -407,7 +564,40 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_api_dr_decrypt_outcome(
+    ApiDrDecryptOutcome self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_api_dr_encrypt_outcome(
+    ApiDrEncryptOutcome self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_api_dr_visual_word(
+    ApiDrVisualWord self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_api_draft_entry(ApiDraftEntry self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_api_e_2_ee_error(ApiE2eeError self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_api_e_2_ee_error_code(
+    ApiE2eeErrorCode self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_api_fenced_ordinary_decrypt_item(
+    ApiFencedOrdinaryDecryptItem self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_api_history_page(
@@ -439,6 +629,36 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_api_net_error_code(
     ApiNetErrorCode self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_api_opened_account_session(
+    ApiOpenedAccountSession self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_api_ordinary_batch_outcome(
+    ApiOrdinaryBatchOutcome self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_api_ordinary_decrypt_job(
+    ApiOrdinaryDecryptJob self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_api_ordinary_public_identity(
+    ApiOrdinaryPublicIdentity self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_api_ordinary_secret_keys(
+    ApiOrdinarySecretKeys self,
     SseSerializer serializer,
   );
 
@@ -494,6 +714,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_api_ordinary_public_identity(
+    ApiOrdinaryPublicIdentity self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_api_ordinary_secret_keys(
+    ApiOrdinarySecretKeys self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_api_scroll_anchor(
     ApiScrollAnchor self,
     SseSerializer serializer,
@@ -539,8 +771,20 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_api_dr_visual_word(
+    List<ApiDrVisualWord> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_api_draft_entry(
     List<ApiDraftEntry> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_api_fenced_ordinary_decrypt_item(
+    List<ApiFencedOrdinaryDecryptItem> self,
     SseSerializer serializer,
   );
 
@@ -559,6 +803,24 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_api_message_row(
     List<ApiMessageRow> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_api_ordinary_batch_outcome(
+    List<ApiOrdinaryBatchOutcome> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_api_ordinary_decrypt_job(
+    List<ApiOrdinaryDecryptJob> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_api_ordinary_secret_keys(
+    List<ApiOrdinarySecretKeys> self,
     SseSerializer serializer,
   );
 

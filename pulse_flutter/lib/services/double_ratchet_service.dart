@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:cryptography/cryptography.dart';
 import 'package:flutter/foundation.dart';
+import 'package:nios_core_ffi/nios_core_ffi.dart';
 
 class DRHeader {
   final String dh;
@@ -300,18 +301,66 @@ class DoubleRatchetService {
     session.chnKsx = r.newChain;
   }
 
+  Future<void> _applyStateFromJson(
+    DoubleRatchetSession session,
+    String sessionJson,
+  ) async {
+    final next = await DoubleRatchetSession.fromJson(
+      jsonDecode(sessionJson) as Map<String, dynamic>,
+    );
+    session.ratKey = next.ratKey;
+    session.dhsSeed = next.dhsSeed;
+    session.dhrKeyBytes = next.dhrKeyBytes;
+    session.chnKsx = next.chnKsx;
+    session.chnKrx = next.chnKrx;
+    session.numSnt = next.numSnt;
+    session.numRcv = next.numRcv;
+    session.prvNum = next.prvNum;
+    session.skipKs = next.skipKs;
+    session.keyVal = next.keyVal;
+    session.prvKey = next.prvKey;
+    if (next.peerStaticEd.isNotEmpty) session.peerStaticEd = next.peerStaticEd;
+    if (next.peerStaticDh.isNotEmpty) session.peerStaticDh = next.peerStaticDh;
+  }
+
   Future<({String headerB64, List<int> ciphertext})> encrypt({
     required DoubleRatchetSession session,
     required String plaintext,
     required String messageType,
     String? fileName,
     String? fileData,
+    NiosE2eeSession? rustSession,
   }) async {
     if (session.chnKsx == null) {
       throw StateError('No sending chain key available');
     }
     if (session.dhsSeed == null) {
       throw StateError('No DH private key');
+    }
+    if (NiosE2ee.isSupported) {
+      try {
+        final sessionJson = jsonEncode(await session.toJson());
+        final out = rustSession != null
+            ? NiosE2ee.fencedDrEncrypt(
+                session: rustSession,
+                sessionJson: sessionJson,
+                plaintext: plaintext,
+                messageType: messageType,
+                fileName: fileName,
+                fileData: fileData,
+              )
+            : NiosE2ee.drEncrypt(
+                sessionJson: sessionJson,
+                plaintext: plaintext,
+                messageType: messageType,
+                fileName: fileName,
+                fileData: fileData,
+              );
+        await _applyStateFromJson(session, out.sessionJson);
+        return (headerB64: out.headerB64, ciphertext: out.ciphertext);
+      } on NiosE2eeException catch (e) {
+        throw StateError(e.message);
+      }
     }
 
     final ckResult = await kdfck(session.chnKsx!);
@@ -360,11 +409,13 @@ class DoubleRatchetService {
     required DoubleRatchetSession session,
     required String headerB64,
     required List<int> ciphertext,
+    NiosE2eeSession? rustSession,
   }) async {
     final metadata = await decryptMessageMetadata(
       session: session,
       headerB64: headerB64,
       ciphertext: ciphertext,
+      rustSession: rustSession,
     );
     return metadata?.displayText;
   }
@@ -375,7 +426,39 @@ class DoubleRatchetService {
     required DoubleRatchetSession session,
     required String headerB64,
     required List<int> ciphertext,
+    NiosE2eeSession? rustSession,
   }) async {
+    if (NiosE2ee.isSupported) {
+      try {
+        final sessionJson = jsonEncode(await session.toJson());
+        final out = rustSession != null
+            ? NiosE2ee.fencedDrDecryptMetadata(
+                session: rustSession,
+                sessionJson: sessionJson,
+                headerB64: headerB64,
+                ciphertext: ciphertext,
+              )
+            : NiosE2ee.drDecryptMetadata(
+                sessionJson: sessionJson,
+                headerB64: headerB64,
+                ciphertext: ciphertext,
+              );
+        if (!out.found) return null;
+        await _applyStateFromJson(session, out.sessionJson);
+        return DRMetadata(
+          type: out.msgType ?? 'txt',
+          content: out.content ?? '',
+          fileName: out.fileName,
+          fileData: out.fileData,
+        );
+      } on NiosE2eeException catch (e) {
+        if (e.code == NiosE2eeErrorCode.sessionRevoked) {
+          throw StateError(e.message);
+        }
+        debugPrint('[DoubleRatchet] Rust decrypt failed: $e');
+        return null;
+      }
+    }
     final headerBytes = base64Decode(headerB64);
     final header = DRHeader.fromJson(
       jsonDecode(utf8.decode(headerBytes)) as Map<String, dynamic>,
@@ -468,6 +551,16 @@ class DoubleRatchetService {
     required SimplePublicKey theirStaticPublic,
     required String peerStaticEdB64,
   }) async {
+    if (NiosE2ee.isSupported) {
+      final raw = NiosE2ee.drInitiateSession(
+        ourStaticSeed: ourStaticSeed,
+        theirStaticPublic: theirStaticPublic.bytes,
+        peerStaticEdB64: peerStaticEdB64,
+      );
+      return DoubleRatchetSession.fromJson(
+        jsonDecode(raw) as Map<String, dynamic>,
+      );
+    }
     final ourStatic = await _x25519.newKeyPairFromSeed(ourStaticSeed);
     final ourStaticPub = await ourStatic.extractPublicKey();
 
@@ -515,6 +608,17 @@ class DoubleRatchetService {
     required SimplePublicKey theirEphemeralPublic,
     required String peerStaticEdB64,
   }) async {
+    if (NiosE2ee.isSupported) {
+      final raw = NiosE2ee.drRespondSession(
+        ourStaticSeed: ourStaticSeed,
+        theirStaticPublic: theirStaticPublic.bytes,
+        theirEphemeralPublic: theirEphemeralPublic.bytes,
+        peerStaticEdB64: peerStaticEdB64,
+      );
+      return DoubleRatchetSession.fromJson(
+        jsonDecode(raw) as Map<String, dynamic>,
+      );
+    }
     final ourStatic = await _x25519.newKeyPairFromSeed(ourStaticSeed);
     final ourStaticPub = await ourStatic.extractPublicKey();
 
@@ -571,6 +675,16 @@ class DoubleRatchetService {
     if (pendingSession.dhsSeed == null) {
       throw StateError('No DH private key in pending session');
     }
+    if (NiosE2ee.isSupported) {
+      final raw = NiosE2ee.drCompleteHandshake(
+        pendingSessionJson: jsonEncode(await pendingSession.toJson()),
+        theirEphemeralPublic: theirEphemeralPublic.bytes,
+        peerStaticEdB64: peerStaticEdB64,
+      );
+      return DoubleRatchetSession.fromJson(
+        jsonDecode(raw) as Map<String, dynamic>,
+      );
+    }
     final dhs = await _restoreDhs(pendingSession.dhsSeed!);
     final dhOut = await _x25519.sharedSecretKey(
       keyPair: dhs,
@@ -596,6 +710,12 @@ class DoubleRatchetService {
   Future<List<({String word, String color})>> getVisualWords(
     SecretKey keyVal,
   ) async {
+    if (NiosE2ee.isSupported) {
+      final words = NiosE2ee.drVisualWords(await keyVal.extractBytes());
+      return words
+          .map((w) => (word: w.word, color: w.color))
+          .toList(growable: false);
+    }
     final sha256 = Sha256();
     final hash = await sha256.hash(await keyVal.extractBytes());
     final hashBytes = hash.bytes;
