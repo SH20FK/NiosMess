@@ -7,6 +7,8 @@ import android.app.PendingIntent
 import android.app.Person
 import android.app.RemoteInput
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.drawable.Icon
 import android.os.Build
@@ -14,14 +16,20 @@ import android.util.Log
 import com.google.firebase.messaging.RemoteMessage
 import io.flutter.plugins.firebase.messaging.FlutterFirebaseMessagingService
 import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
 import java.util.Locale
 
 /**
  * Native FCM receiver that handles background data-only pushes directly inside
  * `libnios_core.so` via [NiosCoreJni] without starting a Dart VM.
  *
- * When the Flutter UI is attached in foreground (or `libnios_core.so` cannot be
- * loaded), delegates seamlessly to [FlutterFirebaseMessagingService].
+ * Supports:
+ * - Ordinary E2EE local decryption (while Double Ratchet stays redacted)
+ * - Android 12-16 `Notification.CallStyle` with native status-bar chip & actions
+ * - Android 11+ Bubbles API (`BubbleMetadata`)
+ * - Native Inline Reply (`RemoteInput`) + Mark as Read
+ * - Inline photo thumbnail preview in the notification shade for ordinary chats
  */
 class NiosFirebaseMessagingService : FlutterFirebaseMessagingService() {
     companion object {
@@ -54,6 +62,15 @@ class NiosFirebaseMessagingService : FlutterFirebaseMessagingService() {
                 val chatId = remoteMessage.data["chat_id"]?.toLongOrNull()
                     ?: remoteMessage.data["chatId"]?.toLongOrNull()
                     ?: 0L
+                val isSecret = decision.optBoolean("is_secret", false)
+                val isCall = decision.optBoolean("is_call", false)
+                val imageUrl = if (!isCall && !isSecret) {
+                    remoteMessage.data["thumbnail_url"]
+                        ?: remoteMessage.data["image_url"]
+                        ?: remoteMessage.data["media_preview_url"]
+                } else {
+                    null
+                }
                 showNativeNotification(
                     channelId = decision.optString("channel_id", "niosmess_messages"),
                     notificationId = decision.optInt("notification_id", 1001),
@@ -61,8 +78,9 @@ class NiosFirebaseMessagingService : FlutterFirebaseMessagingService() {
                     body = decision.optString("body", ""),
                     route = decision.optString("route", "/main/chats"),
                     chatId = chatId,
-                    isCall = decision.optBoolean("is_call", false),
-                    isSecret = decision.optBoolean("is_secret", false),
+                    isCall = isCall,
+                    isSecret = isSecret,
+                    imageUrl = imageUrl,
                 )
                 return
             }
@@ -79,6 +97,37 @@ class NiosFirebaseMessagingService : FlutterFirebaseMessagingService() {
         }
     }
 
+    private fun fetchThumbnailBitmap(urlString: String?): Bitmap? {
+        if (urlString.isNullOrBlank()) return null
+        if (!urlString.startsWith("https://", ignoreCase = true)) return null
+        return try {
+            val conn = (URL(urlString).openConnection() as HttpURLConnection).apply {
+                connectTimeout = 2000
+                readTimeout = 2500
+                instanceFollowRedirects = true
+            }
+            conn.inputStream.use { stream ->
+                val raw = BitmapFactory.decodeStream(stream) ?: return null
+                val maxSide = 512
+                if (raw.width <= maxSide && raw.height <= maxSide) {
+                    raw
+                } else {
+                    val scale = maxSide.toFloat() / maxOf(raw.width, raw.height).toFloat()
+                    val scaled = Bitmap.createScaledBitmap(
+                        raw,
+                        (raw.width * scale).toInt().coerceAtLeast(1),
+                        (raw.height * scale).toInt().coerceAtLeast(1),
+                        true,
+                    )
+                    raw.recycle()
+                    scaled
+                }
+            }
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
     private fun showNativeNotification(
         channelId: String,
         notificationId: Int,
@@ -88,16 +137,14 @@ class NiosFirebaseMessagingService : FlutterFirebaseMessagingService() {
         chatId: Long,
         isCall: Boolean,
         isSecret: Boolean,
+        imageUrl: String?,
     ) {
         val manager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val importance = if (isCall) {
-                NotificationManager.IMPORTANCE_HIGH
-            } else {
-                NotificationManager.IMPORTANCE_HIGH
-            }
             val channelName = if (isCall) "NiosMess Calls" else "NiosMess Messages"
-            manager.createNotificationChannel(NotificationChannel(channelId, channelName, importance))
+            manager.createNotificationChannel(
+                NotificationChannel(channelId, channelName, NotificationManager.IMPORTANCE_HIGH),
+            )
         }
 
         val launchIntent = Intent(this, MainActivity::class.java).apply {
@@ -127,13 +174,58 @@ class NiosFirebaseMessagingService : FlutterFirebaseMessagingService() {
             .setAutoCancel(true)
             .setCategory(if (isCall) Notification.CATEGORY_CALL else Notification.CATEGORY_MESSAGE)
 
-        if (!isCall && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            val me = Person.Builder().setName("NiosMess").build()
-            val sender = Person.Builder().setName(title).build()
-            val style = Notification.MessagingStyle(me)
-                .setConversationTitle(title)
-                .addMessage(body, System.currentTimeMillis(), sender)
-            builder.setStyle(style)
+        // Android 12-16 native CallStyle (renders system call chip in status bar + colored Accept/Decline pills)
+        if (isCall && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val caller = Person.Builder()
+                .setName(title)
+                .setImportant(true)
+                .build()
+            val answerIntent = Intent(this, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                putExtra("nios_route", route)
+                putExtra("nios_call_action", "accept")
+            }
+            val answerPending = PendingIntent.getActivity(
+                this,
+                notificationId xor 0x4001,
+                answerIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+            val declineIntent = Intent(this, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                putExtra("nios_route", route)
+                putExtra("nios_call_action", "decline")
+            }
+            val declinePending = PendingIntent.getActivity(
+                this,
+                notificationId xor 0x4002,
+                declineIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+            builder
+                .setStyle(Notification.CallStyle.forIncomingCall(caller, declinePending, answerPending))
+                .setOngoing(true)
+                .setFullScreenIntent(pending, true)
+                .setTimeoutAfter(60_000L)
+        } else if (!isCall) {
+            val previewBitmap = fetchThumbnailBitmap(imageUrl)
+            if (previewBitmap != null) {
+                builder
+                    .setLargeIcon(previewBitmap)
+                    .setStyle(
+                        Notification.BigPictureStyle()
+                            .bigPicture(previewBitmap)
+                            .bigLargeIcon(null as Bitmap?)
+                            .setSummaryText(body),
+                    )
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                val me = Person.Builder().setName("NiosMess").build()
+                val sender = Person.Builder().setName(title).build()
+                val style = Notification.MessagingStyle(me)
+                    .setConversationTitle(title)
+                    .addMessage(body, System.currentTimeMillis(), sender)
+                builder.setStyle(style)
+            }
         }
 
         // Android 11+ Bubbles API for ordinary conversations (links to ShortcutManager chat_$chatId)

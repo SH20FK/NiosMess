@@ -204,6 +204,32 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar>
     if (mounted) setState(fn);
   }
 
+  /// Wraps the current non-empty selection in [controller] with [prefix]/[suffix]
+  /// (e.g. `||` for spoiler, `**` for bold, `*` for italic, `` ` `` for code).
+  static bool wrapSelectedText(
+    TextEditingController controller,
+    String prefix,
+    String suffix,
+  ) {
+    final TextSelection sel = controller.selection;
+    if (!sel.isValid || sel.isCollapsed) return false;
+    final String text = controller.text;
+    final int start = sel.start.clamp(0, text.length);
+    final int end = sel.end.clamp(0, text.length);
+    if (start >= end) return false;
+    final String selected = text.substring(start, end);
+    final String next =
+        '${text.substring(0, start)}$prefix$selected$suffix${text.substring(end)}';
+    controller.value = TextEditingValue(
+      text: next,
+      selection: TextSelection(
+        baseOffset: start + prefix.length,
+        extentOffset: end + prefix.length,
+      ),
+    );
+    return true;
+  }
+
   /// Handles rich content pasted from Android Gboard / Samsung Keyboard /
   /// system clipboard (GIFs, stickers, images) via `ContentInsertionConfiguration`.
   Future<void> _handleInsertedContent(KeyboardInsertedContent content) async {
@@ -763,6 +789,81 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar>
                                                 onContentInserted:
                                                     _handleInsertedContent,
                                               ),
+                                          contextMenuBuilder:
+                                              (
+                                                BuildContext ctx,
+                                                EditableTextState editableState,
+                                              ) {
+                                                final List<
+                                                  ContextMenuButtonItem
+                                                >
+                                                items = List.of(
+                                                  editableState
+                                                      .contextMenuButtonItems,
+                                                );
+                                                final TextSelection sel =
+                                                    widget
+                                                        .inputController
+                                                        .selection;
+                                                if (sel.isValid &&
+                                                    !sel.isCollapsed) {
+                                                  final bool isRu = ctx
+                                                      .l10n
+                                                      .localeName
+                                                      .startsWith('ru');
+                                                  void addFmt(
+                                                    String label,
+                                                    String marker,
+                                                  ) {
+                                                    items.add(
+                                                      ContextMenuButtonItem(
+                                                        label: label,
+                                                        onPressed: () {
+                                                          if (_ChatInputBarState
+                                                              .wrapSelectedText(
+                                                                widget
+                                                                    .inputController,
+                                                                marker,
+                                                                marker,
+                                                              )) {
+                                                            if (widget
+                                                                .hapticsEnabled) {
+                                                              HapticService
+                                                                  .selection();
+                                                            }
+                                                          }
+                                                          editableState
+                                                              .hideToolbar();
+                                                        },
+                                                      ),
+                                                    );
+                                                  }
+
+                                                  addFmt(
+                                                    isRu
+                                                        ? 'Спойлер'
+                                                        : 'Spoiler',
+                                                    '||',
+                                                  );
+                                                  addFmt(
+                                                    isRu ? 'Жирный' : 'Bold',
+                                                    '**',
+                                                  );
+                                                  addFmt(
+                                                    isRu ? 'Курсив' : 'Italic',
+                                                    '*',
+                                                  );
+                                                  addFmt(
+                                                    isRu ? 'Код' : 'Code',
+                                                    '`',
+                                                  );
+                                                }
+                                                return AdaptiveTextSelectionToolbar.buttonItems(
+                                                  anchors: editableState
+                                                      .contextMenuAnchors,
+                                                  buttonItems: items,
+                                                );
+                                              },
                                           textInputAction: widget.sendOnEnter
                                               ? TextInputAction.send
                                               : TextInputAction.newline,

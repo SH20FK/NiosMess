@@ -3,6 +3,7 @@ import 'package:pulse_flutter/core/localization/l10n.dart';
 import 'package:pulse_flutter/core/modal/app_modal.dart';
 import 'package:pulse_flutter/core/theme/app_colors.dart';
 import 'package:pulse_flutter/core/theme/expressive_tokens.dart';
+import 'package:pulse_flutter/core/utils/haptic_service.dart';
 import 'package:pulse_flutter/models/api/chat_summary_model.dart';
 import 'package:pulse_flutter/models/chat_productivity.dart';
 import 'package:pulse_flutter/widgets/chat/custom_emoji_text.dart';
@@ -28,6 +29,7 @@ class ChatActionDescriptor {
     required this.icon,
     this.enabled = true,
     this.isDestructive = false,
+    this.isActive = false,
   });
 
   final ChatActionResult result;
@@ -35,13 +37,22 @@ class ChatActionDescriptor {
   final IconData icon;
   final bool enabled;
   final bool isDestructive;
+  final bool isActive;
 }
 
 /// Unified Material 3 Expressive context actions modal for chats.
-/// Strictly delegates presentation to [AppModal.showActions], providing
-/// a consistent content contract across mobile sheets and desktop dialogs.
+/// Replaces the legacy 7-row vertical list with a compact M3E Quick-Action
+/// tile strip (Pin / Mute / Archive / Folder) + clean secondary list +
+/// separated destructive action.
 class ChatActionsModal {
   ChatActionsModal._();
+
+  static const Set<ChatActionResult> _quickTileActions = <ChatActionResult>{
+    ChatActionResult.togglePin,
+    ChatActionResult.toggleMute,
+    ChatActionResult.toggleArchive,
+    ChatActionResult.addToFolder,
+  };
 
   /// The sheet a long press opens (a centred dialog on wide windows). A right
   /// click gets a menu at the cursor instead; the inbox screen owns that one.
@@ -68,11 +79,8 @@ class ChatActionsModal {
         ? type
         : '${context.l10n.chatListUnreadCount(chat.unreadCount)} • $type';
 
-    // AppModal already insets the content by 16dp: the header adds none, so the
-    // avatar starts at x=16 and the name at 16 + 44 + 12 = x=72 — the same line
-    // as the action labels.
     final Widget header = Padding(
-      padding: const EdgeInsets.symmetric(vertical: 12),
+      padding: const EdgeInsets.symmetric(vertical: 10),
       child: Row(
         children: <Widget>[
           PulseAvatar(
@@ -91,7 +99,7 @@ class ChatActionsModal {
                 Text(
                   chat.name,
                   style: textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w600,
+                    fontWeight: FontWeight.w700,
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -110,8 +118,10 @@ class ChatActionsModal {
           ),
           IconButton.filledTonal(
             key: const ValueKey<ChatActionResult>(ChatActionResult.preview),
-            onPressed: () =>
-                Navigator.of(context).pop(ChatActionResult.preview),
+            onPressed: () {
+              HapticService.tap();
+              Navigator.of(context).pop(ChatActionResult.preview);
+            },
             icon: const Icon(Icons.visibility_outlined, size: 20),
             tooltip: context.l10n.localeName.startsWith('ru')
                 ? 'Предпросмотр без прочтения'
@@ -127,30 +137,86 @@ class ChatActionsModal {
       isMuted: isMuted,
     );
 
-    final List<Widget> actions = <Widget>[
-      for (final ChatActionDescriptor descriptor in all)
-        if (!descriptor.isDestructive)
-          _ChatActionRow(
-            key: ValueKey<ChatActionResult>(descriptor.result),
-            descriptor: descriptor,
-            onSelected: () => Navigator.of(context).pop(descriptor.result),
-          ),
-    ];
+    final List<ChatActionDescriptor> quickDescriptors = all
+        .where(
+          (ChatActionDescriptor d) =>
+              !d.isDestructive && _quickTileActions.contains(d.result),
+        )
+        .toList(growable: false);
+
+    final List<ChatActionDescriptor> listDescriptors = all
+        .where(
+          (ChatActionDescriptor d) =>
+              !d.isDestructive && !_quickTileActions.contains(d.result),
+        )
+        .toList(growable: false);
+
+    final ChatActionDescriptor destructiveDescriptor = all.last;
+
+    final Widget quickStrip = Padding(
+      padding: const EdgeInsets.only(top: 4, bottom: 10),
+      child: Row(
+        children: <Widget>[
+          for (int i = 0; i < quickDescriptors.length; i++) ...<Widget>[
+            if (i > 0) const SizedBox(width: 8),
+            Expanded(
+              child: _ChatQuickActionTile(
+                key: ValueKey<ChatActionResult>(quickDescriptors[i].result),
+                descriptor: quickDescriptors[i],
+                onSelected: () {
+                  HapticService.tap();
+                  Navigator.of(context).pop(quickDescriptors[i].result);
+                },
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+
+    final Widget secondaryCard = DecoratedBox(
+      decoration: ShapeDecoration(
+        color: scheme.surfaceContainerHigh,
+        shape: RoundedSuperellipseBorder(
+          borderRadius: BorderRadius.circular(20),
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 4),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            for (final ChatActionDescriptor descriptor in listDescriptors)
+              _ChatActionRow(
+                key: ValueKey<ChatActionResult>(descriptor.result),
+                descriptor: descriptor,
+                onSelected: () {
+                  HapticService.tap();
+                  Navigator.of(context).pop(descriptor.result);
+                },
+              ),
+          ],
+        ),
+      ),
+    );
 
     final Widget destructiveTile = _ChatActionRow(
-      descriptor: all.last,
-      onSelected: () => Navigator.of(context).pop(ChatActionResult.leave),
+      key: ValueKey<ChatActionResult>(destructiveDescriptor.result),
+      descriptor: destructiveDescriptor,
+      onSelected: () {
+        HapticService.destructive();
+        Navigator.of(context).pop(ChatActionResult.leave);
+      },
     );
 
     return AppModal.showActions<ChatActionResult>(
       context: context,
       header: header,
       actions: <Widget>[
-        ...actions,
-        // Separates the safe actions from the destructive one without a second
-        // container: 1dp outline at 22%, inset 12 to align with the labels.
+        if (quickDescriptors.isNotEmpty) quickStrip,
+        if (listDescriptors.isNotEmpty) secondaryCard,
         Padding(
-          padding: const EdgeInsets.symmetric(vertical: 4),
+          padding: const EdgeInsets.symmetric(vertical: 6),
           child: Divider(
             height: 1,
             thickness: 1,
@@ -166,11 +232,6 @@ class ChatActionsModal {
 
   /// Actions of [chat] in menu order, the destructive one last. The sheet and
   /// the cursor menu list the same rows.
-  ///
-  /// The first row stays in the list even when there is nothing to read or
-  /// to mark: it renders disabled instead of being filtered out, so the rows
-  /// below it keep their place. Pin, archive and "mark unread" exist only for
-  /// a chat whose inbox state the server keeps.
   static List<ChatActionDescriptor> actionsFor(
     BuildContext context, {
     required ApiChatSummary chat,
@@ -190,15 +251,14 @@ class ChatActionsModal {
             : Icons.done_all_rounded,
         enabled: canMarkUnread || chat.hasUnread,
       ),
-      // Pinning an archived chat would pull it out of the archive: the
-      // archive offers the way back instead.
       if (chat.hasInboxState && !chat.isArchived)
         ChatActionDescriptor(
           result: ChatActionResult.togglePin,
           label: chat.isPinned ? l10n.inboxUnpin : l10n.inboxPin,
           icon: chat.isPinned
-              ? Icons.push_pin_outlined
-              : Icons.push_pin_rounded,
+              ? Icons.push_pin_rounded
+              : Icons.push_pin_outlined,
+          isActive: chat.isPinned,
         ),
       ChatActionDescriptor(
         result: ChatActionResult.toggleMute,
@@ -207,7 +267,8 @@ class ChatActionsModal {
             : l10n.profileMuteNotifications,
         icon: isMuted
             ? Icons.notifications_active_rounded
-            : Icons.notifications_off_rounded,
+            : Icons.notifications_off_outlined,
+        isActive: isMuted,
       ),
       if (chat.hasInboxState)
         ChatActionDescriptor(
@@ -216,13 +277,13 @@ class ChatActionsModal {
           icon: chat.isArchived
               ? Icons.unarchive_outlined
               : Icons.archive_outlined,
+          isActive: chat.isArchived,
         ),
       ChatActionDescriptor(
         result: ChatActionResult.addToFolder,
         label: l10n.inboxAddToFolder,
         icon: Icons.folder_outlined,
       ),
-      // Starts multi-select with this chat already picked.
       ChatActionDescriptor(
         result: ChatActionResult.select,
         label: l10n.inboxSelect,
@@ -239,9 +300,6 @@ class ChatActionsModal {
 
   /// Folder picker for one chat. Returns the folder whose own list the chat
   /// is added to or taken out of.
-  ///
-  /// A folder that takes the chat by a type rule is listed checked and
-  /// disabled: the rule puts the chat there, not the list.
   static Future<ChatFolder?> pickFolder(
     BuildContext context, {
     required ApiChatSummary chat,
@@ -287,6 +345,87 @@ class ChatActionsModal {
   }
 }
 
+/// Compact M3E tonal quick-action tile used in the top strip of [ChatActionsModal].
+class _ChatQuickActionTile extends StatelessWidget {
+  const _ChatQuickActionTile({
+    required this.descriptor,
+    required this.onSelected,
+    super.key,
+  });
+
+  final ChatActionDescriptor descriptor;
+  final VoidCallback onSelected;
+
+  String _shortLabel(BuildContext context) {
+    final bool isRu = context.l10n.localeName.startsWith('ru');
+    return switch (descriptor.result) {
+      ChatActionResult.toggleMute =>
+        descriptor.isActive
+            ? (isRu ? 'Вкл. звук' : 'Unmute')
+            : (isRu ? 'Без звука' : 'Mute'),
+      ChatActionResult.togglePin =>
+        descriptor.isActive
+            ? (isRu ? 'Открепить' : 'Unpin')
+            : (isRu ? 'Закрепить' : 'Pin'),
+      ChatActionResult.toggleArchive =>
+        descriptor.isActive
+            ? (isRu ? 'Из архива' : 'Unarchive')
+            : (isRu ? 'Архив' : 'Archive'),
+      ChatActionResult.addToFolder => isRu ? 'В папку' : 'Folder',
+      _ => descriptor.label,
+    };
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final TextTheme textTheme = Theme.of(context).textTheme;
+    final Color bg = descriptor.isActive
+        ? scheme.primaryContainer
+        : scheme.surfaceContainerHigh;
+    final Color fg = descriptor.isActive
+        ? scheme.onPrimaryContainer
+        : scheme.onSurface;
+
+    return Semantics(
+      button: true,
+      label: descriptor.label,
+      child: Material(
+        color: bg,
+        shape: AppShape.controlBorder(),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          customBorder: AppShape.controlBorder(),
+          onTap: descriptor.enabled ? onSelected : null,
+          child: SizedBox(
+            height: 68,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: <Widget>[
+                  Icon(descriptor.icon, size: 22, color: fg),
+                  const SizedBox(height: 5),
+                  Text(
+                    _shortLabel(context),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: textTheme.labelSmall?.copyWith(
+                      color: fg,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// One 48dp menu row: `labelLarge` copy, 20dp leading glyph, [AppShape.control]
 /// corners, a press layer instead of fills. Destructive rows are error-tinted
 /// only — no error container and no outline.
@@ -300,9 +439,6 @@ class _ChatActionRow extends StatelessWidget {
 
   final ChatActionDescriptor descriptor;
   final VoidCallback onSelected;
-
-  /// Shown instead of the plain label, in the same style: a folder title may
-  /// carry custom emoji.
   final Widget? title;
 
   @override
@@ -316,7 +452,6 @@ class _ChatActionRow extends StatelessWidget {
     final Color foreground = descriptor.enabled
         ? accent
         : accent.withValues(alpha: 0.38);
-    // One typeface for every row: labelLarge everywhere.
     final TextStyle labelStyle = (textTheme.labelLarge ?? const TextStyle())
         .copyWith(color: foreground);
     final Widget? title = this.title;

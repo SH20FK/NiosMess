@@ -24,6 +24,8 @@ import android.view.Surface
 import android.view.SurfaceView
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowInsets
+import android.view.WindowInsetsAnimation
 import android.view.WindowManager
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -32,6 +34,8 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterFragmentActivity() {
     private var bluetoothMesh: BluetoothMeshPlugin? = null
     private var displayListener: DisplayManager.DisplayListener? = null
+    private var systemMethodChannel: MethodChannel? = null
+    private var screenCaptureCallback: Any? = null
     private var explicitSecureFlag: Boolean = false
     private var privacyBlurInRecents: Boolean = false
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
@@ -85,7 +89,9 @@ class MainActivity : FlutterFragmentActivity() {
             }
         }
 
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, SYSTEM_CHANNEL).setMethodCallHandler { call, result ->
+        val sysChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, SYSTEM_CHANNEL)
+        systemMethodChannel = sysChannel
+        sysChannel.setMethodCallHandler { call, result ->
             when (call.method) {
                 "getPurchaseDeviceHash" -> {
                     val id = Settings.Secure.getString(contentResolver, Settings.Secure.ANDROID_ID)
@@ -500,6 +506,16 @@ class MainActivity : FlutterFragmentActivity() {
         enableHighRefreshRate()
     }
 
+    override fun onStart() {
+        super.onStart()
+        registerScreenCaptureDetection()
+    }
+
+    override fun onStop() {
+        unregisterScreenCaptureDetection()
+        super.onStop()
+    }
+
     override fun onPause() {
         if (privacyBlurInRecents && Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
             window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
@@ -511,6 +527,18 @@ class MainActivity : FlutterFragmentActivity() {
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 window.setDecorFitsSystemWindows(false)
+                // Synchronizes Flutter's MediaQuery.viewInsets.bottom frame-by-frame
+                // with the system IME keyboard slide animation at 60-120Hz+.
+                window.decorView.setWindowInsetsAnimationCallback(
+                    object : WindowInsetsAnimation.Callback(DISPATCH_MODE_CONTINUE_ON_SUBTREE) {
+                        override fun onProgress(
+                            insets: WindowInsets,
+                            runningAnimations: MutableList<WindowInsetsAnimation>,
+                        ): WindowInsets {
+                            return insets
+                        }
+                    },
+                )
             }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 window.isNavigationBarContrastEnforced = false
@@ -542,6 +570,32 @@ class MainActivity : FlutterFragmentActivity() {
         } else if (!enabled && !explicitSecureFlag) {
             window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
         }
+    }
+
+    private fun registerScreenCaptureDetection() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return
+        if (screenCaptureCallback != null) return
+        try {
+            val cb = android.app.Activity.ScreenCaptureCallback {
+                runOnUiThread {
+                    systemMethodChannel?.invokeMethod(
+                        "onScreenshotDetected",
+                        mapOf("timestamp" to System.currentTimeMillis()),
+                    )
+                }
+            }
+            registerScreenCaptureCallback(mainExecutor, cb)
+            screenCaptureCallback = cb
+        } catch (_: Throwable) {}
+    }
+
+    private fun unregisterScreenCaptureDetection() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return
+        val cb = screenCaptureCallback as? android.app.Activity.ScreenCaptureCallback ?: return
+        screenCaptureCallback = null
+        try {
+            unregisterScreenCaptureCallback(cb)
+        } catch (_: Throwable) {}
     }
 
     private fun performNativeHaptic(type: String): Boolean {

@@ -94,7 +94,7 @@ void main() {
 
     for (final String text in <String>[
       'Отметить прочитанным',
-      'Отключить уведомления',
+      'Выбрать',
       'Удалить',
     ]) {
       final Finder row = find
@@ -134,16 +134,24 @@ void main() {
     expect(divider.endIndent, 12);
     expect(divider.color, scheme.outlineVariant.withValues(alpha: 0.22));
 
-    // The divider sits between the mute row and the destructive row.
+    // The divider sits between the quick-action strip / safe rows and delete.
     final double dividerY = tester.getCenter(find.byType(Divider)).dy;
     expect(
       dividerY,
-      greaterThan(tester.getCenter(find.text('Отключить уведомления')).dy),
+      greaterThan(
+        tester
+            .getCenter(
+              find.byKey(
+                const ValueKey<ChatActionResult>(ChatActionResult.toggleMute),
+              ),
+            )
+            .dy,
+      ),
     );
     expect(dividerY, lessThan(tester.getCenter(find.text('Удалить')).dy));
   });
 
-  testWidgets('folder and select rows are safe actions above the divider', (
+  testWidgets('folder quick tile and select row are safe actions above the divider', (
     WidgetTester tester,
   ) async {
     await tester.pumpWidget(_app(_opener(unreadCount: 1)));
@@ -151,15 +159,18 @@ void main() {
     await tester.pumpAndSettle();
 
     final double dividerY = tester.getCenter(find.byType(Divider)).dy;
-    for (final ChatActionResult result in <ChatActionResult>[
-      ChatActionResult.addToFolder,
-      ChatActionResult.select,
-    ]) {
-      final Finder row = find.byKey(ValueKey<ChatActionResult>(result));
-      expect(row, findsOneWidget, reason: '$result');
-      expect(tester.getSize(row).height, 48, reason: '$result');
-      expect(tester.getCenter(row).dy, lessThan(dividerY), reason: '$result');
-    }
+    final Finder folderTile = find.byKey(
+      const ValueKey<ChatActionResult>(ChatActionResult.addToFolder),
+    );
+    final Finder selectRow = find.byKey(
+      const ValueKey<ChatActionResult>(ChatActionResult.select),
+    );
+    expect(folderTile, findsOneWidget);
+    expect(selectRow, findsOneWidget);
+    expect(tester.getSize(folderTile).height, 68);
+    expect(tester.getSize(selectRow).height, 48);
+    expect(tester.getCenter(folderTile).dy, lessThan(dividerY));
+    expect(tester.getCenter(selectRow).dy, lessThan(dividerY));
     expect(find.text('В папку'), findsOneWidget);
     expect(find.text('Выбрать'), findsOneWidget);
   });

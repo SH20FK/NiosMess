@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
@@ -40,6 +42,31 @@ class SystemUtils {
   SystemUtils._();
 
   static const MethodChannel _channel = MethodChannel('app.niosmess/system');
+  static final StreamController<DateTime> _screenshotController =
+      StreamController<DateTime>.broadcast();
+  static bool _nativeCallbacksBound = false;
+
+  /// Emits whenever Android 14+ (`Activity.ScreenCaptureCallback`) detects a
+  /// screenshot while NiosMess is visible.
+  static Stream<DateTime> get onScreenshotDetected {
+    if (!_nativeCallbacksBound &&
+        !kIsWeb &&
+        defaultTargetPlatform == TargetPlatform.android) {
+      _nativeCallbacksBound = true;
+      _channel.setMethodCallHandler((MethodCall call) async {
+        if (call.method == 'onScreenshotDetected') {
+          final raw = call.arguments;
+          final ts = raw is Map ? (raw['timestamp'] as num?)?.toInt() : null;
+          _screenshotController.add(
+            ts != null
+                ? DateTime.fromMillisecondsSinceEpoch(ts)
+                : DateTime.now(),
+          );
+        }
+      });
+    }
+    return _screenshotController.stream;
+  }
 
   static Future<void> minimizeApp() async {
     if (kIsWeb) return;
