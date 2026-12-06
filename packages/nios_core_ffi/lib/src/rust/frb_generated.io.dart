@@ -4,6 +4,7 @@
 // ignore_for_file: unused_import, unused_element, unnecessary_import, duplicate_ignore, invalid_use_of_internal_member, annotate_overrides, non_constant_identifier_names, curly_braces_in_flow_control_structures, prefer_const_literals_to_create_immutables, unused_field
 
 import 'api/core.dart';
+import 'api/daemon.dart';
 import 'api/e2ee.dart';
 import 'api/net.dart';
 import 'api/storage.dart';
@@ -37,6 +38,23 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ApiChatRowInput dco_decode_api_chat_row_input(dynamic raw);
+
+  @protected
+  ApiDaemonError dco_decode_api_daemon_error(dynamic raw);
+
+  @protected
+  ApiDaemonNotificationDecision dco_decode_api_daemon_notification_decision(
+    dynamic raw,
+  );
+
+  @protected
+  ApiDaemonPushEvent dco_decode_api_daemon_push_event(dynamic raw);
+
+  @protected
+  ApiDaemonStatus dco_decode_api_daemon_status(dynamic raw);
+
+  @protected
+  ApiDaemonSyncSnapshot dco_decode_api_daemon_sync_snapshot(dynamic raw);
 
   @protected
   ApiDrDecryptOutcome dco_decode_api_dr_decrypt_outcome(dynamic raw);
@@ -170,6 +188,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<ApiChatRowInput> dco_decode_list_api_chat_row_input(dynamic raw);
 
   @protected
+  List<ApiDaemonPushEvent> dco_decode_list_api_daemon_push_event(dynamic raw);
+
+  @protected
   List<ApiDrVisualWord> dco_decode_list_api_dr_visual_word(dynamic raw);
 
   @protected
@@ -272,6 +293,27 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ApiChatRowInput sse_decode_api_chat_row_input(SseDeserializer deserializer);
+
+  @protected
+  ApiDaemonError sse_decode_api_daemon_error(SseDeserializer deserializer);
+
+  @protected
+  ApiDaemonNotificationDecision sse_decode_api_daemon_notification_decision(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ApiDaemonPushEvent sse_decode_api_daemon_push_event(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ApiDaemonStatus sse_decode_api_daemon_status(SseDeserializer deserializer);
+
+  @protected
+  ApiDaemonSyncSnapshot sse_decode_api_daemon_sync_snapshot(
+    SseDeserializer deserializer,
+  );
 
   @protected
   ApiDrDecryptOutcome sse_decode_api_dr_decrypt_outcome(
@@ -435,6 +477,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  List<ApiDaemonPushEvent> sse_decode_list_api_daemon_push_event(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   List<ApiDrVisualWord> sse_decode_list_api_dr_visual_word(
     SseDeserializer deserializer,
   );
@@ -558,6 +605,36 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_api_chat_row_input(
     ApiChatRowInput self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_api_daemon_error(
+    ApiDaemonError self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_api_daemon_notification_decision(
+    ApiDaemonNotificationDecision self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_api_daemon_push_event(
+    ApiDaemonPushEvent self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_api_daemon_status(
+    ApiDaemonStatus self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_api_daemon_sync_snapshot(
+    ApiDaemonSyncSnapshot self,
     SseSerializer serializer,
   );
 
@@ -765,6 +842,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_api_chat_row_input(
     List<ApiChatRowInput> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_api_daemon_push_event(
+    List<ApiDaemonPushEvent> self,
     SseSerializer serializer,
   );
 

@@ -33,6 +33,21 @@ class MainActivity : FlutterFragmentActivity() {
     }
     private val SECURITY_CHANNEL = "com.niosmess.pulse/security"
     private val SYSTEM_CHANNEL = "app.niosmess/system"
+    private val DAEMON_CHANNEL = "app.niosmess/daemon"
+    private var pendingDaemonRoute: String? = null
+
+    private fun captureDaemonRoute(intent: Intent?) {
+        val route = intent?.getStringExtra("nios_route")
+        if (!route.isNullOrBlank() && route.startsWith("/")) {
+            pendingDaemonRoute = route
+            intent.removeExtra("nios_route")
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        captureDaemonRoute(intent)
+    }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -301,6 +316,52 @@ class MainActivity : FlutterFragmentActivity() {
                 else -> result.notImplemented()
             }
         }
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, DAEMON_CHANNEL).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "isRunningService" -> {
+                    val running = NiosBackgroundDaemonService.isRunning ||
+                        (NiosCoreJni.ensureLoaded() && runCatching { NiosCoreJni.nativeDaemonIsRunning() }.getOrDefault(false))
+                    result.success(running)
+                }
+                "startService" -> {
+                    val args = call.arguments as? Map<*, *>
+                    val allowWakeLock = args?.get("allowWakeLock") as? Boolean ?: false
+                    val title = args?.get("notificationTitle") as? String ?: "NiosMess"
+                    val text = args?.get("notificationText") as? String ?: "Поддерживает соединение в фоне"
+                    val economyLabel = args?.get("economyLabel") as? String ?: "Экономия"
+                    NiosBackgroundDaemonService.start(
+                        context = applicationContext,
+                        allowWakeLock = allowWakeLock,
+                        title = title,
+                        text = text,
+                        economyLabel = economyLabel,
+                    )
+                    result.success(true)
+                }
+                "updateService" -> {
+                    val args = call.arguments as? Map<*, *>
+                    val allowWakeLock = args?.get("allowWakeLock") as? Boolean ?: false
+                    NiosBackgroundDaemonService.update(applicationContext, allowWakeLock)
+                    result.success(true)
+                }
+                "stopService" -> {
+                    NiosBackgroundDaemonService.stop(applicationContext)
+                    result.success(true)
+                }
+                "consumePendingAction" -> {
+                    val action = NiosBackgroundDaemonService.pendingAction
+                    NiosBackgroundDaemonService.pendingAction = null
+                    result.success(action)
+                }
+                "consumePendingRoute" -> {
+                    val route = pendingDaemonRoute
+                    pendingDaemonRoute = null
+                    result.success(route)
+                }
+                else -> result.notImplemented()
+            }
+        }
     }
 
     private fun getSystemProp(key: String): String {
@@ -315,6 +376,7 @@ class MainActivity : FlutterFragmentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        captureDaemonRoute(intent)
         enableHighRefreshRate()
     }
 

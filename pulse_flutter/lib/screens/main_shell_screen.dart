@@ -101,7 +101,7 @@ class _MainShellScreenState extends ConsumerState<MainShellScreen>
   bool _mainScrolling = false;
   ProviderSubscription<BackgroundMode>? _backgroundModeSubscription;
   ProviderSubscription<bool>? _callSubscription;
-  ProviderSubscription<bool>? _authSubscription;
+  ProviderSubscription<(bool, int?)>? _authSubscription;
   ProviderSubscription<({int? account, bool pending})>? _deletionSubscription;
   int? _deletionWarnedAccount;
   AdaptivePerformanceNotifier? _performance;
@@ -112,19 +112,22 @@ class _MainShellScreenState extends ConsumerState<MainShellScreen>
     WidgetsBinding.instance.addObserver(this);
     _activatedTabs = <int>{_tabIndex(widget.tab)};
     _performance = ref.read(adaptivePerformanceProvider.notifier);
+    final initialAuth = ref.read(authProvider);
     unawaited(
       BackgroundService.setAuthenticated(
-        ref.read(authProvider).isAuthenticated &&
+        initialAuth.isAuthenticated &&
             !ref.read(authProvider.notifier).isLoggingOut,
+        userId: initialAuth.session?.userId,
       ),
     );
     BackgroundService.workCount.addListener(_syncBackgroundPolicy);
     _authSubscription = ref.listenManual(
-      authProvider.select((s) => s.isAuthenticated),
-      (_, authenticated) {
+      authProvider.select((s) => (s.isAuthenticated, s.session?.userId)),
+      (_, next) {
         unawaited(
           BackgroundService.setAuthenticated(
-            authenticated && !ref.read(authProvider.notifier).isLoggingOut,
+            next.$1 && !ref.read(authProvider.notifier).isLoggingOut,
+            userId: next.$2,
           ),
         );
         _syncBackgroundPolicy();
@@ -156,13 +159,14 @@ class _MainShellScreenState extends ConsumerState<MainShellScreen>
   void _syncBackgroundPolicy() {
     if (!mounted) return;
     final lifecycle = WidgetsBinding.instance.lifecycleState;
+    final isBackground =
+        lifecycle == AppLifecycleState.paused ||
+        lifecycle == AppLifecycleState.hidden;
     final policy = AccountBackgroundPolicy(
       authenticated:
           ref.read(authProvider).isAuthenticated &&
           BackgroundService.accountAuthenticated,
-      background:
-          lifecycle == AppLifecycleState.paused ||
-          lifecycle == AppLifecycleState.hidden,
+      background: isBackground,
       reliable:
           ref.read(uiSettingsProvider).backgroundMode ==
           BackgroundMode.reliable,
@@ -175,6 +179,41 @@ class _MainShellScreenState extends ConsumerState<MainShellScreen>
       socket.resumeFromBackground();
     } else {
       socket.pauseForBackground();
+    }
+    if (isBackground) {
+      BackgroundService.detachUi();
+    } else {
+      final pendingEvents = BackgroundService.attachUi();
+      if (pendingEvents.any((e) => e.isSecret) &&
+          ref.exists(secretChatCoordinatorProvider)) {
+        final coordinator = ref.read(secretChatCoordinatorProvider).value;
+        for (final ev in pendingEvents.where((e) => e.isSecret)) {
+          if (ev.chatId != null && ev.chatId! > 0) {
+            coordinator?.engine.wakeChat(ev.chatId!);
+          } else {
+            coordinator?.engine.wake();
+          }
+        }
+      }
+      unawaited(
+        BackgroundService.consumePendingAction().then((action) {
+          if (!mounted || action == null) return;
+          BackgroundService.handleBackgroundServiceAction(
+            action,
+            ref.read(uiSettingsProvider).backgroundMode,
+            (mode) =>
+                ref.read(uiSettingsProvider.notifier).setBackgroundMode(mode),
+          );
+        }),
+      );
+      unawaited(
+        BackgroundService.consumePendingRoute().then((route) {
+          if (!mounted || route == null) return;
+          if (route.startsWith('/chat/') || route.startsWith('/call')) {
+            context.push(route);
+          }
+        }),
+      );
     }
     if (ref.exists(secretChatCoordinatorProvider)) {
       ref
@@ -399,6 +438,7 @@ class _MainShellScreenState extends ConsumerState<MainShellScreen>
     _deletionSubscription?.close();
     _backgroundModeSubscription?.close();
     _callSubscription?.close();
+    BackgroundService.detachUi();
     BackgroundService.workCount.removeListener(_syncBackgroundPolicy);
     _performance?.setInteractionActive(this, false);
     _startupTimer?.cancel();

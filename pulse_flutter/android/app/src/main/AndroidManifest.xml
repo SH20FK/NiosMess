@@ -93,9 +93,16 @@
             android:name="com.google.firebase.messaging.default_notification_icon"
             android:resource="@drawable/ic_notification" />
         <service
-            android:name="com.pravera.flutter_foreground_task.service.ForegroundService"
+            android:name=".NiosBackgroundDaemonService"
             android:foregroundServiceType="dataSync"
             android:exported="false" />
+        <service
+            android:name=".NiosFirebaseMessagingService"
+            android:exported="false">
+            <intent-filter android:priority="100">
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
     </application>
     <!-- Required to query activities that can process text and external apps -->
     <queries>

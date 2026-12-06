@@ -1,6 +1,14 @@
 library;
 
 export 'src/nios_core.dart' show NiosCore;
+export 'src/nios_daemon.dart'
+    show
+        NiosDaemon,
+        NiosDaemonException,
+        NiosDaemonNotificationDecision,
+        NiosDaemonPushEvent,
+        NiosDaemonStatus,
+        NiosDaemonSyncSnapshot;
 export 'src/nios_e2ee.dart'
     show
         NiosDrDecryptOutcome,

@@ -127,7 +127,12 @@ class AuthNotifier extends Notifier<AuthState> {
   AuthState build() {
     listenSelf((previous, next) {
       if (previous?.isAuthenticated != next.isAuthenticated && !_loggingOut) {
-        unawaited(BackgroundService.setAuthenticated(next.isAuthenticated));
+        unawaited(
+          BackgroundService.setAuthenticated(
+            next.isAuthenticated,
+            userId: next.session?.userId,
+          ),
+        );
       }
     });
     final epoch = ++_authEpoch;

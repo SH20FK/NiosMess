@@ -3,7 +3,6 @@ import 'dart:collection';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pulse_flutter/core/services/account_background_policy.dart';
 import 'package:pulse_flutter/core/services/background_service.dart';
@@ -76,15 +75,12 @@ AccountBackgroundPolicy _policy({bool reliable = true, bool active = false}) =>
 
 void main() {
   final binding = TestWidgetsFlutterBinding.ensureInitialized();
-  const channel = MethodChannel('flutter_foreground_task/methods');
+  const channel = MethodChannel('app.niosmess/daemon');
   late _NativeService native;
   TargetPlatform? previousPlatform;
-  late bool previousResponseCheck;
   setUp(() async {
     previousPlatform = debugDefaultTargetPlatformOverride;
     debugDefaultTargetPlatformOverride = TargetPlatform.android;
-    previousResponseCheck = FlutterForegroundTask.skipServiceResponseCheck;
-    FlutterForegroundTask.skipServiceResponseCheck = true;
     native = _NativeService();
     binding.defaultBinaryMessenger.setMockMethodCallHandler(
       channel,
@@ -96,7 +92,6 @@ void main() {
   tearDown(() async {
     native.releaseGates();
     await BackgroundService.stop();
-    FlutterForegroundTask.skipServiceResponseCheck = previousResponseCheck;
     binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, null);
     debugDefaultTargetPlatformOverride = previousPlatform;
   });

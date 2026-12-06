@@ -51,3 +51,8 @@
 # flutter_image_compress
 -keep class com.flutter_image_compress.** { *; }
 -dontwarn com.flutter_image_compress.**
+
+# NiosMess native Rust JNI daemon & FCM receiver
+-keep,includedescriptorclasses class com.niosmess.pulse.NiosCoreJni { *; }
+-keep class com.niosmess.pulse.NiosBackgroundDaemonService { *; }
+-keep class com.niosmess.pulse.NiosFirebaseMessagingService { *; }

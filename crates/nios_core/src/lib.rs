@@ -5,6 +5,7 @@ mod frb_generated;
 
 pub mod api;
 pub mod crypto;
+pub mod daemon;
 pub mod e2ee;
 pub mod hal;
 pub mod media;
