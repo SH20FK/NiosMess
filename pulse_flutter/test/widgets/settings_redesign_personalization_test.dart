@@ -346,6 +346,7 @@ void main() {
       container.read(uiSettingsProvider.notifier).setSoundEffects(true);
       await tester.pumpAndSettle();
       await tester.ensureVisible(preview);
+      await tester.pumpAndSettle();
       await tester.tap(preview);
       await tester.pump();
       final beforePause = tester.state(find.byType(SettingsNotificationsScreen));
@@ -362,6 +363,7 @@ void main() {
       await tester.pumpWidget(app(true));
       await tester.pumpAndSettle();
       await tester.ensureVisible(preview);
+      await tester.pumpAndSettle();
       await tester.tap(preview);
       await tester.pump();
       await tester.pumpWidget(const SizedBox.shrink());

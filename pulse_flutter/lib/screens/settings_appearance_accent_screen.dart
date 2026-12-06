@@ -74,6 +74,9 @@ class _AccentScreen extends ConsumerWidget {
     final PaletteStyle paletteStyle = ref.watch(
       uiSettingsProvider.select((UiSettingsState s) => s.paletteStyle),
     );
+    final ThemeMode themeMode = ref.watch(
+      uiSettingsProvider.select((UiSettingsState s) => s.themeMode),
+    );
 
     final Brightness brightness = Theme.of(context).brightness;
 
@@ -109,6 +112,7 @@ class _AccentScreen extends ConsumerWidget {
                 Theme.of(animatedContext).colorScheme,
                 seedColor: seedColor,
                 paletteStyle: paletteStyle,
+                themeMode: themeMode,
                 useSystemDynamic: useSystemDynamic,
                 dynamicSeed: dynamicSeed,
               ),
@@ -125,9 +129,27 @@ class _AccentScreen extends ConsumerWidget {
     ColorScheme scheme, {
     required Color seedColor,
     required PaletteStyle paletteStyle,
+    required ThemeMode themeMode,
     required bool useSystemDynamic,
     required Color? dynamicSeed,
   }) {
+    final AppLocalizations l10n = context.l10n;
+    final String modeLabel = switch (themeMode) {
+      ThemeMode.system => '${l10n.appearanceThemeMode} · ${l10n.commonSystem}',
+      ThemeMode.light => '${l10n.appearanceThemeMode} · ${l10n.appearanceLabelLight}',
+      ThemeMode.dark => '${l10n.appearanceThemeMode} · ${l10n.appearanceLabelDark}',
+    };
+    final String paletteLabel = switch (paletteStyle) {
+      PaletteStyle.expressive => l10n.appearancePaletteExpressive,
+      PaletteStyle.vibrant => l10n.appearancePaletteVibrant,
+      PaletteStyle.content => l10n.appearancePaletteContent,
+      PaletteStyle.calm => l10n.appearancePaletteCalm,
+      PaletteStyle.mono => l10n.appearancePaletteMono,
+    };
+    final String styleLabel = useSystemDynamic
+        ? '${l10n.appearanceSystemColors} · $paletteLabel'
+        : paletteLabel;
+
     final bool customSelected =
         !useSystemDynamic &&
         !_palettes.any((p) => p.color.toARGB32() == seedColor.toARGB32());
@@ -140,6 +162,11 @@ class _AccentScreen extends ConsumerWidget {
     return SettingsShell(
       title: context.l10n.appearanceAccentPalette,
       isEmbedded: isEmbedded,
+      hero: SettingsThemeMeshHero(
+        modeLabel: modeLabel,
+        styleLabel: styleLabel,
+        isDynamic: useSystemDynamic,
+      ),
       children: [
         SettingsSection(
           title: context.l10n.appearanceAccentPalette,

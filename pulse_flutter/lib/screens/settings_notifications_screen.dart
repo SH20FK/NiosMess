@@ -83,9 +83,45 @@ class _SettingsNotificationsScreenState
         ),
       ),
     );
+    final AppLocalizations l10n = context.l10n;
+    final bool isRu = l10n.localeName.startsWith('ru');
+    final bool? pushGranted = ref.watch(pushPermissionProvider).asData?.value;
+    final bool hasHapticsCap = ref.watch(clientCapabilitiesProvider).haptics;
+
     return SettingsShell(
-      title: context.l10n.settingsV2Notifications,
+      title: l10n.settingsV2Notifications,
       isEmbedded: widget.isEmbedded,
+      hero: SettingsBentoHero(
+        metrics: <SettingsBentoMetric>[
+          SettingsBentoMetric(
+            icon: pushGranted == false
+                ? Icons.notifications_off_rounded
+                : Icons.notifications_active_rounded,
+            label: isRu ? 'Системные пуши' : 'System Push',
+            value: pushGranted == false
+                ? (isRu ? 'Запрещены' : 'Blocked')
+                : pushGranted == true
+                ? (isRu ? 'Активны' : 'Active')
+                : (isRu ? 'Включены' : 'Enabled'),
+            accent: pushGranted == true,
+            warning: pushGranted == false,
+          ),
+          SettingsBentoMetric(
+            icon: settings.soundEffects
+                ? Icons.volume_up_rounded
+                : Icons.volume_off_rounded,
+            label: l10n.settingsVolume,
+            value: settings.soundEffects
+                ? '${(settings.soundVolume * 100).round()}%'
+                : (isRu ? 'Без звука' : 'Muted'),
+            subtitle: hasHapticsCap
+                ? (settings.haptics
+                    ? (isRu ? 'Виброотклик вкл.' : 'Haptics on')
+                    : (isRu ? 'Виброотклик выкл.' : 'Haptics off'))
+                : null,
+          ),
+        ],
+      ),
       onRefresh: () async {
         ref.invalidate(notificationPreferencesProvider);
         await Future.wait<void>(<Future<void>>[

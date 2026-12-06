@@ -861,7 +861,9 @@ void main() {
         container
             .read(settingsAnchorControllerProvider.notifier)
             .request(route: '/settings/appearance', anchor: 'ui_corner_radius');
-        await tester.pumpAndSettle();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 50));
+        await tester.pump(const Duration(milliseconds: 600));
         // The row itself answered: highlighted and scrolled into view, with
         // no page pushed over the screen the user was reading.
         expect(rowHighlight(), isNot(Colors.transparent));

@@ -7,6 +7,7 @@ import 'package:pulse_flutter/widgets/settings/settings_group_scope.dart';
 
 export 'package:pulse_flutter/widgets/vector_illustrations.dart';
 export 'package:pulse_flutter/widgets/settings/pressable_surface.dart';
+export 'package:pulse_flutter/widgets/settings/settings_bento_hero.dart';
 export 'package:pulse_flutter/widgets/settings/settings_choice_buttons.dart';
 export 'package:pulse_flutter/widgets/settings/settings_error_section.dart';
 export 'package:pulse_flutter/widgets/settings/settings_hero_card.dart';
@@ -15,6 +16,7 @@ export 'package:pulse_flutter/widgets/settings/settings_pane_scrollbar.dart';
 export 'package:pulse_flutter/widgets/settings/settings_pane_scope.dart';
 export 'package:pulse_flutter/widgets/settings/settings_shell.dart';
 export 'package:pulse_flutter/widgets/settings/settings_skeleton.dart';
+export 'package:pulse_flutter/widgets/settings/settings_theme_mesh_hero.dart';
 
 /// Connected tonal surfaces: generous outer corners, quiet inner corners.
 /// Rows retain their own hit area and focus outline without a clipped card layer.

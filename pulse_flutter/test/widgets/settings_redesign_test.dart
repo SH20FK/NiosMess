@@ -271,7 +271,7 @@ void main() {
       await tester.ensureVisible(appearance);
       await tester.pumpAndSettle();
       await tester.tap(appearance);
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 600));
       expect(
         find.byKey(const ValueKey<String>('settings-master-pane')),
         findsOneWidget,

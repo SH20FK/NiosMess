@@ -202,7 +202,7 @@ class SettingsListItem extends ConsumerWidget {
         : iconColor ??
               (isSection
                   ? scheme.onPrimaryContainer
-                  : scheme.onSecondaryContainer);
+                  : scheme.onSurfaceVariant);
     final iconWidget = leading is Icon
         ? Icon((leading as Icon).icon, size: 22, color: iconForeground)
         : leading ?? Icon(icon, size: 22, color: iconForeground);
@@ -217,7 +217,7 @@ class SettingsListItem extends ConsumerWidget {
         : iconContainerColor ??
               (isSection
                   ? scheme.primaryContainer
-                  : scheme.secondaryContainer.withValues(alpha: .58));
+                  : scheme.surfaceContainerHigh);
     final toggle = type == SettingsListItemType.toggle;
     final String? hint = !enabled && disabledReason?.trim().isNotEmpty == true
         ? disabledReason

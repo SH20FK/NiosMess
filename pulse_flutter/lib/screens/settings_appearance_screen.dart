@@ -80,9 +80,6 @@ class _AppearanceScreen extends ConsumerWidget {
     final PaletteStyle paletteStyle = ref.watch(
       uiSettingsProvider.select((UiSettingsState s) => s.paletteStyle),
     );
-    final double messageBubbleRadius = ref.watch(
-      uiSettingsProvider.select((UiSettingsState s) => s.messageBubbleRadius),
-    );
 
     final Brightness brightness = Theme.of(context).brightness;
 
@@ -121,7 +118,6 @@ class _AppearanceScreen extends ConsumerWidget {
                 fontScale: fontScale,
                 paletteStyle: paletteStyle,
                 useSystemDynamic: useSystemDynamic,
-                messageBubbleRadius: messageBubbleRadius,
               ),
             ),
           ),
@@ -139,8 +135,24 @@ class _AppearanceScreen extends ConsumerWidget {
     required AppFontScale fontScale,
     required PaletteStyle paletteStyle,
     required bool useSystemDynamic,
-    required double messageBubbleRadius,
   }) {
+    final AppLocalizations l10n = context.l10n;
+    final String modeLabel = switch (themeMode) {
+      ThemeMode.system => '${l10n.appearanceThemeMode} · ${l10n.commonSystem}',
+      ThemeMode.light => '${l10n.appearanceThemeMode} · ${l10n.appearanceLabelLight}',
+      ThemeMode.dark => '${l10n.appearanceThemeMode} · ${l10n.appearanceLabelDark}',
+    };
+    final String paletteLabel = switch (paletteStyle) {
+      PaletteStyle.expressive => l10n.appearancePaletteExpressive,
+      PaletteStyle.vibrant => l10n.appearancePaletteVibrant,
+      PaletteStyle.content => l10n.appearancePaletteContent,
+      PaletteStyle.calm => l10n.appearancePaletteCalm,
+      PaletteStyle.mono => l10n.appearancePaletteMono,
+    };
+    final String styleLabel = useSystemDynamic
+        ? '${l10n.appearanceSystemColors} · $paletteLabel'
+        : paletteLabel;
+
     final bool customSelected =
         !useSystemDynamic &&
         !_palettes.any((p) => p.color.toARGB32() == seedColor.toARGB32());
@@ -235,11 +247,14 @@ class _AppearanceScreen extends ConsumerWidget {
             },
           ),
         ),
-        SettingsListItem.nav(
-          icon: Icons.rounded_corner_rounded,
-          title: context.l10n.settingsV2Advanced,
-          subtitle: context.l10n.settingsV2GeometryHint,
-          onTap: () => openSettingsPage(context, '/settings/appearance/shape'),
+        SettingsAnchor(
+          id: 'ui_corner_radius',
+          child: SettingsListItem.nav(
+            icon: Icons.rounded_corner_rounded,
+            title: context.l10n.settingsV2Advanced,
+            subtitle: context.l10n.settingsV2GeometryHint,
+            onTap: () => openSettingsPage(context, '/settings/appearance/shape'),
+          ),
         ),
       ],
     );
@@ -247,7 +262,11 @@ class _AppearanceScreen extends ConsumerWidget {
     return SettingsShell(
       title: context.l10n.settingsV2Appearance,
       isEmbedded: isEmbedded,
-      hero: _AppearanceHeroPreview(messageBubbleRadius: messageBubbleRadius),
+      hero: SettingsThemeMeshHero(
+        modeLabel: modeLabel,
+        styleLabel: styleLabel,
+        isDynamic: useSystemDynamic,
+      ),
       children: [
         themeCard,
         accentSection,
@@ -286,86 +305,6 @@ class _AppearanceScreen extends ConsumerWidget {
           },
         );
       },
-    );
-  }
-}
-
-/// The live preview above the settings: one line of chat — an incoming and
-/// an outgoing bubble — drawn from the colours and corners in force right
-/// now. The bubbles borrow the message radius setting itself, full on the
-/// outer corners and half on the tail, exactly like the chat; the hero card
-/// behind them answers to the UI radius. Text size needs no second
-/// multiplier: the app-wide `AppTextScaler` already carries the `fontScale`
-/// setting into every `MediaQuery`.
-class _AppearanceHeroPreview extends StatelessWidget {
-  const _AppearanceHeroPreview({required this.messageBubbleRadius});
-
-  /// The radius the real bubbles round with, so the preview answers to the
-  /// «Скругление сообщений» setting instead of a chrome token.
-  final double messageBubbleRadius;
-
-  @override
-  Widget build(BuildContext context) {
-    final ColorScheme scheme = Theme.of(context).colorScheme;
-    final TextTheme text = Theme.of(context).textTheme;
-    final bool rtl = Directionality.of(context) == TextDirection.rtl;
-    final double radius = messageBubbleRadius;
-    final Radius big = Radius.circular(radius);
-    final Radius tail = Radius.circular((radius * .5).clamp(4.0, 16.0));
-
-    Widget bubble({required String message, required bool outgoing}) {
-      final Color fill = outgoing
-          ? scheme.primary
-          : scheme.surfaceContainerHigh;
-      final Color ink = outgoing ? scheme.onPrimary : scheme.onSurface;
-      return Flexible(
-        child: DecoratedBox(
-          decoration: ShapeDecoration(
-            color: fill,
-            shape: RoundedSuperellipseBorder(
-              borderRadius: BorderRadius.only(
-                topLeft: big,
-                topRight: big,
-                // The tail sits at the reading start of an incoming
-                // bubble and at the reading end of an outgoing one.
-                bottomLeft: outgoing
-                    ? (rtl ? tail : big)
-                    : (rtl ? big : tail),
-                bottomRight: outgoing
-                    ? (rtl ? big : tail)
-                    : (rtl ? tail : big),
-              ),
-            ),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.md,
-              vertical: AppSpacing.sm,
-            ),
-            child: Text(
-              message,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: text.bodyMedium?.copyWith(color: ink),
-            ),
-          ),
-        ),
-      );
-    }
-
-    return SettingsHeroCard(
-      label: context.l10n.appearancePreviewTitle,
-      leadingIcon: Icons.forum_rounded,
-      child: Row(
-        children: <Widget>[
-          bubble(
-            message: context.l10n.appearanceIncomingPreview,
-            outgoing: false,
-          ),
-          const SizedBox(width: AppSpacing.sm),
-          bubble(message: context.l10n.appearancePreviewChat, outgoing: true),
-        ],
-      ),
     );
   }
 }

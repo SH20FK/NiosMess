@@ -42,13 +42,99 @@ class SettingsAppearanceShapeScreen extends ConsumerWidget {
       authProvider.select((AuthState s) => s.profile?.avatarUrl),
     );
 
+    final AppLocalizations l10n = context.l10n;
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final TextTheme text = Theme.of(context).textTheme;
+    final String avatarShapeLabel = avatarShape == AvatarShape.circle
+        ? l10n.appearanceAvatarShapeCircle
+        : l10n.appearanceAvatarShapeSquircle;
+
     return SettingsShell(
-      title: context.l10n.settingsV2Advanced,
+      title: l10n.settingsV2Advanced,
       isEmbedded: isEmbedded,
-      hero: _ShapeHeroPreview(
-        messageBubbleRadius: messageBubbleRadius,
-        avatarName: avatarName,
-        avatarUrl: avatarUrl,
+      hero: SettingsHeroCard(
+        label: l10n.settingsV2Advanced,
+        leadingIcon: Icons.rounded_corner_rounded,
+        child: Row(
+          children: <Widget>[
+            PulseAvatar(
+              radius: 26,
+              name: avatarName.isEmpty ? 'NiosMess' : avatarName,
+              avatarUrl: avatarUrl,
+            ),
+            const SizedBox(width: AppSpacing.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  Text(
+                    avatarShapeLabel,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: text.titleSmall?.copyWith(
+                      color: scheme.onSurface,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: AppSpacing.xs,
+                    runSpacing: AppSpacing.xs,
+                    children: <Widget>[
+                      DecoratedBox(
+                        decoration: ShapeDecoration(
+                          color: scheme.primaryContainer,
+                          shape: RoundedSuperellipseBorder(
+                            borderRadius: BorderRadius.circular(
+                              (uiCornerRadius * 0.6).clamp(6.0, 14.0),
+                            ),
+                          ),
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
+                          child: Text(
+                            'UI ${uiCornerRadius.toInt()} dp',
+                            style: text.labelSmall?.copyWith(
+                              color: scheme.onPrimaryContainer,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ),
+                      DecoratedBox(
+                        decoration: ShapeDecoration(
+                          color: scheme.secondaryContainer,
+                          shape: RoundedSuperellipseBorder(
+                            borderRadius: BorderRadius.circular(
+                              (messageBubbleRadius * 0.6).clamp(6.0, 14.0),
+                            ),
+                          ),
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
+                          child: Text(
+                            'Chat ${messageBubbleRadius.toInt()} dp',
+                            style: text.labelSmall?.copyWith(
+                              color: scheme.onSecondaryContainer,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
       children: [
         SettingsSection(
@@ -60,8 +146,8 @@ class SettingsAppearanceShapeScreen extends ConsumerWidget {
                 children: [
                   SettingsListItem.value(
                     icon: Icons.person_rounded,
-                    title: context.l10n.appearanceAvatarShape,
-                    subtitle: context.l10n.appearanceAvatarShapeDesc,
+                    title: l10n.appearanceAvatarShape,
+                    subtitle: l10n.appearanceAvatarShapeDesc,
                   ),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(
@@ -143,106 +229,6 @@ class SettingsAppearanceShapeScreen extends ConsumerWidget {
           ],
         ),
       ],
-    );
-  }
-}
-
-/// One line of chat as the live answer of the message radius, opened by the
-/// avatar the shape setting draws: an incoming and an outgoing bubble, drawn
-/// with the same proportions the real bubbles use — the full radius on the
-/// outer corners, half of it on the tail — so the sliders have something to
-/// move the moment they are touched.
-class _ShapeHeroPreview extends StatelessWidget {
-  const _ShapeHeroPreview({
-    required this.messageBubbleRadius,
-    required this.avatarName,
-    required this.avatarUrl,
-  });
-
-  /// The radius the real bubbles round with, straight from the setting.
-  final double messageBubbleRadius;
-
-  /// Display name of the signed-in account; empty before the profile loads.
-  final String avatarName;
-  final String? avatarUrl;
-
-  @override
-  Widget build(BuildContext context) {
-    final ColorScheme scheme = Theme.of(context).colorScheme;
-    final TextTheme text = Theme.of(context).textTheme;
-    final bool rtl = Directionality.of(context) == TextDirection.rtl;
-    final double radius = messageBubbleRadius;
-    final Radius big = Radius.circular(radius);
-    final Radius tail = Radius.circular((radius * .5).clamp(4.0, 16.0));
-
-    Widget bubble({required String message, required bool outgoing}) {
-      final Color fill = outgoing
-          ? scheme.primary
-          : scheme.surfaceContainerHigh;
-      final Color ink = outgoing ? scheme.onPrimary : scheme.onSurface;
-      return Flexible(
-        child: DecoratedBox(
-          decoration: ShapeDecoration(
-            color: fill,
-            shape: RoundedSuperellipseBorder(
-              borderRadius: BorderRadius.only(
-                topLeft: big,
-                topRight: big,
-                // The tail sits at the reading start of an incoming
-                // bubble and at the reading end of an outgoing one.
-                bottomLeft: outgoing
-                    ? (rtl ? tail : big)
-                    : (rtl ? big : tail),
-                bottomRight: outgoing
-                    ? (rtl ? big : tail)
-                    : (rtl ? tail : big),
-              ),
-            ),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.md,
-              vertical: AppSpacing.sm,
-            ),
-            child: Text(
-              message,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: text.bodyMedium?.copyWith(color: ink),
-            ),
-          ),
-        ),
-      );
-    }
-
-    return SettingsHeroCard(
-      label: context.l10n.appearancePreviewTitle,
-      leadingIcon: Icons.forum_rounded,
-      child: Row(
-        children: <Widget>[
-          PulseAvatar(
-            radius: 22,
-            name: avatarName.isEmpty ? 'NiosMess' : avatarName,
-            avatarUrl: avatarUrl,
-          ),
-          const SizedBox(width: AppSpacing.md),
-          Expanded(
-            child: Row(
-              children: <Widget>[
-                bubble(
-                  message: context.l10n.appearanceIncomingPreview,
-                  outgoing: false,
-                ),
-                const SizedBox(width: AppSpacing.sm),
-                bubble(
-                  message: context.l10n.appearancePreviewChat,
-                  outgoing: true,
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
     );
   }
 }

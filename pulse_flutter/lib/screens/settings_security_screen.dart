@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pulse_flutter/core/localization/l10n.dart';
+import 'package:pulse_flutter/features/security/application/app_lock_controller.dart';
 import 'package:pulse_flutter/features/settings/domain/settings_control.dart';
 import 'package:pulse_flutter/features/settings/presentation/settings_row.dart';
 import 'package:pulse_flutter/providers/settings_navigation_provider.dart';
@@ -36,6 +37,11 @@ class SettingsSecurityScreen extends ConsumerWidget {
             ),
           ),
         );
+    final bool appLockEnabled = ref.watch(
+      appLockProvider.select((s) => s.isEnabled),
+    );
+    final bool strongGuard =
+        appLockEnabled || (isAndroid && guard.recentsBlur);
 
     // The same three-way turn the Privacy screen takes: the web keeps one
     // address, a desktop pane switches its section, a phone pushes the page.
@@ -54,6 +60,34 @@ class SettingsSecurityScreen extends ConsumerWidget {
     return SettingsShell(
       title: l.settingsSecurityTitle,
       isEmbedded: isEmbedded,
+      hero: SettingsBentoHero(
+        metrics: <SettingsBentoMetric>[
+          SettingsBentoMetric(
+            icon: strongGuard
+                ? Icons.verified_user_rounded
+                : Icons.shield_outlined,
+            label: isRu ? 'Защита входа' : 'Device Guard',
+            value: appLockEnabled
+                ? (isRu ? 'Блок вкл.' : 'Lock On')
+                : (isAndroid && guard.recentsBlur
+                    ? (isRu ? 'Экран скрыт' : 'Screen Hidden')
+                    : (isRu ? 'Базовая' : 'Standard')),
+            subtitle: isAndroid
+                ? (guard.screenshotAlerts
+                    ? (isRu ? 'Детектор скринов вкл.' : 'Screenshot alerts on')
+                    : (isRu ? 'Детектор скринов выкл.' : 'Screenshot alerts off'))
+                : null,
+            accent: strongGuard,
+          ),
+          SettingsBentoMetric(
+            icon: Icons.enhanced_encryption_rounded,
+            label: l.settingsSecretChatsTitle,
+            value: 'E2EE',
+            subtitle: isRu ? 'Ключи и сессии' : 'Keys & sessions',
+            onTap: openSecretChats,
+          ),
+        ],
+      ),
       children: <Widget>[
         // App lock, its timeout and the Nios ID page.
         const AccountSecuritySection(),

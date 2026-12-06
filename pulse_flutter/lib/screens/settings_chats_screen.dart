@@ -39,9 +39,32 @@ class SettingsChatsScreen extends ConsumerWidget {
         ),
       ),
     );
+    final AppLocalizations l10n = context.l10n;
+    final bool isRu = l10n.localeName.startsWith('ru');
     return SettingsShell(
-      title: context.l10n.settingsV2Chats,
+      title: l10n.settingsV2Chats,
       isEmbedded: isEmbedded,
+      hero: SettingsBentoHero(
+        metrics: <SettingsBentoMetric>[
+          SettingsBentoMetric(
+            icon: Icons.add_reaction_rounded,
+            label: l10n.settingsChatsQuickReaction,
+            value: settings.doubleTapReactionEmoji,
+            subtitle: isRu ? 'Двойной тап' : 'Double tap',
+            accent: true,
+          ),
+          SettingsBentoMetric(
+            icon: Icons.density_small_rounded,
+            label: l10n.appearanceCompactMode,
+            value: settings.compactMode
+                ? (isRu ? 'Компактный' : 'Compact')
+                : (isRu ? 'Обычный' : 'Standard'),
+            subtitle: settings.sendOnEnter
+                ? (isRu ? 'Enter отправляет' : 'Enter sends')
+                : (isRu ? 'Enter — перенос' : 'Enter new line'),
+          ),
+        ],
+      ),
       children: [
         SettingsSection(
           children: [

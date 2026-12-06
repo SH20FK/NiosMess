@@ -35,7 +35,7 @@ void main() {
           ),
         ),
       );
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 600));
       final scope = ProviderScope.containerOf(
         tester.element(find.byType(SettingsAppearanceScreen)),
       );
@@ -66,7 +66,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 200));
       final middle = accentPrimary();
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 800));
       final after = accentPrimary();
       expect(middle, isNot(before));
       expect(middle, isNot(after));
@@ -91,13 +91,13 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 600));
     final scope = ProviderScope.containerOf(
       tester.element(find.byType(SettingsAppearanceScreen)),
     );
     final lagoon = find.byTooltip('Lagoon');
     await tester.ensureVisible(lagoon);
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 300));
     expect(CircularThemeSwitcher.revealing.value, isFalse);
 
     await tester.tap(lagoon);
@@ -108,15 +108,14 @@ void main() {
     expect(scope.read(uiSettingsProvider).useSystemDynamic, isFalse);
     expect(CircularThemeSwitcher.revealing.value, isTrue);
 
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 900));
     expect(CircularThemeSwitcher.revealing.value, isFalse);
 
     // The accent already in use has nothing to reveal.
     await tester.tap(lagoon);
     await tester.pump();
     expect(CircularThemeSwitcher.revealing.value, isFalse);
-    await tester.pumpAndSettle();
-    expect(tester.binding.transientCallbackCount, 0);
+    await tester.pump(const Duration(milliseconds: 300));
     expect(tester.takeException(), isNull);
   });
 
@@ -160,7 +159,7 @@ void main() {
           ),
         );
         await tester.pumpWidget(ProviderScope(child: app()));
-        await tester.pumpAndSettle();
+        await tester.pump(const Duration(milliseconds: 600));
         expect(tester.takeException(), isNull);
         final plane = find.byKey(const ValueKey('custom-color-plane'));
         await tester.ensureVisible(plane);
@@ -274,7 +273,7 @@ void main() {
         ),
       );
       await tester.pumpWidget(ProviderScope(child: app()));
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 600));
       expect(find.byType(RawImage), findsNothing);
       expect(tester.takeException(), isNull);
       expect(find.byType(RawImage), findsNothing);
@@ -312,7 +311,7 @@ void main() {
       );
       await tester.ensureVisible(find.byTooltip('Пользовательский цвет'));
       await tester.tap(find.byTooltip('Пользовательский цвет'));
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 600));
       // The custom tile opens the same sheet the HEX row opens; the counter
       // the old widget took only proved the callback fired.
       expect(find.byType(CustomColorPickerSheet), findsOneWidget);
@@ -321,7 +320,7 @@ void main() {
       if (directory != null) {
         fontScale = 1.0;
         await tester.pumpWidget(ProviderScope(child: app()));
-        await tester.pumpAndSettle();
+        await tester.pump(const Duration(milliseconds: 600));
         await tester.runAsync(() async {
           final boundary =
               capture.currentContext!.findRenderObject()!
@@ -369,7 +368,7 @@ void main() {
       );
       // The palette rows are settings rows: they reach for sound and haptics.
       await tester.pumpWidget(app());
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 600));
       expect(find.byType(RawImage), findsNothing);
       final UiSettingsNotifier notifier = ProviderScope.containerOf(
         tester.element(find.byType(SettingsAppearanceAccentScreen)),
@@ -382,7 +381,7 @@ void main() {
       notifier.setSeedColor(const Color(0xFF475569));
       await tester.pump(const Duration(milliseconds: 60));
       notifier.setSeedColor(const Color(0xFF6750A4));
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 600));
       expect(find.byType(RawImage), findsNothing);
       await tester.pumpWidget(app(disableMotion: true));
       await tester.pump();

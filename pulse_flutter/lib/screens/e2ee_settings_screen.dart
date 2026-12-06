@@ -207,9 +207,34 @@ class _E2eeSettingsScreenState extends ConsumerState<E2eeSettingsScreen> {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     final TextTheme textTheme = Theme.of(context).textTheme;
 
+    final AppLocalizations l10n = context.l10n;
+    final bool isRu = l10n.localeName.startsWith('ru');
+
     return SettingsShell(
-      title: context.l10n.e2eeScreenTitle,
+      title: l10n.e2eeScreenTitle,
       isEmbedded: widget.isEmbedded,
+      hero: SettingsBentoHero(
+        metrics: <SettingsBentoMetric>[
+          SettingsBentoMetric(
+            icon: _hasKey ? Icons.verified_user_rounded : Icons.vpn_key_outlined,
+            label: l10n.e2eeDeviceKey,
+            value: _loading
+                ? '…'
+                : _hasKey
+                ? (isRu ? 'Активен' : 'Ready')
+                : (isRu ? 'Не создан' : 'Not set'),
+            accent: !_loading && _hasKey,
+            warning: !_loading && !_hasKey && _error == null,
+            onTap: !_loading && !_hasKey ? _generateKey : null,
+          ),
+          SettingsBentoMetric(
+            icon: Icons.enhanced_encryption_rounded,
+            label: isRu ? 'Протокол' : 'Protocol',
+            value: 'Double Ratchet',
+            subtitle: 'X25519 + Ed25519',
+          ),
+        ],
+      ),
       onRefresh: _refresh,
       children: [
         // The failure used to be a red sentence only; a live region announces

@@ -172,10 +172,32 @@ class _SettingsStorageScreenState extends ConsumerState<SettingsStorageScreen> {
     final AsyncValue<LocalStorageSnapshot> snapshotAsync = ref.watch(
       storageSnapshotProvider,
     );
+    final LocalStorageSnapshot? data = snapshotAsync.asData?.value;
+    final bool optimizeWeak = ref.watch(
+      uiSettingsProvider.select((s) => s.optimizeForWeakDevices),
+    );
+    final bool isRu = context.l10n.localeName.startsWith('ru');
 
     return SettingsShell(
       title: context.l10n.settingsV2Storage,
       isEmbedded: widget.isEmbedded,
+      hero: SettingsBentoHero(
+        metrics: <SettingsBentoMetric>[
+          SettingsBentoMetric(
+            icon: Icons.edit_note_rounded,
+            label: context.l10n.webStorageDrafts,
+            value: data != null ? '${data.draftCount}' : '—',
+            accent: true,
+          ),
+          SettingsBentoMetric(
+            icon: Icons.speed_rounded,
+            label: context.l10n.settingsV2Graphics,
+            value: optimizeWeak
+                ? (isRu ? 'Эконом' : 'Lite')
+                : (isRu ? 'Максимум' : 'Full'),
+          ),
+        ],
+      ),
       // The page has no refresh control of its own: pulling the list is the
       // one way to re-read the numbers, on the browser as on the phone.
       onRefresh: _refresh,
@@ -541,20 +563,23 @@ class _StorageHero extends StatelessWidget {
             ),
             const SizedBox(height: AppSpacing.md),
             Wrap(
-              spacing: AppSpacing.lg,
+              spacing: AppSpacing.sm,
               runSpacing: AppSpacing.sm,
               children: <Widget>[
                 _LegendItem(
                   color: scheme.primary,
                   label: context.l10n.settingsStorageAppData,
+                  sizeText: FileTypeDetector.formatFileSize(appDataBytes),
                 ),
                 _LegendItem(
                   color: scheme.tertiary,
                   label: context.l10n.settingsStorageLegendCache,
+                  sizeText: FileTypeDetector.formatFileSize(cacheBytes),
                 ),
                 _LegendItem(
                   color: scheme.secondary,
                   label: context.l10n.settingsStorageLegendDrafts,
+                  sizeText: FileTypeDetector.formatFileSize(draftBytes),
                 ),
               ],
             ),
@@ -643,36 +668,50 @@ class _SegmentedProgressBar extends StatelessWidget {
 }
 
 class _LegendItem extends StatelessWidget {
-  const _LegendItem({required this.color, required this.label});
+  const _LegendItem({
+    required this.color,
+    required this.label,
+    required this.sizeText,
+  });
 
   final Color color;
   final String label;
+  final String sizeText;
 
   @override
   Widget build(BuildContext context) {
     final TextTheme textTheme = Theme.of(context).textTheme;
     final ColorScheme scheme = Theme.of(context).colorScheme;
 
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: <Widget>[
-        DecoratedBox(
-          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-          child: const SizedBox.square(dimension: 8),
-        ),
-        const SizedBox(width: 6),
-        // Flexible: at 180 % text a legend entry is wider than the wrap line
-        // it sits on, so it wraps instead of overflowing the card.
-        Flexible(
-          child: Text(
-            label,
-            style: textTheme.bodySmall?.copyWith(
-              color: scheme.onSurfaceVariant,
-              fontWeight: FontWeight.w500,
+    return DecoratedBox(
+      decoration: ShapeDecoration(
+        color: scheme.surfaceContainerHigh,
+        shape: const StadiumBorder(),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            DecoratedBox(
+              decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+              child: const SizedBox.square(dimension: 8),
             ),
-          ),
+            const SizedBox(width: 6),
+            Flexible(
+              child: Text(
+                '$label · $sizeText',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: textTheme.labelSmall?.copyWith(
+                  color: scheme.onSurface,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
         ),
-      ],
+      ),
     );
   }
 }

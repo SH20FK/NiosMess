@@ -66,10 +66,45 @@ class SessionsScreen extends ConsumerWidget {
     final pending =
         ready != null &&
         (ready.terminatingOthers || ready.revokingIds.isNotEmpty);
+    final AppLocalizations l10n = context.l10n;
+    final bool isRu = l10n.localeName.startsWith('ru');
+    final AccountSession? current = ready?.currentSession;
+    final int totalSessions = ready == null
+        ? 0
+        : (current != null ? 1 : 0) + ready.otherSessions.length;
+
     return SettingsShell(
       // The same name as the hub row that opens this screen.
-      title: context.l10n.settingsDevicesTitle,
+      title: l10n.settingsDevicesTitle,
       isEmbedded: isEmbedded,
+      hero: ready == null
+          ? null
+          : SettingsBentoHero(
+              metrics: <SettingsBentoMetric>[
+                SettingsBentoMetric(
+                  icon: Icons.devices_rounded,
+                  label: isRu ? 'Активные сессии' : 'Active Sessions',
+                  value: '$totalSessions',
+                  subtitle: ready.otherSessions.isEmpty
+                      ? l10n.settingsSessionsNoOtherDevices
+                      : (isRu
+                          ? 'Других: ${ready.otherSessions.length}'
+                          : 'Other: ${ready.otherSessions.length}'),
+                  accent: ready.otherSessions.isEmpty,
+                ),
+                SettingsBentoMetric(
+                  icon: current != null
+                      ? SessionDetailsSheet.platformIcon(current.platform)
+                      : Icons.smartphone_rounded,
+                  label: l10n.settingsSessionsCurrentDevice,
+                  value: current?.deviceName ?? '—',
+                  subtitle: current?.ipAddress,
+                  onTap: current != null && !pending
+                      ? () => _openDetails(context, ref, current)
+                      : null,
+                ),
+              ],
+            ),
       onRefresh: () => ref.read(sessionsControllerProvider.notifier).load(),
       actions: [
         IconButton(

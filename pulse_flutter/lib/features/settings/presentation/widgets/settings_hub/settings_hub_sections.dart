@@ -349,16 +349,80 @@ extension _SettingsHubSections on _ProfileScreenState {
     String displayName,
     String username, {
     required bool wide,
-  }) => M3Entrance(
-    offsetY: 12,
-    child: SettingsProfileCard(
+  }) {
+    final Widget profileTile = SettingsProfileCard(
       displayName: displayName,
       username: username,
       avatarUrl: avatarUrl,
       dense: wide,
       onTap: () => _openAccount(wide: wide),
-    ),
-  );
+    );
+    if (wide) {
+      return M3Entrance(offsetY: 12, child: profileTile);
+    }
+
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final TextTheme text = Theme.of(context).textTheme;
+    final double radius = SettingsSection.outerRadius(context);
+
+    return M3Entrance(
+      offsetY: 12,
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Expanded(child: profileTile),
+            const SizedBox(width: AppSpacing.sm),
+            Semantics(
+              button: true,
+              label: context.l10n.profileShareQr,
+              child: PressableSurface(
+                key: const ValueKey<String>('settings-hub-qr-tile'),
+                color: scheme.primaryContainer,
+                borderRadius: BorderRadius.circular(radius),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.md,
+                  vertical: AppSpacing.sm,
+                ),
+                onTap: () {
+                  HapticService.tap();
+                  MyQrCodeSheet.show(
+                    context,
+                    username: username,
+                    displayName: displayName,
+                    avatarUrl: avatarUrl,
+                  );
+                },
+                child: SizedBox(
+                  width: 56,
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: <Widget>[
+                      Icon(
+                        Icons.qr_code_2_rounded,
+                        size: 26,
+                        color: scheme.onPrimaryContainer,
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'QR',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: text.labelSmall?.copyWith(
+                          color: scheme.onPrimaryContainer,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
   Widget _buildMobileHub(
     String? avatarUrl,
@@ -368,7 +432,7 @@ extension _SettingsHubSections on _ProfileScreenState {
     String displayName,
     String username,
   ) => Scaffold(
-    backgroundColor: scheme.surface,
+    backgroundColor: scheme.surfaceContainerLowest,
     body: AppRefreshIndicator(
       onRefresh: () => ref.read(authProvider.notifier).refreshProfile(),
       child: CustomScrollView(

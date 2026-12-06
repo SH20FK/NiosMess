@@ -155,22 +155,25 @@ class ChatActionsModal {
 
     final Widget quickStrip = Padding(
       padding: const EdgeInsets.only(top: 4, bottom: 10),
-      child: Row(
-        children: <Widget>[
-          for (int i = 0; i < quickDescriptors.length; i++) ...<Widget>[
-            if (i > 0) const SizedBox(width: 8),
-            Expanded(
-              child: _ChatQuickActionTile(
-                key: ValueKey<ChatActionResult>(quickDescriptors[i].result),
-                descriptor: quickDescriptors[i],
-                onSelected: () {
-                  HapticService.tap();
-                  Navigator.of(context).pop(quickDescriptors[i].result);
-                },
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            for (int i = 0; i < quickDescriptors.length; i++) ...<Widget>[
+              if (i > 0) const SizedBox(width: 8),
+              Expanded(
+                child: _ChatQuickActionTile(
+                  key: ValueKey<ChatActionResult>(quickDescriptors[i].result),
+                  descriptor: quickDescriptors[i],
+                  onSelected: () {
+                    HapticService.tap();
+                    Navigator.of(context).pop(quickDescriptors[i].result);
+                  },
+                ),
               ),
-            ),
+            ],
           ],
-        ],
+        ),
       ),
     );
 
@@ -356,26 +359,6 @@ class _ChatQuickActionTile extends StatelessWidget {
   final ChatActionDescriptor descriptor;
   final VoidCallback onSelected;
 
-  String _shortLabel(BuildContext context) {
-    final bool isRu = context.l10n.localeName.startsWith('ru');
-    return switch (descriptor.result) {
-      ChatActionResult.toggleMute =>
-        descriptor.isActive
-            ? (isRu ? 'Вкл. звук' : 'Unmute')
-            : (isRu ? 'Без звука' : 'Mute'),
-      ChatActionResult.togglePin =>
-        descriptor.isActive
-            ? (isRu ? 'Открепить' : 'Unpin')
-            : (isRu ? 'Закрепить' : 'Pin'),
-      ChatActionResult.toggleArchive =>
-        descriptor.isActive
-            ? (isRu ? 'Из архива' : 'Unarchive')
-            : (isRu ? 'Архив' : 'Archive'),
-      ChatActionResult.addToFolder => isRu ? 'В папку' : 'Folder',
-      _ => descriptor.label,
-    };
-  }
-
   @override
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
@@ -397,23 +380,25 @@ class _ChatQuickActionTile extends StatelessWidget {
         child: InkWell(
           customBorder: AppShape.controlBorder(),
           onTap: descriptor.enabled ? onSelected : null,
-          child: SizedBox(
-            height: 68,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 68),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
+                mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
                   Icon(descriptor.icon, size: 22, color: fg),
                   const SizedBox(height: 5),
                   Text(
-                    _shortLabel(context),
-                    maxLines: 1,
+                    descriptor.label,
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     textAlign: TextAlign.center,
                     style: textTheme.labelSmall?.copyWith(
                       color: fg,
                       fontWeight: FontWeight.w600,
+                      height: 1.15,
                     ),
                   ),
                 ],

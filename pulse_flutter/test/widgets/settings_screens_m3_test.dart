@@ -565,6 +565,76 @@ void main() {
           expect(node.icon, isNotNull);
         }
       });
+
+      testWidgets(
+        '3.4 SettingsBentoHero renders tonal metrics and handles taps cleanly',
+        (WidgetTester tester) async {
+          bool tapped = false;
+          await tester.pumpWidget(
+            _wrapWithApp(
+              Scaffold(
+                body: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: SettingsBentoHero(
+                    animateEntrance: false,
+                    metrics: <SettingsBentoMetric>[
+                      const SettingsBentoMetric(
+                        icon: Icons.verified_user_rounded,
+                        label: 'Device Guard',
+                        value: 'Active',
+                        accent: true,
+                      ),
+                      SettingsBentoMetric(
+                        icon: Icons.enhanced_encryption_rounded,
+                        label: 'Secret Chats',
+                        value: 'E2EE',
+                        subtitle: 'Keys & sessions',
+                        onTap: () => tapped = true,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          );
+          await tester.pump();
+          expect(find.text('Device Guard'), findsOneWidget);
+          expect(find.text('Active'), findsOneWidget);
+          expect(find.text('E2EE'), findsOneWidget);
+
+          await tester.tap(find.text('E2EE'));
+          await tester.pump();
+          expect(tapped, isTrue);
+        },
+      );
+
+      testWidgets(
+        '3.5 SettingsThemeMeshHero renders live mesh and freezes on reduceMotion',
+        (WidgetTester tester) async {
+          await tester.pumpWidget(
+            _wrapWithApp(
+              const MediaQuery(
+                data: MediaQueryData(disableAnimations: true),
+                child: Scaffold(
+                  body: Padding(
+                    padding: EdgeInsets.all(16),
+                    child: SettingsThemeMeshHero(
+                      modeLabel: 'Dark',
+                      styleLabel: 'Expressive',
+                      isDynamic: true,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+          await tester.pump();
+          expect(find.text('Dark'), findsOneWidget);
+          expect(find.text('Expressive'), findsOneWidget);
+          expect(find.byType(SettingsThemeMeshHero), findsOneWidget);
+          expect(tester.takeException(), isNull);
+        },
+      );
     });
   });
 }

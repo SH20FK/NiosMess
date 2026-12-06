@@ -82,7 +82,7 @@ void main() {
         await tester.pumpWidget(
           _wrapPhoneApp(const SettingsAppearanceScreen()),
         );
-        await tester.pumpAndSettle();
+        await tester.pump(const Duration(milliseconds: 600));
 
         // Theme mode buttons must all sit on a single horizontal row.
         final double ySystem = tester.getCenter(find.text('Системная')).dy;

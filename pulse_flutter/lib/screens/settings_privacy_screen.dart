@@ -5,6 +5,7 @@ import 'package:pulse_flutter/core/utils/app_toast.dart';
 import 'package:pulse_flutter/features/settings/domain/setting_id.dart';
 import 'package:pulse_flutter/features/settings/domain/settings_control.dart';
 import 'package:pulse_flutter/features/settings/presentation/settings_row.dart';
+import 'package:pulse_flutter/models/api/privacy_model.dart';
 import 'package:pulse_flutter/providers/auth_provider.dart';
 import 'package:pulse_flutter/providers/privacy_provider.dart';
 import 'package:pulse_flutter/widgets/settings/privacy_rule_row.dart';
@@ -155,10 +156,32 @@ class SettingsPrivacyScreen extends ConsumerWidget {
       ],
     );
 
+    final PrivacyPolicy lastSeenPolicy = privacy.policyFor('last_seen');
+
     return SettingsShell(
       title: l.settingsV2Privacy,
       isEmbedded: isEmbedded,
       onRefresh: () => ref.read(privacyProvider.notifier).refresh(),
+      hero: SettingsBentoHero(
+        metrics: <SettingsBentoMetric>[
+          SettingsBentoMetric(
+            icon: Icons.visibility_rounded,
+            label: l.privacyRuleLastSeen,
+            value: hasRules ? lastSeenPolicy.localized(l) : '—',
+            accent: hasRules && lastSeenPolicy != PrivacyPolicy.everyone,
+          ),
+          SettingsBentoMetric(
+            icon: Icons.block_rounded,
+            label: l.privacyBlacklist,
+            value: '${privacy.blockedUsers.length}',
+            subtitle: privacy.blockedUsers.isEmpty
+                ? l.privacyNoBlocked
+                : l.privacyBlockedCount(privacy.blockedUsers.length),
+            warning: spamBlock,
+            onTap: available ? () => _openBlockedUsers(context) : null,
+          ),
+        ],
+      ),
       children: <Widget>[
         // Blocking and the secret chats answer for themselves, so they sit
         // under the header instead of after the wall of visibility rules.
