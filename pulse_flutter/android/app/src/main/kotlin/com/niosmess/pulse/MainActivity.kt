@@ -5,13 +5,21 @@ import android.content.Intent
 import android.graphics.ImageFormat
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
+import android.hardware.display.DisplayManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Environment
+import android.os.Handler
+import android.os.Looper
 import android.os.PowerManager
 import android.os.StatFs
 import android.provider.Settings
+import android.view.Display
+import android.view.Surface
+import android.view.SurfaceView
+import android.view.View
+import android.view.ViewGroup
 import android.view.WindowManager
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -19,6 +27,7 @@ import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterFragmentActivity() {
     private var bluetoothMesh: BluetoothMeshPlugin? = null
+    private var displayListener: DisplayManager.DisplayListener? = null
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         bluetoothMesh?.onPermissionsResult(requestCode)
@@ -28,6 +37,7 @@ class MainActivity : FlutterFragmentActivity() {
         bluetoothMesh?.onActivityResult(requestCode)
     }
     override fun onDestroy() {
+        unregisterDisplayListener()
         bluetoothMesh?.dispose(); bluetoothMesh = null
         super.onDestroy()
     }
@@ -313,6 +323,12 @@ class MainActivity : FlutterFragmentActivity() {
                         result.error("HARDWARE_ERROR", e.message, null)
                     }
                 }
+                "enableHighRefreshRate" -> {
+                    result.success(enableHighRefreshRate())
+                }
+                "getDisplayRefreshInfo" -> {
+                    result.success(getDisplayRefreshInfo())
+                }
                 else -> result.notImplemented()
             }
         }
@@ -377,19 +393,171 @@ class MainActivity : FlutterFragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         captureDaemonRoute(intent)
+        registerDisplayListener()
         enableHighRefreshRate()
     }
 
-    private fun enableHighRefreshRate() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            val params = window.attributes
-            params.preferredRefreshRate = 144f
-            window.attributes = params
-        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            window.setFlags(
-                WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
-                WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        enableHighRefreshRate()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        enableHighRefreshRate()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) {
+            enableHighRefreshRate()
+        }
+    }
+
+    private fun resolveActiveDisplay(): Display? {
+        return try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                display ?: (getSystemService(DISPLAY_SERVICE) as? DisplayManager)
+                    ?.getDisplay(Display.DEFAULT_DISPLAY)
+            } else {
+                @Suppress("DEPRECATION")
+                windowManager.defaultDisplay
+            }
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
+    private fun registerDisplayListener() {
+        if (displayListener != null) return
+        val dm = getSystemService(DISPLAY_SERVICE) as? DisplayManager ?: return
+        val listener = object : DisplayManager.DisplayListener {
+            override fun onDisplayAdded(displayId: Int) {}
+            override fun onDisplayRemoved(displayId: Int) {}
+            override fun onDisplayChanged(displayId: Int) {
+                val activeId = resolveActiveDisplay()?.displayId ?: Display.DEFAULT_DISPLAY
+                if (displayId == activeId) {
+                    enableHighRefreshRate()
+                }
+            }
+        }
+        dm.registerDisplayListener(listener, Handler(Looper.getMainLooper()))
+        displayListener = listener
+    }
+
+    private fun unregisterDisplayListener() {
+        val listener = displayListener ?: return
+        displayListener = null
+        try {
+            (getSystemService(DISPLAY_SERVICE) as? DisplayManager)?.unregisterDisplayListener(listener)
+        } catch (_: Throwable) {}
+    }
+
+    private fun findBestRefreshMode(activeDisplay: Display): Display.Mode? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return null
+        val current = activeDisplay.mode ?: return null
+        val modes = activeDisplay.supportedModes
+        if (modes.isNullOrEmpty()) return current
+        val sameResolution = modes.filter {
+            it.physicalWidth == current.physicalWidth && it.physicalHeight == current.physicalHeight
+        }
+        val pool = if (sameResolution.isNotEmpty()) sameResolution else modes.toList()
+        return pool.maxByOrNull { it.refreshRate } ?: current
+    }
+
+    private fun applySurfaceFrameRate(root: View?, refreshRate: Float) {
+        if (root == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.R || refreshRate <= 0f) return
+        if (root is SurfaceView) {
+            val surface = root.holder?.surface
+            if (surface != null && surface.isValid) {
+                try {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        surface.setFrameRate(
+                            refreshRate,
+                            Surface.FRAME_RATE_COMPATIBILITY_DEFAULT,
+                            Surface.CHANGE_FRAME_RATE_ONLY_IF_SEAMLESS,
+                        )
+                    } else {
+                        surface.setFrameRate(
+                            refreshRate,
+                            Surface.FRAME_RATE_COMPATIBILITY_DEFAULT,
+                        )
+                    }
+                } catch (_: Throwable) {}
+            }
+        }
+        if (root is ViewGroup) {
+            for (i in 0 until root.childCount) {
+                applySurfaceFrameRate(root.getChildAt(i), refreshRate)
+            }
+        }
+    }
+
+    private fun getDisplayRefreshInfo(): Map<String, Any> {
+        val activeDisplay = resolveActiveDisplay()
+        if (activeDisplay == null) {
+            return mapOf(
+                "activeHz" to 60.0,
+                "maxHz" to 60.0,
+                "modeId" to 0,
+                "supportedRates" to listOf(60.0),
             )
         }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            val current = activeDisplay.mode
+            val best = findBestRefreshMode(activeDisplay) ?: current
+            val rates = activeDisplay.supportedModes
+                ?.filter {
+                    current == null ||
+                        (it.physicalWidth == current.physicalWidth && it.physicalHeight == current.physicalHeight)
+                }
+                ?.map { it.refreshRate.toDouble() }
+                ?.distinct()
+                ?.sorted()
+                ?: listOf(activeDisplay.refreshRate.toDouble())
+            return mapOf(
+                "activeHz" to (current?.refreshRate?.toDouble() ?: activeDisplay.refreshRate.toDouble()),
+                "maxHz" to (best?.refreshRate?.toDouble() ?: activeDisplay.refreshRate.toDouble()),
+                "modeId" to (best?.modeId ?: 0),
+                "supportedRates" to rates,
+            )
+        }
+        val hz = activeDisplay.refreshRate.toDouble()
+        return mapOf(
+            "activeHz" to hz,
+            "maxHz" to hz,
+            "modeId" to 0,
+            "supportedRates" to listOf(hz),
+        )
+    }
+
+    private fun enableHighRefreshRate(): Map<String, Any> {
+        try {
+            window.setFlags(
+                WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
+                WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
+            )
+            val activeDisplay = resolveActiveDisplay()
+            if (activeDisplay != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                val bestMode = findBestRefreshMode(activeDisplay)
+                if (bestMode != null) {
+                    val params = window.attributes
+                    var changed = false
+                    if (params.preferredDisplayModeId != bestMode.modeId) {
+                        params.preferredDisplayModeId = bestMode.modeId
+                        changed = true
+                    }
+                    if (params.preferredRefreshRate != bestMode.refreshRate) {
+                        params.preferredRefreshRate = bestMode.refreshRate
+                        changed = true
+                    }
+                    if (changed) {
+                        window.attributes = params
+                    }
+                    applySurfaceFrameRate(window.decorView, bestMode.refreshRate)
+                }
+            }
+        } catch (_: Throwable) {}
+        return getDisplayRefreshInfo()
     }
 }

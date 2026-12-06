@@ -9,11 +9,13 @@ import 'dart:ui';
 import 'package:dynamic_color/dynamic_color.dart';
 import 'package:flutter/foundation.dart'
     show TargetPlatform, defaultTargetPlatform, kIsWeb;
+import 'package:flutter/gestures.dart' show GestureBinding;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:universal_io/io.dart';
 import 'package:pulse_flutter/core/diagnostics/app_logger.dart';
 import 'package:pulse_flutter/core/utils/app_time.dart';
 import 'package:pulse_flutter/core/utils/noto_emoji_licenses.dart';
+import 'package:pulse_flutter/core/utils/system_utils.dart';
 import 'package:pulse_flutter/core/theme/app_theme.dart';
 import 'package:pulse_flutter/core/theme/app_text_scaler.dart';
 import 'package:pulse_flutter/core/motion/m3_spring_constants.dart';
@@ -56,6 +58,10 @@ Future<void> main() async {
   await runZonedGuarded<Future<void>>(
     () async {
       WidgetsFlutterBinding.ensureInitialized();
+      if (!kIsWeb && (Platform.isAndroid || Platform.isIOS)) {
+        // Aligns touch sampling with 90/120/144Hz+ VSync to eliminate scroll jitter.
+        GestureBinding.instance.resamplingEnabled = true;
+      }
       registerNiosProtocolLicenses();
       registerNotoEmojiLicenses();
       final AppLogger logger = AppLogger.instance;
@@ -80,6 +86,9 @@ Future<void> main() async {
       );
       WidgetsBinding.instance.addPostFrameCallback((_) {
         logger.info('BOOTSTRAP_FIRST_FRAME', source: 'bootstrap');
+        if (!kIsWeb && Platform.isAndroid) {
+          unawaited(SystemUtils.enableHighRefreshRate());
+        }
       });
     },
     (Object error, StackTrace stack) {

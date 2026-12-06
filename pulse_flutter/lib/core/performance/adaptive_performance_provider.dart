@@ -1,9 +1,11 @@
+import 'dart:async' show unawaited;
 import 'dart:ui' show FrameTiming;
 import 'dart:developer' as developer;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pulse_flutter/core/performance/frame_timing_monitor.dart';
+import 'package:pulse_flutter/core/utils/system_utils.dart';
 import 'package:pulse_flutter/providers/ui_settings_provider.dart';
 
 /// 3-tier performance mode.
@@ -233,6 +235,17 @@ class AdaptivePerformanceNotifier extends Notifier<AdaptivePerformanceState>
       this.state = this.state.copyWith(isPaused: true);
     } else if (state == AppLifecycleState.resumed) {
       refreshDisplayRate();
+      if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+        unawaited(
+          SystemUtils.enableHighRefreshRate().then((info) {
+            if (!ref.mounted || info == null) return;
+            final target = info.activeHz > 24.0 ? info.activeHz : info.maxHz;
+            if (target > 24.0) {
+              refreshDisplayRate(refreshRate: target);
+            }
+          }),
+        );
+      }
       _registerTimingsCallback();
       _applyImageCacheBudget(this.state.mode, paused: false);
       this.state = this.state.copyWith(isPaused: false);
@@ -283,6 +296,12 @@ class AdaptivePerformanceNotifier extends Notifier<AdaptivePerformanceState>
     _telemetry.reset();
     _lastTelemetryAt = null;
     state = state.copyWith(
+      mode: rate >= 110.0 &&
+              state.mode == PerformanceMode.balanced &&
+              !state.isDegraded &&
+              !ref.read(uiSettingsProvider).optimizeForWeakDevices
+          ? PerformanceMode.flagship
+          : state.mode,
       targetFps: rate,
       targetFrameBudgetMs: FrameTimingMonitor.computeBudgetMs(rate),
     );
