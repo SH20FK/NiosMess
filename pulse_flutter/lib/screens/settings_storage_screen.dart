@@ -172,7 +172,6 @@ class _SettingsStorageScreenState extends ConsumerState<SettingsStorageScreen> {
     final AsyncValue<LocalStorageSnapshot> snapshotAsync = ref.watch(
       storageSnapshotProvider,
     );
-    final LocalStorageSnapshot? data = snapshotAsync.asData?.value;
     final bool optimizeWeak = ref.watch(
       uiSettingsProvider.select((s) => s.optimizeForWeakDevices),
     );
@@ -184,9 +183,9 @@ class _SettingsStorageScreenState extends ConsumerState<SettingsStorageScreen> {
       hero: SettingsBentoHero(
         metrics: <SettingsBentoMetric>[
           SettingsBentoMetric(
-            icon: Icons.edit_note_rounded,
-            label: context.l10n.webStorageDrafts,
-            value: data != null ? '${data.draftCount}' : '—',
+            icon: Icons.public_rounded,
+            label: isRu ? 'Среда' : 'Environment',
+            value: isRu ? 'Веб-кэш' : 'Web cache',
             accent: true,
           ),
           SettingsBentoMetric(
