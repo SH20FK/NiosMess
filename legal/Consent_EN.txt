@@ -1,9 +1,0 @@
-# Consent to Personal Data Processing
-
-**Version dated November 29, 2026**
-
-Separate consent applies only to processing for which consent is requested as the legal basis. Review the purpose, categories of data and recipients in the relevant request and in the privacy policy before deciding.
-
-Where processing relies on consent, you may withdraw it prospectively through the available interface or by contacting [niosmess@gmail.com](mailto:niosmess@gmail.com). Withdrawal does not itself stop processing required under a contract or law, although a feature relying on consent may no longer be available.
-
-Visiting this page or continuing to use the service does not replace separate consent where the law requires it.
