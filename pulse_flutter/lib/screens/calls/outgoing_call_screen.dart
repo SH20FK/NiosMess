@@ -4,14 +4,19 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:pulse_flutter/core/call_design_tokens.dart';
 import 'package:pulse_flutter/core/localization/l10n.dart';
+import 'package:pulse_flutter/core/motion/m3_motion.dart';
 import 'package:pulse_flutter/core/navigation/direct_chat_navigator.dart';
 import 'package:pulse_flutter/core/network/api_exception.dart';
+import 'package:pulse_flutter/core/theme/app_surfaces.dart';
+import 'package:pulse_flutter/core/theme/avatar_shape.dart';
 import 'package:pulse_flutter/core/utils/haptic_service.dart';
 import 'package:pulse_flutter/models/api/chat_actions_models.dart';
 import 'package:pulse_flutter/models/api/chat_summary_model.dart';
 import 'package:pulse_flutter/providers/backend_chat_provider.dart';
 import 'package:pulse_flutter/repositories/chat_repository.dart';
 import 'package:pulse_flutter/services/calls/call_starter.dart';
+import 'package:pulse_flutter/widgets/calls/call_ambient_mesh.dart';
+import 'package:pulse_flutter/widgets/calls/call_audio_ripple.dart';
 import 'package:pulse_flutter/widgets/pulse_avatar.dart';
 import 'package:pulse_flutter/widgets/pulse_loading_indicator.dart';
 
@@ -46,19 +51,47 @@ class OutgoingCallScreen extends ConsumerStatefulWidget {
   ConsumerState<OutgoingCallScreen> createState() => _OutgoingCallScreenState();
 }
 
-class _OutgoingCallScreenState extends ConsumerState<OutgoingCallScreen> {
+class _OutgoingCallScreenState extends ConsumerState<OutgoingCallScreen>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _rippleController;
   bool _cancelled = false;
   bool _isListenerNotice = false;
   String? _errorMessage;
 
+  Color? _cachedSeed;
+  ColorScheme? _cachedCallScheme;
+
   @override
   void initState() {
     super.initState();
+    _rippleController = AnimationController(
+      vsync: this,
+      duration: CallTokens.rippleAnimationDuration,
+    );
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         _startCallFlow();
       }
     });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final bool animate =
+        !context.reduceMotion && TickerMode.valuesOf(context).enabled;
+    if (animate && !_rippleController.isAnimating) {
+      _rippleController.repeat();
+    } else if (!animate) {
+      _rippleController.stop();
+      _rippleController.value = 0;
+    }
+  }
+
+  @override
+  void dispose() {
+    _rippleController.dispose();
+    super.dispose();
   }
 
   Future<void> _startCallFlow() async {
@@ -159,7 +192,17 @@ class _OutgoingCallScreenState extends ConsumerState<OutgoingCallScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final ColorScheme appScheme = Theme.of(context).colorScheme;
+    if (_cachedCallScheme == null || _cachedSeed != appScheme.primary) {
+      _cachedSeed = appScheme.primary;
+      _cachedCallScheme = AppSurfaces.neutralize(
+        ColorScheme.fromSeed(
+          seedColor: appScheme.primary,
+          brightness: Brightness.dark,
+        ),
+      );
+    }
+    final ColorScheme scheme = _cachedCallScheme!;
     final TextTheme textTheme = Theme.of(context).textTheme;
 
     final String displayName = widget.args.displayName.isNotEmpty
@@ -168,40 +211,68 @@ class _OutgoingCallScreenState extends ConsumerState<OutgoingCallScreen> {
 
     return Scaffold(
       backgroundColor: CallTokens.darkSurface,
-      body: SafeArea(
-        child: Stack(
-          children: <Widget>[
-            // ── Top Bar ───────────────────────────────────────────────
-            Positioned(
-              top: 8,
-              left: 12,
-              child: IconButton(
-                icon: Icon(
-                  Icons.arrow_back_rounded,
-                  color: scheme.onSurface,
-                  size: 26,
-                ),
-                onPressed: _cancelAndPop,
-              ),
-            ),
-
-            // ── Central User Information ──────────────────────────────
-            Center(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    PulseAvatar(
-                      name: displayName,
-                      avatarUrl: widget.args.avatarUrl,
-                      radius: 64,
-                      fallbackColor: scheme.primaryContainer,
-                      textColor: scheme.onPrimaryContainer,
-                      borderColor: scheme.outlineVariant.withValues(alpha: 0.3),
-                      borderWidth: 2,
+      body: CallAmbientMesh(
+        scheme: scheme,
+        isReconnecting: _errorMessage != null,
+        child: SafeArea(
+          child: Stack(
+            children: <Widget>[
+              // ── Top Bar ───────────────────────────────────────────────
+              Positioned(
+                top: 8,
+                left: 16,
+                child: Material(
+                  color: CallTokens.darkSurfaceContainerHigh.withValues(
+                    alpha: 0.72,
+                  ),
+                  shape: const CircleBorder(),
+                  clipBehavior: Clip.antiAlias,
+                  child: IconButton(
+                    icon: Icon(
+                      Icons.arrow_back_rounded,
+                      color: scheme.onSurface,
+                      size: 24,
                     ),
-                    const SizedBox(height: 24),
+                    onPressed: _cancelAndPop,
+                  ),
+                ),
+              ),
+
+              // ── Central User Information ──────────────────────────────
+              Center(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      CallAudioRipple(
+                        animation: _rippleController,
+                        scheme: scheme,
+                        isActive: _errorMessage == null,
+                        size: 132,
+                        child: Container(
+                          width: 132,
+                          height: 132,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: scheme.primary.withValues(alpha: 0.4),
+                              width: 2.5,
+                            ),
+                          ),
+                          child: ClipOval(
+                            child: PulseAvatar(
+                              name: displayName,
+                              avatarUrl: widget.args.avatarUrl,
+                              radius: 66,
+                              shape: AvatarShape.circle,
+                              fallbackColor: scheme.primaryContainer,
+                              textColor: scheme.onPrimaryContainer,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 20),
                     Text(
                       displayName,
                       textAlign: TextAlign.center,
@@ -375,7 +446,8 @@ class _OutgoingCallScreenState extends ConsumerState<OutgoingCallScreen> {
                 ),
               ),
             ),
-          ],
+            ],
+          ),
         ),
       ),
     );

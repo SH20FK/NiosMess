@@ -13,6 +13,7 @@ import 'package:pulse_flutter/core/utils/haptic_service.dart';
 import 'package:pulse_flutter/providers/call_session_provider.dart';
 import 'package:pulse_flutter/router/app_router.dart';
 import 'package:pulse_flutter/services/calls/call_session_types.dart';
+import 'package:pulse_flutter/widgets/calls/call_ambient_mesh.dart';
 import 'package:pulse_flutter/widgets/calls/call_audio_ripple.dart';
 import 'package:pulse_flutter/widgets/calls/call_control_dock.dart';
 import 'package:pulse_flutter/widgets/pulse_avatar.dart';
@@ -157,13 +158,14 @@ class _ActiveVoiceCallScreenState extends ConsumerState<ActiveVoiceCallScreen>
               : context.l10n.callsInProgress);
 
     final double bottomInset = MediaQuery.paddingOf(context).bottom;
+    final bool isSpeaking = participants.any((p) => p.isSpeaking);
 
     return Scaffold(
       backgroundColor: CallTokens.darkSurface,
-      body: Container(
-        width: double.infinity,
-        height: double.infinity,
-        decoration: BoxDecoration(color: callScheme.surface),
+      body: CallAmbientMesh(
+        scheme: callScheme,
+        isSpeaking: isSpeaking,
+        isReconnecting: data.state == CallSessionState.reconnecting,
         child: SafeArea(
           child: Column(
             children: <Widget>[
@@ -175,17 +177,24 @@ class _ActiveVoiceCallScreenState extends ConsumerState<ActiveVoiceCallScreen>
                 ),
                 child: Row(
                   children: <Widget>[
-                    IconButton(
-                      icon: Icon(
-                        Icons.keyboard_arrow_down_rounded,
-                        color: callScheme.onSurface,
-                        size: 32,
+                    Material(
+                      color: CallTokens.darkSurfaceContainerHigh.withValues(
+                        alpha: 0.72,
                       ),
-                      tooltip: context.l10n.callMinimize,
-                      onPressed: () {
-                        HapticService.tap();
-                        _popOrGoHome();
-                      },
+                      shape: const CircleBorder(),
+                      clipBehavior: Clip.antiAlias,
+                      child: IconButton(
+                        icon: Icon(
+                          Icons.keyboard_arrow_down_rounded,
+                          color: callScheme.onSurface,
+                          size: 28,
+                        ),
+                        tooltip: context.l10n.callMinimize,
+                        onPressed: () {
+                          HapticService.tap();
+                          _popOrGoHome();
+                        },
+                      ),
                     ),
                     const Spacer(),
                     Container(
@@ -382,12 +391,13 @@ class _ActiveVoiceCallScreenState extends ConsumerState<ActiveVoiceCallScreen>
                                     const SizedBox(width: 8),
                                     Text(
                                       timerText,
-                                      style: TextStyle(
+                                      style: textTheme.labelLarge?.copyWith(
                                         color: callScheme.onSurface,
-                                        fontSize: 14,
-                                        fontFamily: 'monospace',
                                         fontWeight: FontWeight.w700,
-                                        letterSpacing: 1.2,
+                                        letterSpacing: 0.8,
+                                        fontFeatures: const <FontFeature>[
+                                          FontFeature.tabularFigures(),
+                                        ],
                                       ),
                                     ),
                                   ],

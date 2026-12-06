@@ -206,19 +206,20 @@ class _IncomingCallOverlayState extends ConsumerState<IncomingCallOverlay>
           position: _slideAnimation,
           child: FadeTransition(
             opacity: _fadeAnimation,
-            child: Container(
-              decoration: BoxDecoration(
+            child: DecoratedBox(
+              decoration: ShapeDecoration(
                 color: scheme.surfaceContainerHigh,
-                borderRadius: BorderRadius.circular(
-                  CallTokens.cardBorderRadius,
-                ),
-                border: Border.all(
-                  color: scheme.outlineVariant.withValues(alpha: 0.35),
-                  width: 1.0,
+                shape: RoundedSuperellipseBorder(
+                  borderRadius: BorderRadius.circular(28),
+                  side: BorderSide(
+                    color: scheme.primary.withValues(alpha: 0.24),
+                    width: 1.0,
+                  ),
                 ),
               ),
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-              child: GestureDetector(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                child: GestureDetector(
                 onVerticalDragEnd: (details) {
                   final v = details.primaryVelocity ?? 0;
                   if (v > 120) _acceptCall(context, ref, data);
@@ -325,6 +326,7 @@ class _IncomingCallOverlayState extends ConsumerState<IncomingCallOverlay>
                   ],
                 ),
               ),
+            ),
             ),
           ),
         ),

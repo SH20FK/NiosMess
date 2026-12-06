@@ -16,6 +16,7 @@ import 'package:pulse_flutter/services/audio/voice_filter_preset.dart';
 import 'package:pulse_flutter/providers/call_session_provider.dart';
 import 'package:pulse_flutter/router/app_router.dart';
 import 'package:pulse_flutter/services/calls/call_session_types.dart';
+import 'package:pulse_flutter/widgets/calls/call_ambient_mesh.dart';
 import 'package:pulse_flutter/widgets/calls/call_control_dock.dart';
 import 'package:pulse_flutter/widgets/motion/m3_spring_switcher.dart';
 import 'package:pulse_flutter/widgets/pulse_avatar.dart';
@@ -868,8 +869,8 @@ class _NoVideoPlaceholder extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      color: CallTokens.darkSurface,
+    return CallAmbientMesh(
+      scheme: scheme,
       child: Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
