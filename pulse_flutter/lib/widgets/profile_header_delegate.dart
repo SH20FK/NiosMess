@@ -5,6 +5,7 @@ import 'package:pulse_flutter/core/theme/expressive_tokens.dart';
 import 'package:pulse_flutter/core/utils/haptic_service.dart';
 import 'package:pulse_flutter/models/api/badge_model.dart';
 import 'package:pulse_flutter/widgets/badge_chip.dart';
+import 'package:pulse_flutter/widgets/profile/profile_ambient_mesh.dart';
 import 'package:pulse_flutter/widgets/pulse_avatar.dart';
 
 class ProfileHeaderDelegate extends SliverPersistentHeaderDelegate {
@@ -16,6 +17,7 @@ class ProfileHeaderDelegate extends SliverPersistentHeaderDelegate {
     this.badges = const <ApiBadge>[],
     this.statusText,
     this.isOnline = false,
+    this.onQr,
     this.onMore,
     this.isMe = false,
     this.topInset = 0.0,
@@ -29,6 +31,7 @@ class ProfileHeaderDelegate extends SliverPersistentHeaderDelegate {
   final String? statusText;
   final bool isOnline;
   final VoidCallback onBack;
+  final VoidCallback? onQr;
   final VoidCallback? onMore;
   final bool isMe;
   final double topInset;
@@ -107,6 +110,15 @@ class ProfileHeaderDelegate extends SliverPersistentHeaderDelegate {
         child: Stack(
           fit: StackFit.expand,
           children: <Widget>[
+            // ── Living Theme Mesh Canopy ─────────────────────────────
+            if (expandedOpacity > 0.0)
+              Positioned.fill(
+                child: ProfileAmbientMesh(
+                  scheme: scheme,
+                  intensity: expandedOpacity,
+                ),
+              ),
+
             // ── Expanded Content (Avatar + Name + Status) ────────────
             if (expandedOpacity > 0.0)
               Positioned.fill(
@@ -270,7 +282,9 @@ class ProfileHeaderDelegate extends SliverPersistentHeaderDelegate {
             if (collapsedOpacity > 0.0)
               Positioned(
                 left: 68,
-                right: isMe || onMore == null ? 16 : 68,
+                right: (isMe || onMore == null) && onQr == null
+                    ? 16
+                    : (onQr != null && !isMe && onMore != null ? 116 : 68),
                 top: topInset,
                 height: AppHeights.appBar,
                 child: _buildFadedLayer(
@@ -342,25 +356,50 @@ class ProfileHeaderDelegate extends SliverPersistentHeaderDelegate {
               ),
             ),
 
-            // ── More Button ("⋮") ─────────────────────────────────────
-            if (!isMe && onMore != null)
+            // ── Trailing Actions (QR + More) ──────────────────────────
+            if (onQr != null || (!isMe && onMore != null))
               Positioned(
                 right: 16,
                 top: topInset + (AppHeights.appBar - 42) / 2,
-                child: IconButton.filledTonal(
-                  onPressed: () {
-                    HapticService.tap();
-                    onMore!();
-                  },
-                  tooltip: MaterialLocalizations.of(context).moreButtonTooltip,
-                  icon: const Icon(Icons.more_vert_rounded, size: 22),
-                  style: IconButton.styleFrom(
-                    fixedSize: const Size(42, 42),
-                    backgroundColor: scheme.surfaceContainerHigh.withValues(
-                      alpha: 0.9,
-                    ),
-                    foregroundColor: scheme.onSurface,
-                  ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    if (onQr != null) ...<Widget>[
+                      IconButton.filledTonal(
+                        onPressed: () {
+                          HapticService.tap();
+                          onQr!();
+                        },
+                        tooltip: 'QR',
+                        icon: const Icon(Icons.qr_code_2_rounded, size: 20),
+                        style: IconButton.styleFrom(
+                          fixedSize: const Size(42, 42),
+                          backgroundColor: scheme.primaryContainer.withValues(
+                            alpha: 0.92,
+                          ),
+                          foregroundColor: scheme.onPrimaryContainer,
+                        ),
+                      ),
+                      if (!isMe && onMore != null) const SizedBox(width: 8),
+                    ],
+                    if (!isMe && onMore != null)
+                      IconButton.filledTonal(
+                        onPressed: () {
+                          HapticService.tap();
+                          onMore!();
+                        },
+                        tooltip: MaterialLocalizations.of(
+                          context,
+                        ).moreButtonTooltip,
+                        icon: const Icon(Icons.more_vert_rounded, size: 22),
+                        style: IconButton.styleFrom(
+                          fixedSize: const Size(42, 42),
+                          backgroundColor: scheme.surfaceContainerHigh
+                              .withValues(alpha: 0.9),
+                          foregroundColor: scheme.onSurface,
+                        ),
+                      ),
+                  ],
                 ),
               ),
           ],

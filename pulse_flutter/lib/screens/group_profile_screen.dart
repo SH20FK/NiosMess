@@ -14,6 +14,7 @@ import 'package:pulse_flutter/models/api/chat_summary_model.dart';
 import 'package:pulse_flutter/providers/backend_chat_provider.dart';
 import 'package:pulse_flutter/widgets/chat/auto_delete_bottom_sheet.dart';
 import 'package:pulse_flutter/widgets/motion/m3_press_scale.dart';
+import 'package:pulse_flutter/widgets/profile/profile_ambient_mesh.dart';
 import 'package:pulse_flutter/widgets/profile/profile_shared_media_tab_view.dart';
 import 'package:pulse_flutter/widgets/pulse_avatar.dart';
 import 'package:pulse_flutter/widgets/pulse_scaffold_body.dart';
@@ -30,7 +31,7 @@ class GroupProfileScreen extends ConsumerWidget {
     final ApiChatSummary? chat = ref.watch(chatByIdProvider(chatId));
 
     return Scaffold(
-      backgroundColor: scheme.surface,
+      backgroundColor: scheme.surfaceContainerLowest,
       extendBodyBehindAppBar: true,
       appBar: AppBar(
         title: const Text(''),
@@ -65,6 +66,30 @@ class GroupProfileScreen extends ConsumerWidget {
             ),
           ),
         ),
+        actions: <Widget>[
+          if (chat != null &&
+              (chat.chatType == 'group' || chat.chatType == 'channel'))
+            Padding(
+              padding: const EdgeInsets.only(right: 16),
+              child: Center(
+                child: IconButton.filledTonal(
+                  icon: const Icon(Icons.tune_rounded, size: 20),
+                  tooltip: context.l10n.chatManage,
+                  onPressed: () {
+                    HapticService.tap();
+                    context.push('/chat/${chat.topicParentId ?? chatId}/manage');
+                  },
+                  style: IconButton.styleFrom(
+                    fixedSize: const Size(42, 42),
+                    backgroundColor: scheme.primaryContainer.withValues(
+                      alpha: 0.92,
+                    ),
+                    foregroundColor: scheme.onPrimaryContainer,
+                  ),
+                ),
+              ),
+            ),
+        ],
       ),
       body: chat == null
           ? PulseScaffoldBody(
@@ -123,14 +148,17 @@ class GroupProfileScreen extends ConsumerWidget {
         ),
       ),
       clipBehavior: Clip.antiAlias,
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(
-          AppConstants.screenHorizontalPadding,
-          topInset + 56,
-          AppConstants.screenHorizontalPadding,
-          24,
-        ),
-        child: Column(
+      child: Stack(
+        children: <Widget>[
+          Positioned.fill(child: ProfileAmbientMesh(scheme: scheme)),
+          Padding(
+            padding: EdgeInsets.fromLTRB(
+              AppConstants.screenHorizontalPadding,
+              topInset + 56,
+              AppConstants.screenHorizontalPadding,
+              24,
+            ),
+            child: Column(
           children: <Widget>[
             DecoratedBox(
               decoration: BoxDecoration(
@@ -239,6 +267,8 @@ class GroupProfileScreen extends ConsumerWidget {
             ],
           ],
         ),
+          ),
+        ],
       ),
     );
   }

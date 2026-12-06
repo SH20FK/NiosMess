@@ -31,7 +31,6 @@ import 'package:pulse_flutter/widgets/contacts/online_presence_radar.dart';
 import 'package:pulse_flutter/widgets/profile/my_qr_code_sheet.dart';
 import 'package:pulse_flutter/core/motion/m3_spring_constants.dart';
 import 'package:pulse_flutter/core/theme/expressive_tokens.dart';
-import 'package:pulse_flutter/core/theme/app_surfaces.dart';
 import 'package:pulse_flutter/widgets/nav/m3_route_tab_switcher.dart';
 import 'package:pulse_flutter/widgets/profile/responsive_profile_sheet.dart';
 import 'package:pulse_flutter/widgets/pulse_avatar.dart';
@@ -146,6 +145,53 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
   void _showContactQuickActions(ApiChatSummary chat) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     final TextTheme textTheme = Theme.of(context).textTheme;
+    final bool hasUsername =
+        chat.username != null && chat.username!.isNotEmpty;
+
+    Widget buildSheetBentoTile({
+      required IconData icon,
+      required String label,
+      required Color bg,
+      required Color fg,
+      required VoidCallback onTap,
+    }) {
+      return Expanded(
+        child: Material(
+          color: bg,
+          shape: AppRadii.superellipse(18),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 68),
+              child: Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: <Widget>[
+                    Icon(icon, size: 21, color: fg),
+                    const SizedBox(height: 5),
+                    Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                      style: textTheme.labelMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        height: 1.12,
+                        color: fg,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
 
     AppModal.showSheet<void>(
       context: context,
@@ -154,144 +200,179 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
           child: Column(
             mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              ListTile(
-                contentPadding: const EdgeInsets.symmetric(horizontal: 8),
-                leading: PulseAvatar(
-                  radius: 22,
-                  name: chat.name,
-                  avatarUrl: chat.avatarUrl,
+              DecoratedBox(
+                decoration: ShapeDecoration(
+                  color: scheme.surfaceContainerLow,
+                  shape: AppRadii.superellipse(22),
                 ),
-                title: Text(
-                  chat.name,
-                  style: textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
+                  child: Row(
+                    children: <Widget>[
+                      PulseAvatar(
+                        radius: 23,
+                        name: chat.name,
+                        avatarUrl: chat.avatarUrl,
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: <Widget>[
+                            Text(
+                              chat.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: textTheme.titleMedium?.copyWith(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            if (hasUsername)
+                              Text(
+                                '@${chat.username}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: textTheme.bodySmall?.copyWith(
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                      Consumer(
+                        builder: (BuildContext context, WidgetRef ref, _) {
+                          final bool isFav = ref.watch(
+                            favoriteContactsProvider.select(
+                              (Set<int> favs) => favs.contains(chat.id),
+                            ),
+                          );
+                          return IconButton.filledTonal(
+                            onPressed: () {
+                              if (ref.read(uiSettingsProvider).haptics) {
+                                HapticService.tap();
+                              }
+                              ref
+                                  .read(favoriteContactsProvider.notifier)
+                                  .toggleFavorite(chat.id);
+                            },
+                            style: IconButton.styleFrom(
+                              backgroundColor: isFav
+                                  ? scheme.primaryContainer
+                                  : scheme.surfaceContainerHigh,
+                              foregroundColor: isFav
+                                  ? scheme.onPrimaryContainer
+                                  : scheme.onSurfaceVariant,
+                            ),
+                            icon: Icon(
+                              isFav
+                                  ? Icons.star_rounded
+                                  : Icons.star_border_rounded,
+                            ),
+                            tooltip: isFav
+                                ? context.l10n.profileRemoveFromFavorites
+                                : context.l10n.profileAddToFavorites,
+                          );
+                        },
+                      ),
+                    ],
                   ),
                 ),
-                subtitle: chat.username != null && chat.username!.isNotEmpty
-                    ? Text('@${chat.username}')
-                    : null,
-                trailing: Consumer(
-                  builder: (BuildContext context, WidgetRef ref, _) {
-                    final bool isFav = ref.watch(
-                      favoriteContactsProvider
-                          .select((Set<int> favs) => favs.contains(chat.id)),
-                    );
-                    return IconButton(
-                      onPressed: () {
-                        if (ref.read(uiSettingsProvider).haptics) {
-                          HapticService.tap();
-                        }
-                        ref
-                            .read(favoriteContactsProvider.notifier)
-                            .toggleFavorite(chat.id);
+              ),
+              const SizedBox(height: 10),
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    buildSheetBentoTile(
+                      icon: Icons.chat_bubble_rounded,
+                      label: context.l10n.contactsChat,
+                      bg: scheme.primaryContainer,
+                      fg: scheme.onPrimaryContainer,
+                      onTap: () {
+                        HapticService.tap();
+                        Navigator.of(ctx).pop();
+                        context.push('/chat/${chat.id}');
                       },
-                      icon: Icon(
-                        isFav ? Icons.star_rounded : Icons.star_border_rounded,
-                        color: isFav ? scheme.primary : scheme.onSurfaceVariant,
+                    ),
+                    if (hasUsername) ...<Widget>[
+                      const SizedBox(width: 8),
+                      buildSheetBentoTile(
+                        icon: Icons.call_rounded,
+                        label: context.l10n.callsQuickPeople,
+                        bg: scheme.surfaceContainerHigh,
+                        fg: scheme.onSurface,
+                        onTap: () {
+                          HapticService.tap();
+                          Navigator.of(ctx).pop();
+                          if (BotDetector.isBot(chat.username)) {
+                            AppToast.showError(
+                              context,
+                              context.l10n.callsBotForbidden,
+                            );
+                            return;
+                          }
+                          context.push(
+                            '/call/dm/${chat.username}?isVideo=0',
+                            extra: OutgoingCallArgs(
+                              username: chat.username!,
+                              displayName: chat.name,
+                              avatarUrl: chat.avatarUrl,
+                              chatId: chat.id,
+                              isVideo: false,
+                            ),
+                          );
+                        },
                       ),
-                      tooltip: isFav
-                          ? context.l10n.profileRemoveFromFavorites
-                          : context.l10n.profileAddToFavorites,
-                    );
-                  },
+                      const SizedBox(width: 8),
+                      buildSheetBentoTile(
+                        icon: Icons.videocam_rounded,
+                        label: context.l10n.callsFilterVideo,
+                        bg: scheme.surfaceContainerHigh,
+                        fg: scheme.onSurface,
+                        onTap: () {
+                          HapticService.tap();
+                          Navigator.of(ctx).pop();
+                          if (BotDetector.isBot(chat.username)) {
+                            AppToast.showError(
+                              context,
+                              context.l10n.callsBotForbidden,
+                            );
+                            return;
+                          }
+                          context.push(
+                            '/call/dm/${chat.username}?isVideo=1',
+                            extra: OutgoingCallArgs(
+                              username: chat.username!,
+                              displayName: chat.name,
+                              avatarUrl: chat.avatarUrl,
+                              chatId: chat.id,
+                              isVideo: true,
+                            ),
+                          );
+                        },
+                      ),
+                      const SizedBox(width: 8),
+                      buildSheetBentoTile(
+                        icon: Icons.person_rounded,
+                        label: context.l10n.profileTitle,
+                        bg: scheme.surfaceContainerHigh,
+                        fg: scheme.onSurface,
+                        onTap: () {
+                          HapticService.tap();
+                          Navigator.of(ctx).pop();
+                          openResponsiveProfile(
+                            context,
+                            username: chat.username!,
+                          );
+                        },
+                      ),
+                    ],
+                  ],
                 ),
               ),
-              const Divider(height: 16),
-              ListTile(
-                leading: Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: scheme.surfaceContainerHighest,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Icon(Icons.chat_bubble_outline_rounded,
-                      color: scheme.primary, size: 20),
-                ),
-                title: Text(context.l10n.contactsChat),
-                onTap: () {
-                  Navigator.of(ctx).pop();
-                  context.push('/chat/${chat.id}');
-                },
-              ),
-              if (chat.username != null && chat.username!.isNotEmpty) ...<Widget>[
-                ListTile(
-                  leading: Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: scheme.surfaceContainerHighest,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Icon(Icons.phone_rounded,
-                        color: scheme.primary, size: 20),
-                  ),
-                  title: Text(context.l10n.callsQuickPeople),
-                  onTap: () {
-                    Navigator.of(ctx).pop();
-                    if (BotDetector.isBot(chat.username)) {
-                      AppToast.showError(
-                          context, context.l10n.callsBotForbidden);
-                      return;
-                    }
-                    context.push(
-                      '/call/dm/${chat.username}?isVideo=0',
-                      extra: OutgoingCallArgs(
-                        username: chat.username!,
-                        displayName: chat.name,
-                        avatarUrl: chat.avatarUrl,
-                        chatId: chat.id,
-                        isVideo: false,
-                      ),
-                    );
-                  },
-                ),
-                ListTile(
-                  leading: Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: scheme.surfaceContainerHighest,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Icon(Icons.videocam_rounded,
-                        color: scheme.secondary, size: 20),
-                  ),
-                  title: Text(context.l10n.callsFilterVideo),
-                  onTap: () {
-                    Navigator.of(ctx).pop();
-                    if (BotDetector.isBot(chat.username)) {
-                      AppToast.showError(
-                          context, context.l10n.callsBotForbidden);
-                      return;
-                    }
-                    context.push(
-                      '/call/dm/${chat.username}?isVideo=1',
-                      extra: OutgoingCallArgs(
-                        username: chat.username!,
-                        displayName: chat.name,
-                        avatarUrl: chat.avatarUrl,
-                        chatId: chat.id,
-                        isVideo: true,
-                      ),
-                    );
-                  },
-                ),
-                ListTile(
-                  leading: Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: scheme.surfaceContainerHighest,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Icon(Icons.person_outline_rounded,
-                        color: scheme.onSurfaceVariant, size: 20),
-                  ),
-                  title: Text(context.l10n.profileTitle),
-                  onTap: () {
-                    Navigator.of(ctx).pop();
-                    openResponsiveProfile(context, username: chat.username!);
-                  },
-                ),
-              ],
             ],
           ),
         );
@@ -323,9 +404,7 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
     });
 
     return Scaffold(
-      // The screen is a route of its own now, not a tab painted over the
-      // shell backdrop.
-      backgroundColor: AppSurfaces.of(context),
+      backgroundColor: scheme.surfaceContainerLowest,
       extendBodyBehindAppBar: true,
       appBar: AppBar(
         title: Text(
@@ -342,17 +421,26 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
         scrolledUnderElevation: 0,
         backgroundColor: Colors.transparent,
         actions: <Widget>[
-          IconButton(
+          IconButton.filledTonal(
+            style: IconButton.styleFrom(
+              backgroundColor: scheme.primaryContainer,
+              foregroundColor: scheme.onPrimaryContainer,
+            ),
             onPressed: () {
               if (haptics) {
                 HapticService.tap();
               }
               MyQrCodeSheet.show(context);
             },
-            icon: const Icon(Icons.qr_code_2_rounded),
+            icon: const Icon(Icons.qr_code_2_rounded, size: 20),
             tooltip: 'QR-код',
           ),
-          IconButton(
+          const SizedBox(width: 4),
+          IconButton.filledTonal(
+            style: IconButton.styleFrom(
+              backgroundColor: scheme.surfaceContainerHigh,
+              foregroundColor: scheme.onSurfaceVariant,
+            ),
             onPressed: () {
               if (haptics) {
                 HapticService.tap();
@@ -365,10 +453,10 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
                 },
               );
             },
-            icon: const Icon(Icons.person_add_alt_1_rounded),
+            icon: const Icon(Icons.person_add_alt_1_rounded, size: 20),
             tooltip: context.l10n.addToContacts,
           ),
-          const SizedBox(width: 4),
+          const SizedBox(width: 12),
         ],
       ),
       body: SafeArea(
@@ -579,6 +667,7 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
                       label: 'QR-код',
                       scheme: scheme,
                       textTheme: textTheme,
+                      accent: true,
                       onTap: () {
                         if (ref.read(uiSettingsProvider).haptics) {
                           HapticService.tap();
@@ -658,31 +747,39 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
     required ColorScheme scheme,
     required TextTheme textTheme,
     required VoidCallback onTap,
+    bool accent = false,
   }) {
+    final Color bg = accent ? scheme.primaryContainer : scheme.surfaceContainer;
+    final Color fg = accent ? scheme.onPrimaryContainer : scheme.onSurface;
     return Expanded(
       child: Material(
-        color: scheme.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(16),
+        color: bg,
+        shape: AppRadii.superellipse(20),
+        clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(16),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                Icon(icon, size: 22, color: scheme.primary),
-                const SizedBox(height: 6),
-                Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: textTheme.labelMedium?.copyWith(
-                    fontWeight: FontWeight.w600,
-                    color: scheme.onSurface,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 68),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: <Widget>[
+                  Icon(icon, size: 22, color: accent ? fg : scheme.primary),
+                  const SizedBox(height: 6),
+                  Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: textTheme.labelMedium?.copyWith(
+                      color: fg,
+                      fontWeight: FontWeight.w700,
+                      height: 1.12,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

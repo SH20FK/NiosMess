@@ -236,6 +236,42 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
     );
   }
 
+  Future<void> _toggleMute(ApiProfile profile) async {
+    int? targetChatId = _resolvedChatId;
+    if (targetChatId == null || targetChatId <= 0) {
+      final List<ApiChatSummary> chats =
+          ref.read(chatsProvider).value ?? const <ApiChatSummary>[];
+      targetChatId = findDirectChatWithUser(chats, profile.username)?.id;
+    }
+    if (targetChatId != null && targetChatId > 0) {
+      await ref.read(chatMutedProvider(targetChatId).notifier).toggle();
+      final bool nowMuted =
+          ref.read(chatMutedProvider(targetChatId)).value ?? false;
+      if (mounted) {
+        setState(() {
+          _resolvedChatId = targetChatId;
+          _isMutedLocally = nowMuted;
+        });
+        HapticService.tap();
+        AppToast.showSuccess(
+          context,
+          nowMuted
+              ? context.l10n.profileMuteNotifications
+              : context.l10n.profileUnmuteNotifications,
+        );
+      }
+    } else {
+      setState(() => _isMutedLocally = !_isMutedLocally);
+      HapticService.tap();
+      AppToast.showSuccess(
+        context,
+        _isMutedLocally
+            ? context.l10n.profileMuteNotifications
+            : context.l10n.profileUnmuteNotifications,
+      );
+    }
+  }
+
   void _handleShareQrTap(ApiProfile profile) {
     HapticService.tap();
     AppModal.showSheet<void>(
@@ -341,7 +377,7 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
     final String statusText = _computeStatusText(profile, isOnline);
 
     return Scaffold(
-      backgroundColor: scheme.surface,
+      backgroundColor: scheme.surfaceContainerLowest,
       body: CustomScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: <Widget>[
@@ -359,7 +395,9 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
               topInset: MediaQuery.paddingOf(context).top,
               heroTag: _resolvedChatId != null
                   ? 'chat_avatar_$_resolvedChatId'
-                  : (profile.username.isNotEmpty ? 'profile_avatar_${profile.username}' : null),
+                  : (profile.username.isNotEmpty
+                        ? 'profile_avatar_${profile.username}'
+                        : null),
               onBack: () {
                 if (context.canPop()) {
                   context.pop();
@@ -367,6 +405,7 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
                   context.go('/main/chats');
                 }
               },
+              onQr: () => _handleShareQrTap(profile),
               onMore: isMe ? null : () => _showMoreActionsMenu(profile),
             ),
           ),
@@ -466,7 +505,7 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
     return context.l10n.profileOffline;
   }
 
-  // ── M3 Expressive Action Hierarchy ──────────────────────────────────
+  // ── M3 Expressive Bento Action Strip (4 quick tiles + E2EE shortcut) ──
   Widget _buildActionHierarchy(
     BuildContext context,
     ApiProfile profile,
@@ -474,98 +513,161 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
     TextTheme textTheme,
     AppRadiiTheme radii,
   ) {
+    final bool isMuted = _resolvedChatId != null
+        ? (ref.watch(chatMutedProvider(_resolvedChatId!)).value ??
+              _isMutedLocally)
+        : _isMutedLocally;
+    final bool isRu = context.l10n.localeName.startsWith('ru');
+    final bool isBot = BotDetector.isBot(profile.username);
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        // Primary Action: Full-width "Написать" (52dp, Stadium pill)
-        SizedBox(
-          height: 52,
-          child: FilledButton.icon(
-            onPressed: () {
-              HapticService.tap();
-              _handleMessageTap(profile);
-            },
-            style: FilledButton.styleFrom(
-              backgroundColor: scheme.primary,
-              foregroundColor: scheme.onPrimary,
-              elevation: 0,
-              shape: const StadiumBorder(),
-            ),
-            icon: _messagePhase == ActionPhase.pending
-                ? AppLoadingIndicator(
-                    size: 18,
-                    color: scheme.onPrimary,
-                  )
-                : const Icon(Icons.chat_bubble_rounded, size: 19),
-            label: Text(
-              context.l10n.profileMessage,
-              style: textTheme.labelLarge?.copyWith(
-                fontWeight: FontWeight.w700,
-                color: scheme.onPrimary,
+        // 4-Tile Bento Quick Action Row (Chat / Call / Video / Mute)
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Expanded(
+                child: _buildSecondaryActionButton(
+                  icon: Icons.chat_bubble_rounded,
+                  label: context.l10n.profileMessage,
+                  backgroundColor: scheme.primaryContainer,
+                  foregroundColor: scheme.onPrimaryContainer,
+                  borderRadius: BorderRadius.circular(20),
+                  loading: _messagePhase == ActionPhase.pending,
+                  onTap: () {
+                    HapticService.tap();
+                    _handleMessageTap(profile);
+                  },
+                  scheme: scheme,
+                  textTheme: textTheme,
+                ),
+              ),
+              if (!isBot) ...<Widget>[
+                const SizedBox(width: 8),
+                Expanded(
+                  child: _buildSecondaryActionButton(
+                    icon: Icons.call_rounded,
+                    label: context.l10n.profileCall,
+                    backgroundColor: scheme.surfaceContainer,
+                    foregroundColor: scheme.onSurface,
+                    borderRadius: BorderRadius.circular(20),
+                    onTap: () {
+                      HapticService.tap();
+                      _handleCallTap(profile, isVideo: false);
+                    },
+                    scheme: scheme,
+                    textTheme: textTheme,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: _buildSecondaryActionButton(
+                    icon: Icons.videocam_rounded,
+                    label: context.l10n.profileVideo,
+                    backgroundColor: scheme.surfaceContainer,
+                    foregroundColor: scheme.onSurface,
+                    borderRadius: BorderRadius.circular(20),
+                    onTap: () {
+                      HapticService.tap();
+                      _handleCallTap(profile, isVideo: true);
+                    },
+                    scheme: scheme,
+                    textTheme: textTheme,
+                  ),
+                ),
+              ],
+              const SizedBox(width: 8),
+              Expanded(
+                child: _buildSecondaryActionButton(
+                  icon: isMuted
+                      ? Icons.notifications_off_rounded
+                      : Icons.notifications_active_outlined,
+                  label: isMuted
+                      ? (isRu ? 'Без звука' : 'Muted')
+                      : (isRu ? 'Звук' : 'Sound'),
+                  backgroundColor: isMuted
+                      ? scheme.secondaryContainer
+                      : scheme.surfaceContainer,
+                  foregroundColor: isMuted
+                      ? scheme.onSecondaryContainer
+                      : scheme.onSurface,
+                  borderRadius: BorderRadius.circular(20),
+                  onTap: () => _toggleMute(profile),
+                  scheme: scheme,
+                  textTheme: textTheme,
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (!isBot) ...<Widget>[
+          const SizedBox(height: 10),
+          // Bento Secret Chat Shortcut Pill Card
+          Material(
+            color: scheme.surfaceContainer,
+            shape: AppRadii.superellipse(20),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: () => _handleSecretChatTap(profile),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
+                child: Row(
+                  children: <Widget>[
+                    DecoratedBox(
+                      decoration: ShapeDecoration(
+                        color: scheme.tertiaryContainer,
+                        shape: AppRadii.superellipse(12),
+                      ),
+                      child: SizedBox.square(
+                        dimension: 36,
+                        child: Icon(
+                          Icons.enhanced_encryption_rounded,
+                          size: 19,
+                          color: scheme.onTertiaryContainer,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                          Text(
+                            context.l10n.profileSecretChat,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w700,
+                              color: scheme.onSurface,
+                            ),
+                          ),
+                          Text(
+                            'Double Ratchet E2EE',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: textTheme.labelSmall?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Icon(
+                      Icons.chevron_right_rounded,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
-        ),
-        const SizedBox(height: 8),
-
-        // Secondary Actions: M3E Connected Tonal Action Bar
-        Row(
-          children: <Widget>[
-            Expanded(
-              child: _buildSecondaryActionButton(
-                icon: Icons.call_rounded,
-                label: context.l10n.profileCall,
-                backgroundColor: scheme.surfaceContainerHigh,
-                foregroundColor: scheme.onSurface,
-                borderRadius: const BorderRadius.horizontal(
-                  left: Radius.circular(20),
-                  right: Radius.circular(8),
-                ),
-                onTap: () {
-                  HapticService.tap();
-                  _handleCallTap(profile, isVideo: false);
-                },
-                scheme: scheme,
-                textTheme: textTheme,
-              ),
-            ),
-            const SizedBox(width: 4),
-            Expanded(
-              child: _buildSecondaryActionButton(
-                icon: Icons.videocam_rounded,
-                label: context.l10n.profileVideo,
-                backgroundColor: scheme.surfaceContainerHigh,
-                foregroundColor: scheme.onSurface,
-                borderRadius: BorderRadius.circular(8),
-                onTap: () {
-                  HapticService.tap();
-                  _handleCallTap(profile, isVideo: true);
-                },
-                scheme: scheme,
-                textTheme: textTheme,
-              ),
-            ),
-            const SizedBox(width: 4),
-            Expanded(
-              child: _buildSecondaryActionButton(
-                icon: Icons.qr_code_rounded,
-                label: context.l10n.groupProfileShare,
-                backgroundColor: scheme.surfaceContainerHigh,
-                foregroundColor: scheme.onSurface,
-                borderRadius: const BorderRadius.horizontal(
-                  left: Radius.circular(8),
-                  right: Radius.circular(20),
-                ),
-                onTap: () {
-                  HapticService.tap();
-                  _handleShareQrTap(profile);
-                },
-                scheme: scheme,
-                textTheme: textTheme,
-              ),
-            ),
-          ],
-        ),
+        ],
       ],
     );
   }
@@ -579,6 +681,7 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
     required VoidCallback onTap,
     required ColorScheme scheme,
     required TextTheme textTheme,
+    bool loading = false,
   }) {
     return _ProfileSecondaryActionTile(
       icon: icon,
@@ -586,6 +689,7 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
       backgroundColor: backgroundColor,
       foregroundColor: foregroundColor,
       borderRadius: borderRadius,
+      loading: loading,
       onTap: onTap,
       textTheme: textTheme,
     );
@@ -1444,6 +1548,7 @@ class _ProfileSecondaryActionTile extends StatefulWidget {
     required this.borderRadius,
     required this.onTap,
     required this.textTheme,
+    this.loading = false,
   });
 
   final IconData icon;
@@ -1453,6 +1558,7 @@ class _ProfileSecondaryActionTile extends StatefulWidget {
   final BorderRadius borderRadius;
   final VoidCallback onTap;
   final TextTheme textTheme;
+  final bool loading;
 
   @override
   State<_ProfileSecondaryActionTile> createState() =>
@@ -1478,24 +1584,43 @@ class _ProfileSecondaryActionTileState
               setState(() => _pressed = highlighted);
             }
           },
-          onTap: widget.onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                Icon(widget.icon, size: 21, color: widget.foregroundColor),
-                const SizedBox(height: 4),
-                Text(
-                  widget.label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: widget.textTheme.labelMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                    color: widget.foregroundColor,
+          onTap: widget.loading ? null : widget.onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 68),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: <Widget>[
+                  SizedBox.square(
+                    dimension: 22,
+                    child: Center(
+                      child: widget.loading
+                          ? AppLoadingIndicator(
+                              size: 18,
+                              color: widget.foregroundColor,
+                            )
+                          : Icon(
+                              widget.icon,
+                              size: 21,
+                              color: widget.foregroundColor,
+                            ),
+                    ),
                   ),
-                ),
-              ],
+                  const SizedBox(height: 5),
+                  Text(
+                    widget.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: widget.textTheme.labelMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      height: 1.12,
+                      color: widget.foregroundColor,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
