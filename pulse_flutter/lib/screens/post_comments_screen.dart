@@ -634,11 +634,10 @@ class _PinnedPostHeader extends StatelessWidget {
     final scheme = theme.colorScheme;
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
-      child: DecoratedBox(
-        decoration: ShapeDecoration(
-          color: scheme.surfaceContainer,
-          shape: AppRadii.superellipse(22),
-        ),
+      child: Material(
+        color: scheme.surfaceContainer,
+        shape: AppRadii.superellipse(22),
+        clipBehavior: Clip.antiAlias,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           child: Row(

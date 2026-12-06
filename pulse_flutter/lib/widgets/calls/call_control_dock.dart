@@ -76,7 +76,6 @@ class CallControlDock extends StatelessWidget {
     final bool isVideoActive = isVideoCall
         ? data.isSelfVideoEnabled
         : data.isVideo;
-    final bool isRu = context.l10n.localeName.startsWith('ru');
 
     return Center(
       child: Padding(
@@ -190,7 +189,7 @@ class CallControlDock extends StatelessWidget {
                     // ── More Tools Bento Sheet ───────────────────────────
                     _ExpressiveCallButton(
                       icon: Icons.more_horiz_rounded,
-                      tooltip: isRu ? 'Ещё действия' : 'More tools',
+                      tooltip: context.l10n.callMoreToolsTooltip,
                       isActive: _hasActiveExtraTool,
                       showBadgeDot: _hasActiveExtraTool,
                       activeBg: scheme.secondaryContainer,
@@ -340,13 +339,12 @@ class _CallMoreToolsSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final AppLocalizations l10n = context.l10n;
     final TextTheme text = Theme.of(context).textTheme;
-    final bool isRu = l10n.localeName.startsWith('ru');
 
     final List<Widget> tiles = <Widget>[
       _BentoToolTile(
         icon: Icons.headset_mic_rounded,
         label: l10n.callDevicesTitle,
-        subtitle: isRu ? 'Микрофон и звук' : 'Audio & camera',
+        subtitle: l10n.callDevicesSubtitle,
         scheme: scheme,
         onTap: () {
           Navigator.of(context).pop();
@@ -480,7 +478,7 @@ class _CallMoreToolsSheet extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(left: 4, bottom: 10),
             child: Text(
-              isRu ? 'Инструменты звонка' : 'Call tools',
+              l10n.callToolsSectionTitle,
               style: text.labelLarge?.copyWith(
                 color: scheme.onSurfaceVariant,
                 fontWeight: FontWeight.w700,

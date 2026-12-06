@@ -8408,6 +8408,9 @@ abstract class AppLocalizations {
   String get interactiveAssignMemberTooltip;
   String get chatVideoUnavailable;
   String get chatMediaRetentionExpired;
+  String get callMoreToolsTooltip;
+  String get callDevicesSubtitle;
+  String get callToolsSectionTitle;
 }
 
 class _AppLocalizationsDelegate

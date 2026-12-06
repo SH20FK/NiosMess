@@ -5457,4 +5457,10 @@ class AppLocalizationsRu extends AppLocalizations {
   String get chatVideoUnavailable => 'Видео недоступно';
   @override
   String get chatMediaRetentionExpired => 'Срок хранения истёк';
+  @override
+  String get callMoreToolsTooltip => 'Ещё действия';
+  @override
+  String get callDevicesSubtitle => 'Микрофон и звук';
+  @override
+  String get callToolsSectionTitle => 'Инструменты звонка';
 }

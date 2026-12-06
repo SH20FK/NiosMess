@@ -5428,4 +5428,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get chatVideoUnavailable => 'Video unavailable';
   @override
   String get chatMediaRetentionExpired => 'Retention expired';
+  @override
+  String get callMoreToolsTooltip => 'More tools';
+  @override
+  String get callDevicesSubtitle => 'Audio & camera';
+  @override
+  String get callToolsSectionTitle => 'Call tools';
 }
