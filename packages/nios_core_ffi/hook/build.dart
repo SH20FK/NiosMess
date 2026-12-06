@@ -80,6 +80,7 @@ Future<void> _handleNativeBuild(
   final fileName = _libraryFileName(targetOS);
 
   final prebuilt = _findPrebuiltNative(
+    repoRoot: repoRoot,
     targetOS: targetOS,
     targetArch: targetArch,
     fileName: fileName,
@@ -207,23 +208,44 @@ Future<void> _handleWebBuild(
 }
 
 Uri? _findPrebuiltNative({
+  required Uri repoRoot,
   required OS targetOS,
   required Architecture targetArch,
   required String fileName,
 }) {
+  final candidates = <String>[];
   final dirPath = Platform.environment['NIOS_CORE_PREBUILT_DIR'];
-  if (dirPath == null || dirPath.trim().isEmpty) return null;
-  final root = Directory(dirPath.trim());
-  if (!root.existsSync()) return null;
+  if (dirPath != null && dirPath.trim().isNotEmpty) {
+    final root = Directory(dirPath.trim());
+    if (root.existsSync()) {
+      candidates.addAll(<String>[
+        if (targetOS == OS.android) ...<String>[
+          '${root.path}/${_androidAbi(targetArch)}/$fileName',
+          '${root.path}/android-${_androidAbi(targetArch)}/$fileName',
+        ],
+        '${root.path}/${targetOS.name}-${_archName(targetArch)}/$fileName',
+        '${root.path}/$fileName',
+      ]);
+    }
+  }
 
-  final candidates = <String>[
-    if (targetOS == OS.android) ...<String>[
-      '${root.path}/${_androidAbi(targetArch)}/$fileName',
-      '${root.path}/android-${_androidAbi(targetArch)}/$fileName',
-    ],
-    '${root.path}/${targetOS.name}-${_archName(targetArch)}/$fileName',
-    '${root.path}/$fileName',
-  ];
+  // `hooks_runner` runs build hooks with `includeParentEnvironment: false`,
+  // stripping custom env vars like `NIOS_CORE_PREBUILT_DIR` during `flutter build apk`.
+  // Always probe the repository's deterministic cargo-ndk / target output dirs.
+  if (targetOS == OS.android) {
+    final abi = _androidAbi(targetArch);
+    candidates.addAll(<String>[
+      File.fromUri(
+        repoRoot.resolve('target/nios_core_android/$abi/$fileName'),
+      ).path,
+      File.fromUri(
+        repoRoot.resolve('target/nios_core_android/android-$abi/$fileName'),
+      ).path,
+      File.fromUri(
+        repoRoot.resolve('target/${_androidRustTriple(targetArch)}/release/$fileName'),
+      ).path,
+    ]);
+  }
 
   for (final path in candidates) {
     final file = File(path);
@@ -232,6 +254,13 @@ Uri? _findPrebuiltNative({
     }
   }
   return null;
+}
+
+String _androidRustTriple(Architecture arch) {
+  if (arch == Architecture.arm64) return 'aarch64-linux-android';
+  if (arch == Architecture.arm) return 'armv7-linux-androideabi';
+  if (arch == Architecture.x64) return 'x86_64-linux-android';
+  throw HookException('Unsupported Android architecture: $arch');
 }
 
 Uri? _findExistingHostBuild(
