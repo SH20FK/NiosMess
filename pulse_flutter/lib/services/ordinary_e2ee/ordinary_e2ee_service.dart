@@ -335,6 +335,11 @@ class OrdinaryE2eeService extends ChangeNotifier {
         _keyring[old.epoch] = old;
       }
       _keys = keys;
+      unawaited(
+        storage
+            .write(key: 'niosmess.ordinary.$userId.active_prefix', value: _prefix)
+            .catchError((Object _) {}),
+      );
     }
     final pendingRaw = await storage.read(key: '$_prefix.pending');
     if (pendingRaw != null && remote['identity'] != null) {
@@ -390,6 +395,9 @@ class OrdinaryE2eeService extends ChangeNotifier {
             .toList(),
       }),
     );
+    await storage
+        .write(key: 'niosmess.ordinary.$userId.active_prefix', value: _prefix)
+        .catchError((Object _) {});
   }
 
   Future<void> _register(String op) async {

@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:go_router/go_router.dart';
@@ -14,6 +15,7 @@ import 'package:pulse_flutter/core/notifications/notification_web_bridge.dart';
 import 'package:pulse_flutter/core/localization/l10n.dart';
 import 'package:pulse_flutter/core/theme/app_colors.dart';
 import 'package:pulse_flutter/providers/notification_preferences_provider.dart';
+import 'package:pulse_flutter/services/ordinary_e2ee/ordinary_e2ee_codec.dart';
 
 @pragma('vm:entry-point')
 Future<void> _onBackgroundMessage(RemoteMessage message) async {
@@ -260,10 +262,100 @@ class PushNotificationService {
     return body;
   }
 
+  /// Decrypts an Ordinary E2EE packet (`e2ee_content` / `packet`) from a push
+  /// payload so notifications in the shade show real text for ordinary E2EE
+  /// chats while Double Ratchet secret chats (`isSecret == true`) stay
+  /// strictly redacted.
+  static Future<String?> decryptOrdinaryPreviewForNotification(
+    Map<String, dynamic> data, {
+    required int accountId,
+    required bool isSecret,
+    required bool preview,
+    required AppLocalizations strings,
+    FlutterSecureStorage? storage,
+  }) async {
+    if (isSecret || !preview || accountId <= 0) return null;
+    final rawPacket = (data['e2ee_content'] ?? data['e2eeContent'] ?? data['packet'])
+        ?.toString()
+        .trim();
+    if (rawPacket == null || rawPacket.isEmpty) return null;
+
+    final secure = storage ?? const FlutterSecureStorage();
+    try {
+      final prefix =
+          await secure.read(key: 'niosmess.ordinary.$accountId.active_prefix') ??
+          'niosmess.ordinary.$accountId.v1';
+      final saved = await secure.read(key: '$prefix.keys');
+      if (saved == null || saved.isEmpty) return null;
+      final local = jsonDecode(saved);
+      if (local is! Map) return null;
+      final keyring = <String, OrdinaryKeys>{};
+      final rawMain = local['keys'];
+      if (rawMain is Map) {
+        final mainKeys = OrdinaryKeys.fromJson(Map<String, dynamic>.from(rawMain));
+        if (mainKeys.userId == accountId) {
+          keyring[mainKeys.epoch] = mainKeys;
+        }
+      }
+      final rawOld = local['old'];
+      if (rawOld is List) {
+        for (final item in rawOld) {
+          if (item is Map) {
+            final oldKeys = OrdinaryKeys.fromJson(Map<String, dynamic>.from(item));
+            if (oldKeys.userId == accountId) {
+              keyring[oldKeys.epoch] = oldKeys;
+            }
+          }
+        }
+      }
+      if (keyring.isEmpty) return null;
+
+      final chatId = int.tryParse(data['chat_id']?.toString() ?? '');
+      final senderId = int.tryParse(
+        (data['sender_id'] ?? data['senderId'] ?? data['from_user_id'])
+                ?.toString() ??
+            '',
+      );
+      final senderEd = (data['sender_ed'] ?? data['senderEd'])?.toString();
+      final decrypted = await OrdinaryCodec.decryptNotificationPreview(
+        keyring,
+        rawPacket,
+        chatId: chatId,
+        senderId: senderId,
+        senderEd: senderEd,
+      );
+      if (decrypted == null) return null;
+
+      final rawText = (decrypted['text'] ?? decrypted['caption'])?.toString();
+      if (rawText != null) {
+        final clean = rawText.split('\n\u2063nios-interactive-v1:').first.trim();
+        if (clean.isNotEmpty) {
+          if (clean.length > 160) {
+            return '${clean.substring(0, 160)}…';
+          }
+          return clean;
+        }
+      }
+      if (decrypted.containsKey('sticker_id') || decrypted.containsKey('sticker')) {
+        return strings.localeName.startsWith('ru') ? 'Стикер' : 'Sticker';
+      }
+      if (decrypted.containsKey('upload_id') ||
+          decrypted.containsKey('attachment') ||
+          decrypted.containsKey('media') ||
+          decrypted.containsKey('file_name')) {
+        return strings.noticeSentMediaFile;
+      }
+      return null;
+    } catch (_) {
+      return null;
+    }
+  }
+
   static NotificationDetails _buildNotificationDetails({
     required String title,
     required String body,
     required bool isCall,
+    bool isSecret = false,
     int? chatId,
     required AppLocalizations strings,
     bool sound = true,
@@ -332,6 +424,26 @@ class PushNotificationService {
                   showsUserInterface: true,
                   cancelNotification: true,
                   contextual: true,
+                ),
+              ]
+            : (chatId != null && chatId > 0 && !isSecret)
+            ? <AndroidNotificationAction>[
+                AndroidNotificationAction(
+                  'action_reply',
+                  strings.chatReply,
+                  showsUserInterface: false,
+                  cancelNotification: true,
+                  inputs: <AndroidNotificationActionInput>[
+                    AndroidNotificationActionInput(label: strings.chatReply),
+                  ],
+                ),
+                AndroidNotificationAction(
+                  'action_mark_read',
+                  strings.localeName.startsWith('ru')
+                      ? 'Прочитано'
+                      : 'Mark as read',
+                  showsUserInterface: false,
+                  cancelNotification: true,
                 ),
               ]
             : null,
@@ -406,9 +518,19 @@ class PushNotificationService {
     final title = event.title;
     final bool isSecret = data['is_secret']?.toString() == 'true';
     final String? activityBody = _localizedActivityBody(event, strings);
+    final String? decryptedOrdinaryBody = (!event.isCall && activityBody == null)
+        ? await decryptOrdinaryPreviewForNotification(
+            data,
+            accountId: account,
+            isSecret: isSecret,
+            preview: options.preview,
+            strings: strings,
+          )
+        : null;
     final String body = event.isCall
         ? strings.noticeIncomingCall
         : activityBody ??
+              decryptedOrdinaryBody ??
               _localizedPushBody(
                 event.body,
                 isSecret: isSecret,
@@ -470,6 +592,7 @@ class PushNotificationService {
           title: title,
           body: body,
           isCall: event.isCall,
+          isSecret: isSecret,
           chatId: chatId,
           strings: strings,
           sound: options.sound,
@@ -670,6 +793,12 @@ class PushNotificationService {
   /// Callback when user taps 'Отклонить' on a call notification
   static void Function(Map<String, dynamic> data)? onCallDeclined;
 
+  /// Callback when user sends an inline reply right from the notification shade
+  static Future<void> Function(int chatId, String text)? onInlineReply;
+
+  /// Callback when user taps 'Mark as read' on a chat notification
+  static Future<void> Function(int chatId)? onMarkRead;
+
   static Future<void> showIncomingCallNotification({
     required int chatId,
     required int callId,
@@ -786,6 +915,32 @@ class PushNotificationService {
 
       if ((response.actionId?.isNotEmpty ?? false)) {
         data['notification_action'] = response.actionId;
+      }
+      if ((response.input?.trim().isNotEmpty ?? false)) {
+        data['notification_input'] = response.input!.trim();
+      }
+      if (response.actionId == 'action_mark_read') {
+        final chatId = int.tryParse(data['chat_id']?.toString() ?? '');
+        if (chatId != null && chatId > 0) {
+          unawaited(cancelChatNotification(chatId));
+          final handler = onMarkRead;
+          if (handler != null) {
+            unawaited(handler(chatId));
+            return;
+          }
+        }
+      }
+      if (response.actionId == 'action_reply') {
+        final chatId = int.tryParse(data['chat_id']?.toString() ?? '');
+        final replyText = response.input?.trim() ?? '';
+        if (chatId != null && chatId > 0 && replyText.isNotEmpty) {
+          unawaited(cancelChatNotification(chatId));
+          final handler = onInlineReply;
+          if (handler != null) {
+            unawaited(handler(chatId, replyText));
+            return;
+          }
+        }
       }
       handleNotificationData(data);
     } catch (_) {}

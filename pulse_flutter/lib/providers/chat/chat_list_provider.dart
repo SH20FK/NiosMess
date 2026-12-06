@@ -16,6 +16,7 @@ import 'package:flutter/widgets.dart' show Locale;
 import 'package:pulse_flutter/models/api/chat_summary_model.dart';
 import 'package:pulse_flutter/models/api/message_model.dart';
 import 'package:pulse_flutter/core/services/push_notification_service.dart';
+import 'package:pulse_flutter/core/utils/system_utils.dart';
 import 'package:pulse_flutter/providers/auth_provider.dart';
 import 'package:pulse_flutter/providers/chat_muted_provider.dart';
 import 'package:pulse_flutter/providers/ui_settings_provider.dart';
@@ -79,8 +80,33 @@ class ChatsNotifier extends AsyncNotifier<List<ApiChatSummary>> {
   List<ApiChatSummary>? _pendingChats;
   int? _pendingChatsAccountId;
   CacheService? _pendingChatsCache;
+  String _lastShortcutsSignature = '';
+
+  void _syncDynamicShortcuts(List<ApiChatSummary> chats) {
+    final top = chats
+        .where((c) => !c.isSecret && !c.isArchived && c.id > 0 && c.name.trim().isNotEmpty)
+        .take(4)
+        .toList(growable: false);
+    final signature = top.map((c) => '${c.id}:${c.name}').join('|');
+    if (signature == _lastShortcutsSignature) return;
+    _lastShortcutsSignature = signature;
+    unawaited(
+      SystemUtils.updateChatShortcuts(
+        top
+            .map(
+              (c) => <String, Object?>{
+                'chatId': c.id,
+                'title': c.name.trim(),
+                'isSecret': c.isSecret,
+              },
+            )
+            .toList(growable: false),
+      ),
+    );
+  }
 
   void _persistChats(List<ApiChatSummary> chats) {
+    _syncDynamicShortcuts(chats);
     final generation = _generation;
     _pendingChats = chats;
     _pendingChatsAccountId = _identity.$1;

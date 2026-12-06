@@ -409,15 +409,51 @@ pub fn daemon_ingest_fcm_push(payload_json: &str) -> Result<DaemonNotificationDe
                 "New secret message".to_owned()
             }
         } else {
-            json_str(map, &["body", "preview", "text"])
-                .map(ToOwned::to_owned)
-                .unwrap_or_else(|| {
+            let sender_id = json_i64(map, &["sender_id", "senderId", "from_user_id"]);
+            let sender_ed = json_str(map, &["sender_ed", "senderEd"]);
+            let e2ee_packet = json_str(map, &["e2ee_content", "e2eeContent", "packet"]);
+
+            let decrypted_preview = if guard.authenticated && guard.user_id > 0 {
+                e2ee_packet.and_then(|pkt| {
+                    crate::e2ee::session_fence::try_decrypt_ordinary_preview_for_account(
+                        guard.user_id,
+                        pkt,
+                        chat_id,
+                        sender_id,
+                        sender_ed,
+                        is_ru,
+                    )
+                })
+            } else {
+                None
+            };
+
+            if let Some(preview) = decrypted_preview {
+                preview
+            } else {
+                let raw_body = json_str(map, &["body", "preview", "text"]).unwrap_or("");
+                let lower = raw_body.to_ascii_lowercase();
+                if raw_body.is_empty()
+                    || lower == "new secret message"
+                    || lower == "encrypted message"
+                    || lower == "new message"
+                    || raw_body == "Зашифрованное сообщение"
+                {
                     if is_ru {
                         "Новое сообщение".to_owned()
                     } else {
                         "New message".to_owned()
                     }
-                })
+                } else if lower == "sent a media file" {
+                    if is_ru {
+                        "Отправлен медиафайл".to_owned()
+                    } else {
+                        "Sent a media file".to_owned()
+                    }
+                } else {
+                    raw_body.to_owned()
+                }
+            }
         };
         let route = if cid > 0 {
             format!("/chat/{cid}")
@@ -444,8 +480,17 @@ pub fn daemon_ingest_fcm_push(payload_json: &str) -> Result<DaemonNotificationDe
 mod tests {
     use super::*;
 
+    fn test_guard() -> std::sync::MutexGuard<'static, ()> {
+        static TEST_LOCK: OnceLock<Mutex<()>> = OnceLock::new();
+        TEST_LOCK
+            .get_or_init(|| Mutex::new(()))
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+    }
+
     #[test]
     fn daemon_lifecycle_fcm_dedup_account_fence_and_ui_sync_work() {
+        let _serial = test_guard();
         let _ = daemon_configure_account(0, false, Some("ru".to_owned())).unwrap();
         let st = daemon_configure_account(42, true, Some("ru".to_owned())).unwrap();
         assert!(st.authenticated);
@@ -514,5 +559,93 @@ mod tests {
         assert!(!after_logout.authenticated);
         assert!(!after_logout.running);
         assert!(!daemon_is_running());
+    }
+
+    #[test]
+    fn ordinary_e2ee_notification_decrypts_while_secret_chat_stays_redacted() {
+        let _serial = test_guard();
+        use base64::engine::general_purpose::STANDARD as BASE64;
+        use base64::Engine;
+        use crate::e2ee::ordinary::{
+            derive_public_identity, encrypt_ordinary_message, OrdinarySecretKeys,
+        };
+        use crate::e2ee::session_fence::{open_account_session, revoke_account};
+
+        let sender_id = 701;
+        let recipient_id = 702;
+        let _ = revoke_account(recipient_id);
+        let _ = daemon_configure_account(recipient_id, true, Some("ru".to_owned())).unwrap();
+        let _ = daemon_detach_ui().unwrap();
+
+        let sender_keys = OrdinarySecretKeys {
+            user_id: sender_id,
+            epoch: "ep-sender".to_owned(),
+            dh_seed: BASE64.encode([0x41u8; 32]),
+            ed_seed: BASE64.encode([0x42u8; 32]),
+        };
+        let recipient_keys = OrdinarySecretKeys {
+            user_id: recipient_id,
+            epoch: "ep-recip".to_owned(),
+            dh_seed: BASE64.encode([0x51u8; 32]),
+            ed_seed: BASE64.encode([0x52u8; 32]),
+        };
+        let recipient_pub = derive_public_identity(&recipient_keys).unwrap();
+        let _opened = open_account_session(
+            recipient_id,
+            vec![recipient_keys],
+            Some("ep-recip".to_owned()),
+            None,
+            None,
+        )
+        .unwrap();
+
+        let packet = encrypt_ordinary_message(
+            &sender_keys,
+            &recipient_pub,
+            88,
+            r#"{"text":"Привет из обычного E2EE чата!"}"#,
+            None,
+            None,
+            None,
+        )
+        .unwrap();
+
+        // 1. Ordinary E2EE push (is_secret = false) decrypts to real text
+        let ordinary_payload = serde_json::json!({
+            "type": "new_message",
+            "target_user_id": recipient_id,
+            "chat_id": 88,
+            "message_id": 9001,
+            "sender_id": sender_id,
+            "is_secret": "false",
+            "title": "Алиса",
+            "body": "New secret message",
+            "e2ee_content": packet,
+        })
+        .to_string();
+        let ordinary_decision = daemon_ingest_fcm_push(&ordinary_payload).unwrap();
+        assert!(ordinary_decision.show);
+        assert!(!ordinary_decision.is_secret);
+        assert_eq!(ordinary_decision.body, "Привет из обычного E2EE чата!");
+
+        // 2. True Double Ratchet secret chat (is_secret = true) NEVER exposes plaintext
+        let secret_payload = serde_json::json!({
+            "type": "new_message",
+            "target_user_id": recipient_id,
+            "chat_id": 89,
+            "message_id": 9002,
+            "sender_id": sender_id,
+            "is_secret": "true",
+            "title": "Алиса",
+            "body": "New secret message",
+            "e2ee_content": packet,
+        })
+        .to_string();
+        let secret_decision = daemon_ingest_fcm_push(&secret_payload).unwrap();
+        assert!(secret_decision.show);
+        assert!(secret_decision.is_secret);
+        assert_eq!(secret_decision.body, "Новое секретное сообщение");
+
+        let _ = daemon_configure_account(0, false, None).unwrap();
     }
 }

@@ -5,8 +5,9 @@ use std::sync::{Mutex, OnceLock};
 use zeroize::Zeroizing;
 
 use super::ordinary::{
-    decode_b64_32, decrypt_ordinary_batch, encrypt_ordinary_message, open_draft, seal_draft,
-    OrdinaryBatchOutcome, OrdinaryDecryptJob, OrdinaryPublicIdentity, OrdinarySecretKeys,
+    decode_b64_32, decrypt_ordinary_batch, decrypt_ordinary_preview_for_recipient,
+    encrypt_ordinary_message, open_draft, seal_draft, OrdinaryBatchOutcome, OrdinaryDecryptJob,
+    OrdinaryPublicIdentity, OrdinarySecretKeys,
 };
 use super::double_ratchet::{dr_decrypt_metadata, dr_encrypt, DrDecryptOutcome, DrEncryptOutcome};
 use super::E2eeError;
@@ -386,6 +387,76 @@ pub fn has_secret_seeds(session_handle: u64, account_epoch: u64) -> bool {
         && guard.current_epochs.get(&s.user_id).copied() == Some(account_epoch)
         && s.secret_static_seed.is_some()
         && s.secret_identity_seed.is_some()
+}
+
+/// Attempts to decrypt an Ordinary E2EE notification preview using the active
+/// in-memory keyring for `user_id`. Returns `None` if no active session/key
+/// exists or decryption fails. Never used for Double Ratchet secret chats.
+pub fn try_decrypt_ordinary_preview_for_account(
+    user_id: i64,
+    packet: &str,
+    chat_id: Option<i64>,
+    from_user: Option<i64>,
+    sender_ed: Option<&str>,
+    is_ru: bool,
+) -> Option<String> {
+    if user_id <= 0 || packet.trim().is_empty() {
+        return None;
+    }
+    let keyring: HashMap<String, OrdinarySecretKeys> = {
+        let guard = registry().lock().ok()?;
+        let current_epoch = guard.current_epochs.get(&user_id).copied()?;
+        let session = guard.sessions.values().find(|s| {
+            s.user_id == user_id
+                && s.account_epoch == current_epoch
+                && !s.keyring_meta.is_empty()
+        })?;
+        session.keyring_meta.clone()
+    };
+
+    let content = decrypt_ordinary_preview_for_recipient(
+        &keyring,
+        packet,
+        chat_id,
+        from_user,
+        sender_ed,
+    )
+    .ok()?;
+
+    let raw_text = content
+        .get("text")
+        .and_then(|v| v.as_str())
+        .or_else(|| content.get("caption").and_then(|v| v.as_str()))
+        .map(|s| s.split("\n\u{2063}nios-interactive-v1:").next().unwrap_or(s).trim())
+        .filter(|s| !s.is_empty());
+
+    if let Some(text) = raw_text {
+        let chars: Vec<char> = text.chars().collect();
+        if chars.len() > 160 {
+            let truncated: String = chars[..160].iter().collect();
+            return Some(format!("{truncated}…"));
+        }
+        return Some(text.to_owned());
+    }
+
+    if content.get("sticker_id").is_some() || content.get("sticker").is_some() {
+        return Some(if is_ru { "Стикер" } else { "Sticker" }.to_owned());
+    }
+    if content.get("upload_id").is_some()
+        || content.get("attachment").is_some()
+        || content.get("media").is_some()
+        || content.get("file_name").is_some()
+    {
+        return Some(
+            if is_ru {
+                "Отправлен медиафайл"
+            } else {
+                "Sent a media file"
+            }
+            .to_owned(),
+        );
+    }
+    None
 }
 
 #[cfg(test)]

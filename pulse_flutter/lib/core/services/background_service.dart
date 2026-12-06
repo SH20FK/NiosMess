@@ -125,6 +125,31 @@ class BackgroundService {
     }
   }
 
+  /// Consumes queued inline-reply and mark-as-read actions received by
+  /// `NiosNotificationActionReceiver` while the UI was backgrounded.
+  static Future<List<Map<String, dynamic>>>
+  consumePendingNotificationActions() async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) {
+      return const <Map<String, dynamic>>[];
+    }
+    try {
+      final raw = await _daemonChannel.invokeMethod<List<Object?>>(
+        'consumePendingNotificationActions',
+      );
+      if (raw == null || raw.isEmpty) return const <Map<String, dynamic>>[];
+      return raw
+          .whereType<Map<Object?, Object?>>()
+          .map(
+            (m) => m.map(
+              (k, v) => MapEntry(k?.toString() ?? '', v),
+            ),
+          )
+          .toList(growable: false);
+    } catch (_) {
+      return const <Map<String, dynamic>>[];
+    }
+  }
+
   static Future<void> applyPolicy(AccountBackgroundPolicy policy) {
     _wantService = _authenticated && policy.keepService;
     _wantWakeLock = _authenticated && policy.keepCpuAwake;

@@ -31,6 +31,7 @@
 
     <application
         android:enableOnBackInvokedCallback="true"
+        android:localeConfig="@xml/locales_config"
         android:label="NiosMess"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
@@ -44,6 +45,7 @@
             android:launchMode="singleTop"
             android:taskAffinity=""
             android:theme="@style/LaunchTheme"
+            android:colorMode="wideColorGamut"
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
             android:hardwareAccelerated="true"
             android:windowSoftInputMode="adjustResize">
@@ -54,6 +56,10 @@
             <meta-data
               android:name="io.flutter.embedding.android.NormalTheme"
               android:resource="@style/NormalTheme"
+              />
+            <meta-data
+              android:name="android.app.shortcuts"
+              android:resource="@xml/shortcuts"
               />
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
@@ -103,6 +109,9 @@
                 <action android:name="com.google.firebase.MESSAGING_EVENT" />
             </intent-filter>
         </service>
+        <receiver
+            android:name=".NiosNotificationActionReceiver"
+            android:exported="false" />
     </application>
     <!-- Required to query activities that can process text and external apps -->
     <queries>

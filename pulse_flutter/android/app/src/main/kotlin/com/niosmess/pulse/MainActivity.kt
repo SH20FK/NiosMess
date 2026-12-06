@@ -1,7 +1,9 @@
 package com.niosmess.pulse
 
 import android.app.ActivityManager
+import android.app.LocaleManager
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.graphics.ImageFormat
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
@@ -11,11 +13,13 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Environment
 import android.os.Handler
+import android.os.LocaleList
 import android.os.Looper
 import android.os.PowerManager
 import android.os.StatFs
 import android.provider.Settings
 import android.view.Display
+import android.view.HapticFeedbackConstants
 import android.view.Surface
 import android.view.SurfaceView
 import android.view.View
@@ -329,6 +333,30 @@ class MainActivity : FlutterFragmentActivity() {
                 "getDisplayRefreshInfo" -> {
                     result.success(getDisplayRefreshInfo())
                 }
+                "performHaptic" -> {
+                    val args = call.arguments as? Map<*, *>
+                    val type = args?.get("type") as? String ?: "tap"
+                    result.success(performNativeHaptic(type))
+                }
+                "updateChatShortcuts" -> {
+                    val args = call.arguments as? Map<*, *>
+                    val rawChats = args?.get("chats") as? List<*>
+                    val chats = rawChats?.mapNotNull { it as? Map<*, *> }.orEmpty()
+                    NiosShortcutsManager.updateChatShortcuts(applicationContext, chats)
+                    result.success(true)
+                }
+                "clearChatShortcuts" -> {
+                    NiosShortcutsManager.clearShortcuts(applicationContext)
+                    result.success(true)
+                }
+                "setAppLocale" -> {
+                    val args = call.arguments as? Map<*, *>
+                    val localeCode = args?.get("localeCode") as? String
+                    result.success(setPerAppLocale(localeCode))
+                }
+                "getAppLocale" -> {
+                    result.success(getPerAppLocale())
+                }
                 else -> result.notImplemented()
             }
         }
@@ -375,6 +403,9 @@ class MainActivity : FlutterFragmentActivity() {
                     pendingDaemonRoute = null
                     result.success(route)
                 }
+                "consumePendingNotificationActions" -> {
+                    result.success(NiosNotificationActionReceiver.drainPendingActions())
+                }
                 else -> result.notImplemented()
             }
         }
@@ -392,9 +423,90 @@ class MainActivity : FlutterFragmentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            try {
+                window.colorMode = ActivityInfo.COLOR_MODE_WIDE_COLOR_GAMUT
+            } catch (_: Throwable) {}
+        }
         captureDaemonRoute(intent)
         registerDisplayListener()
         enableHighRefreshRate()
+    }
+
+    private fun performNativeHaptic(type: String): Boolean {
+        val view = window?.decorView ?: return false
+        val constant = when (type) {
+            "confirm" -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                HapticFeedbackConstants.CONFIRM
+            } else {
+                HapticFeedbackConstants.VIRTUAL_KEY
+            }
+            "reject", "destructive" -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                HapticFeedbackConstants.REJECT
+            } else {
+                HapticFeedbackConstants.LONG_PRESS
+            }
+            "gestureStart" -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                HapticFeedbackConstants.GESTURE_START
+            } else {
+                HapticFeedbackConstants.KEYBOARD_TAP
+            }
+            "gestureThreshold" -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                HapticFeedbackConstants.GESTURE_THRESHOLD_ACTIVATE
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                HapticFeedbackConstants.GESTURE_START
+            } else {
+                HapticFeedbackConstants.VIRTUAL_KEY
+            }
+            "segmentTick" -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                HapticFeedbackConstants.SEGMENT_FREQUENT_TICK
+            } else {
+                HapticFeedbackConstants.CLOCK_TICK
+            }
+            "reaction", "light" -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+                HapticFeedbackConstants.TEXT_HANDLE_MOVE
+            } else {
+                HapticFeedbackConstants.CLOCK_TICK
+            }
+            "medium", "notification" -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                HapticFeedbackConstants.CONTEXT_CLICK
+            } else {
+                HapticFeedbackConstants.VIRTUAL_KEY
+            }
+            else -> HapticFeedbackConstants.CLOCK_TICK
+        }
+        return try {
+            view.performHapticFeedback(constant)
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    private fun setPerAppLocale(localeCode: String?): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return false
+        return try {
+            val lm = getSystemService(LocaleManager::class.java) ?: return false
+            val normalized = localeCode?.trim()?.lowercase()
+            lm.applicationLocales = if (normalized.isNullOrEmpty()) {
+                LocaleList.getEmptyLocaleList()
+            } else {
+                LocaleList.forLanguageTags(normalized)
+            }
+            true
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    private fun getPerAppLocale(): String? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return null
+        return try {
+            val lm = getSystemService(LocaleManager::class.java) ?: return null
+            val locales = lm.applicationLocales
+            if (locales.isEmpty) null else locales.get(0)?.language
+        } catch (_: Throwable) {
+            null
+        }
     }
 
     override fun onAttachedToWindow() {

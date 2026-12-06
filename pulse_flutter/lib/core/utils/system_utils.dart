@@ -99,4 +99,60 @@ class SystemUtils {
       return null;
     }
   }
+
+  /// Publishes up to 4 recent non-secret chats as Android Dynamic Shortcuts &
+  /// Direct Share targets.
+  static Future<void> updateChatShortcuts(
+    List<Map<String, Object?>> chats,
+  ) async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+    try {
+      await _channel.invokeMethod<void>('updateChatShortcuts', {
+        'chats': chats,
+      });
+    } on MissingPluginException {
+      return;
+    } catch (e) {
+      debugPrint('[SystemUtils] updateChatShortcuts error: $e');
+    }
+  }
+
+  /// Removes all dynamic chat shortcuts (must be called on logout).
+  static Future<void> clearChatShortcuts() async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+    try {
+      await _channel.invokeMethod<void>('clearChatShortcuts');
+    } on MissingPluginException {
+      return;
+    } catch (e) {
+      debugPrint('[SystemUtils] clearChatShortcuts error: $e');
+    }
+  }
+
+  /// Synchronizes the Android 13+ Per-App Language (`LocaleManager`) with the
+  /// user's in-app locale preference (`null` resets to system default).
+  static Future<void> setAppLocale(String? localeCode) async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+    try {
+      await _channel.invokeMethod<void>('setAppLocale', {
+        'localeCode': localeCode,
+      });
+    } on MissingPluginException {
+      return;
+    } catch (e) {
+      debugPrint('[SystemUtils] setAppLocale error: $e');
+    }
+  }
+
+  /// Reads the Android 13+ Per-App Language override (`null` if following system).
+  static Future<String?> getAppLocale() async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return null;
+    try {
+      return await _channel.invokeMethod<String>('getAppLocale');
+    } on MissingPluginException {
+      return null;
+    } catch (_) {
+      return null;
+    }
+  }
 }

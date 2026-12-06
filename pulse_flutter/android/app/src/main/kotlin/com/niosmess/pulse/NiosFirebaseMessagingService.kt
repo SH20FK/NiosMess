@@ -4,12 +4,17 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.app.Person
+import android.app.RemoteInput
 import android.content.Intent
+import android.graphics.Color
+import android.graphics.drawable.Icon
 import android.os.Build
 import android.util.Log
 import com.google.firebase.messaging.RemoteMessage
 import io.flutter.plugins.firebase.messaging.FlutterFirebaseMessagingService
 import org.json.JSONObject
+import java.util.Locale
 
 /**
  * Native FCM receiver that handles background data-only pushes directly inside
@@ -21,6 +26,7 @@ import org.json.JSONObject
 class NiosFirebaseMessagingService : FlutterFirebaseMessagingService() {
     companion object {
         private const val TAG = "NiosFcmNative"
+        private const val BRAND_FOREST_HEX = "#1D4D3E"
     }
 
     override fun onMessageReceived(remoteMessage: RemoteMessage) {
@@ -45,13 +51,18 @@ class NiosFirebaseMessagingService : FlutterFirebaseMessagingService() {
             val reason = decision.optString("suppressed_reason", "")
 
             if (show) {
+                val chatId = remoteMessage.data["chat_id"]?.toLongOrNull()
+                    ?: remoteMessage.data["chatId"]?.toLongOrNull()
+                    ?: 0L
                 showNativeNotification(
                     channelId = decision.optString("channel_id", "niosmess_messages"),
                     notificationId = decision.optInt("notification_id", 1001),
                     title = decision.optString("title", "NiosMess"),
                     body = decision.optString("body", ""),
                     route = decision.optString("route", "/main/chats"),
+                    chatId = chatId,
                     isCall = decision.optBoolean("is_call", false),
+                    isSecret = decision.optBoolean("is_secret", false),
                 )
                 return
             }
@@ -74,14 +85,16 @@ class NiosFirebaseMessagingService : FlutterFirebaseMessagingService() {
         title: String,
         body: String,
         route: String,
+        chatId: Long,
         isCall: Boolean,
+        isSecret: Boolean,
     ) {
         val manager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val importance = if (isCall) {
                 NotificationManager.IMPORTANCE_HIGH
             } else {
-                NotificationManager.IMPORTANCE_DEFAULT
+                NotificationManager.IMPORTANCE_HIGH
             }
             val channelName = if (isCall) "NiosMess Calls" else "NiosMess Messages"
             manager.createNotificationChannel(NotificationChannel(channelId, channelName, importance))
@@ -105,15 +118,79 @@ class NiosFirebaseMessagingService : FlutterFirebaseMessagingService() {
             Notification.Builder(this)
         }
 
-        val notification = builder
+        builder
             .setSmallIcon(R.drawable.ic_notification)
+            .setColor(Color.parseColor(BRAND_FOREST_HEX))
             .setContentTitle(title)
             .setContentText(body)
             .setContentIntent(pending)
             .setAutoCancel(true)
             .setCategory(if (isCall) Notification.CATEGORY_CALL else Notification.CATEGORY_MESSAGE)
-            .build()
 
-        manager.notify(notificationId, notification)
+        if (!isCall && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            val me = Person.Builder().setName("NiosMess").build()
+            val sender = Person.Builder().setName(title).build()
+            val style = Notification.MessagingStyle(me)
+                .setConversationTitle(title)
+                .addMessage(body, System.currentTimeMillis(), sender)
+            builder.setStyle(style)
+        }
+
+        // Native Inline Reply (RemoteInput) + Mark as Read for ordinary chat messages
+        if (!isCall && !isSecret && chatId > 0L && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            val isRu = Locale.getDefault().language.startsWith("ru", ignoreCase = true)
+            val replyLabel = if (isRu) "Ответить" else "Reply"
+            val readLabel = if (isRu) "Прочитано" else "Mark as read"
+
+            val remoteInput = RemoteInput.Builder(NiosNotificationActionReceiver.KEY_TEXT_REPLY)
+                .setLabel(replyLabel)
+                .build()
+
+            val replyIntent = Intent(this, NiosNotificationActionReceiver::class.java).apply {
+                action = NiosNotificationActionReceiver.ACTION_INLINE_REPLY
+                putExtra(NiosNotificationActionReceiver.EXTRA_CHAT_ID, chatId)
+                putExtra(NiosNotificationActionReceiver.EXTRA_NOTIFICATION_ID, notificationId)
+            }
+            val replyFlags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE
+            } else {
+                PendingIntent.FLAG_UPDATE_CURRENT
+            }
+            val replyPendingIntent = PendingIntent.getBroadcast(
+                this,
+                notificationId xor 0x1001,
+                replyIntent,
+                replyFlags,
+            )
+            val replyAction = Notification.Action.Builder(
+                Icon.createWithResource(this, R.drawable.ic_notification),
+                replyLabel,
+                replyPendingIntent,
+            )
+                .addRemoteInput(remoteInput)
+                .setAllowGeneratedReplies(true)
+                .build()
+            builder.addAction(replyAction)
+
+            val readIntent = Intent(this, NiosNotificationActionReceiver::class.java).apply {
+                action = NiosNotificationActionReceiver.ACTION_MARK_READ
+                putExtra(NiosNotificationActionReceiver.EXTRA_CHAT_ID, chatId)
+                putExtra(NiosNotificationActionReceiver.EXTRA_NOTIFICATION_ID, notificationId)
+            }
+            val readPendingIntent = PendingIntent.getBroadcast(
+                this,
+                notificationId xor 0x2002,
+                readIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+            val readAction = Notification.Action.Builder(
+                Icon.createWithResource(this, R.drawable.ic_notification),
+                readLabel,
+                readPendingIntent,
+            ).build()
+            builder.addAction(readAction)
+        }
+
+        manager.notify(notificationId, builder.build())
     }
 }

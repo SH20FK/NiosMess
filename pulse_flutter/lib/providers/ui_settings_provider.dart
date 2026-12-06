@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pulse_flutter/core/theme/avatar_shape.dart';
+import 'package:pulse_flutter/core/utils/system_utils.dart';
 import 'package:pulse_flutter/models/settings/auto_download.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -619,14 +620,20 @@ class UiSettingsNotifier extends Notifier<UiSettingsState> {
     debounced: true,
   );
 
-  void setLocaleCode(String? value) => _set<String?>(
-    _localeCodeKey,
-    (value ?? '').trim().isEmpty ? null : value!.trim().toLowerCase(),
-    (s) => s.localeCode,
-    (s, v) => v == null
-        ? s.copyWith(clearLocaleCode: true)
-        : s.copyWith(localeCode: v),
-  );
+  void setLocaleCode(String? value) {
+    final normalized = (value ?? '').trim().isEmpty
+        ? null
+        : value!.trim().toLowerCase();
+    _set<String?>(
+      _localeCodeKey,
+      normalized,
+      (s) => s.localeCode,
+      (s, v) => v == null
+          ? s.copyWith(clearLocaleCode: true)
+          : s.copyWith(localeCode: v),
+    );
+    unawaited(SystemUtils.setAppLocale(normalized));
+  }
 
   void setTimeZoneMode(AppTimeZoneMode value) => _set<AppTimeZoneMode>(
     _timeZoneModeKey,

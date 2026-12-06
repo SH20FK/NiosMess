@@ -56,3 +56,5 @@
 -keep,includedescriptorclasses class com.niosmess.pulse.NiosCoreJni { *; }
 -keep class com.niosmess.pulse.NiosBackgroundDaemonService { *; }
 -keep class com.niosmess.pulse.NiosFirebaseMessagingService { *; }
+-keep class com.niosmess.pulse.NiosNotificationActionReceiver { *; }
+-keep class com.niosmess.pulse.NiosShortcutsManager { *; }

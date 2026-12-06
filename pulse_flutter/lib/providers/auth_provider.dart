@@ -22,6 +22,7 @@ import 'package:pulse_flutter/providers/web_socket_provider.dart';
 import 'package:pulse_flutter/repositories/auth_repository.dart';
 import 'package:pulse_flutter/core/storage/cache_service.dart';
 import 'package:pulse_flutter/core/services/push_notification_service.dart';
+import 'package:pulse_flutter/core/utils/system_utils.dart';
 import 'package:pulse_flutter/core/services/background_service.dart';
 import 'package:pulse_flutter/services/oauth_service.dart';
 import 'package:pulse_flutter/services/protocol/nios_protocol_accounts.dart';
@@ -581,6 +582,7 @@ class AuthNotifier extends Notifier<AuthState> {
                 ref.read(callSessionProvider.notifier).shutdownForAccountExit(),
           ),
         stopHandler(PushNotificationService.clearAccount),
+        stopHandler(SystemUtils.clearChatShortcuts),
       ]);
       // Even if a handler failed, stop account services. Keep their private
       // data for recovery rather than erase under a still-running handler.

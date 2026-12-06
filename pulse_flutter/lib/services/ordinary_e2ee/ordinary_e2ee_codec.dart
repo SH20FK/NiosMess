@@ -474,6 +474,77 @@ class OrdinaryCodec {
         as E2eJson;
   }
 
+  /// Decrypts an Ordinary E2EE message packet for a local notification preview
+  /// using the recipient's keyring. Never used for Double Ratchet secret chats.
+  /// If [senderEd] is provided, verifies the Ed25519 signature strictly.
+  static Future<E2eJson?> decryptNotificationPreview(
+    Map<String, OrdinaryKeys> keyring,
+    String encoded, {
+    int? chatId,
+    int? senderId,
+    String? senderEd,
+  }) async {
+    if (keyring.isEmpty || encoded.trim().isEmpty) return null;
+    try {
+      final p = packet(encoded);
+      final h = header(encoded);
+      if (h['v'] != 1) return null;
+      if (chatId != null && chatId > 0 && h['chat'] != chatId) return null;
+      if (senderId != null && senderId > 0 && h['sender'] != senderId) {
+        return null;
+      }
+      final body = p['body'];
+      final signature = p['signature'];
+      if (body is! String || signature is! String) return null;
+      if (senderEd != null &&
+          senderEd.isNotEmpty &&
+          !await verify(body, signature, senderEd)) {
+        return null;
+      }
+      final boxes = h['boxes'];
+      if (boxes is! Map) return null;
+
+      OrdinaryKeys? own;
+      Map<String, dynamic>? ownBox;
+      for (final candidate in keyring.values) {
+        final rawBox = boxes['${candidate.userId}'];
+        if (rawBox is Map && rawBox['epoch'] == candidate.epoch) {
+          own = candidate;
+          ownBox = Map<String, dynamic>.from(rawBox);
+          break;
+        }
+      }
+      if (own == null || ownBox == null) return null;
+
+      final from = h['sender'];
+      final fromKey = '$from';
+      final selfRecipient =
+          boxes.length == 1 && own.userId == from && boxes.containsKey(fromKey);
+      if ((!selfRecipient && boxes.length != 2) || !boxes.containsKey(fromKey)) {
+        return null;
+      }
+
+      final aad = _aad(h);
+      final binding = '$aad:${own.userId}:${own.epoch}';
+      final key = await open(
+        ownBox['box'] as String,
+        await _wrap(await own.dh, h['ephemeral'] as String, binding),
+        binding,
+      );
+      if (key.length != 32) return null;
+      final decoded = jsonDecode(
+        utf8.decode(await open(h['cipher'] as String, SecretKey(key), aad)),
+      );
+      return decoded is Map<String, dynamic>
+          ? decoded
+          : decoded is Map
+          ? Map<String, dynamic>.from(decoded)
+          : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
   static Future<String> pair(
     OrdinaryKeys own,
     List<int> recovery,

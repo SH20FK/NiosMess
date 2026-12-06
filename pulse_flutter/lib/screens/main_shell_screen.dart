@@ -14,6 +14,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:pulse_flutter/core/services/push_notification_service.dart';
 import 'package:pulse_flutter/providers/auth_provider.dart';
+import 'package:pulse_flutter/providers/backend_chat_provider.dart';
 import 'package:pulse_flutter/providers/chat_list_fab_provider.dart';
 import 'package:pulse_flutter/providers/chat_list_scroll_provider.dart';
 import 'package:pulse_flutter/features/chats/application/inbox_search_controller.dart';
@@ -214,6 +215,25 @@ class _MainShellScreenState extends ConsumerState<MainShellScreen>
           }
         }),
       );
+      _wireNotificationCallbacks();
+      unawaited(
+        BackgroundService.consumePendingNotificationActions().then((actions) {
+          if (!mounted || actions.isEmpty) return;
+          for (final item in actions) {
+            final type = item['type']?.toString();
+            final chatId = int.tryParse(item['chat_id']?.toString() ?? '');
+            if (chatId == null || chatId <= 0) continue;
+            if (type == 'mark_read') {
+              unawaited(_handleNotificationMarkRead(chatId));
+            } else if (type == 'reply') {
+              final text = item['text']?.toString().trim() ?? '';
+              if (text.isNotEmpty) {
+                unawaited(_handleNotificationInlineReply(chatId, text));
+              }
+            }
+          }
+        }),
+      );
     }
     if (ref.exists(secretChatCoordinatorProvider)) {
       ref
@@ -222,6 +242,33 @@ class _MainShellScreenState extends ConsumerState<MainShellScreen>
           ?.setTransportAllowed(policy.keepSocket);
     }
     unawaited(BackgroundService.applyPolicy(policy));
+  }
+
+  void _wireNotificationCallbacks() {
+    PushNotificationService.onInlineReply = _handleNotificationInlineReply;
+    PushNotificationService.onMarkRead = _handleNotificationMarkRead;
+  }
+
+  Future<void> _handleNotificationInlineReply(int chatId, String text) async {
+    if (!mounted || chatId <= 0 || text.trim().isEmpty) return;
+    try {
+      final localId = 'notif_${DateTime.now().microsecondsSinceEpoch}';
+      await ref
+          .read(chatMessagesProvider(chatId).notifier)
+          .sendNotificationReply(text.trim(), localId: localId);
+      await ref.read(chatsProvider.notifier).markReadFromInbox(chatId);
+    } catch (e) {
+      debugPrint('[MainShell] Inline notification reply failed: $e');
+    }
+  }
+
+  Future<void> _handleNotificationMarkRead(int chatId) async {
+    if (!mounted || chatId <= 0) return;
+    try {
+      await ref.read(chatsProvider.notifier).markReadFromInbox(chatId);
+    } catch (e) {
+      debugPrint('[MainShell] Notification mark-read failed: $e');
+    }
   }
 
   void _scheduleTabWarmup() {
@@ -440,6 +487,18 @@ class _MainShellScreenState extends ConsumerState<MainShellScreen>
     _callSubscription?.close();
     BackgroundService.detachUi();
     BackgroundService.workCount.removeListener(_syncBackgroundPolicy);
+    if (identical(
+      PushNotificationService.onInlineReply,
+      _handleNotificationInlineReply,
+    )) {
+      PushNotificationService.onInlineReply = null;
+    }
+    if (identical(
+      PushNotificationService.onMarkRead,
+      _handleNotificationMarkRead,
+    )) {
+      PushNotificationService.onMarkRead = null;
+    }
     _performance?.setInteractionActive(this, false);
     _startupTimer?.cancel();
     _tabWarmupTimer?.cancel();

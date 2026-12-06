@@ -411,6 +411,83 @@ pub fn decrypt_ordinary_message(
         .map_err(|_| E2eeError::InvalidFormat("Invalid UTF-8 body".to_owned()))
 }
 
+/// Decrypts an Ordinary E2EE packet for background notification preview using
+/// the recipient's active keyring. Never used for Double Ratchet secret chats.
+/// When `sender_ed` is provided, verifies the Ed25519 signature strictly; when
+/// absent (background push without cached peer identity), relies on X25519 +
+/// AES-GCM authentication with the recipient's own key and header AAD.
+pub fn decrypt_ordinary_preview_for_recipient(
+    keyring: &HashMap<String, OrdinarySecretKeys>,
+    packet: &str,
+    expected_chat: Option<i64>,
+    expected_from: Option<i64>,
+    sender_ed: Option<&str>,
+) -> Result<Value, E2eeError> {
+    let outer_bytes = decode_b64(packet, None)?;
+    let outer: EnvelopeOuter = serde_json::from_slice(&outer_bytes)
+        .map_err(|_| E2eeError::InvalidFormat("Invalid E2E packet".to_owned()))?;
+    let h: EnvelopeHeader = serde_json::from_str(&outer.body)
+        .map_err(|_| E2eeError::InvalidFormat("Invalid E2E header".to_owned()))?;
+
+    if h.v != 1 {
+        return Err(E2eeError::AuthenticationFailed);
+    }
+    if let Some(chat) = expected_chat {
+        if chat > 0 && h.chat != chat {
+            return Err(E2eeError::AuthenticationFailed);
+        }
+    }
+    if let Some(from) = expected_from {
+        if from > 0 && h.sender != from {
+            return Err(E2eeError::AuthenticationFailed);
+        }
+    }
+    if let Some(ed) = sender_ed {
+        if !ed.is_empty() && !verify_text(&outer.body, &outer.signature, ed) {
+            return Err(E2eeError::AuthenticationFailed);
+        }
+    }
+
+    let own = keyring
+        .values()
+        .find(|k| {
+            let own_key = k.user_id.to_string();
+            h.boxes
+                .get(&own_key)
+                .map(|b| b.epoch == k.epoch)
+                .unwrap_or(false)
+        })
+        .ok_or(E2eeError::KeyUnavailable)?;
+
+    let from_key = h.sender.to_string();
+    let self_recipient =
+        h.boxes.len() == 1 && own.user_id == h.sender && h.boxes.contains_key(&from_key);
+    if (!self_recipient && h.boxes.len() != 2) || !h.boxes.contains_key(&from_key) {
+        return Err(E2eeError::InvalidRecipients);
+    }
+
+    let own_key = own.user_id.to_string();
+    let box_entry = h
+        .boxes
+        .get(&own_key)
+        .ok_or(E2eeError::InvalidRecipients)?;
+
+    let aad = message_aad(h.chat, h.sender, &h.epoch, &h.id, h.reply, h.edit, &h.ephemeral)?;
+    let binding = format!("{aad}:{}:{}", own.user_id, own.epoch);
+    let own_dh_seed = decode_b64_32(&own.dh_seed)?;
+    let wrap_key = wrap_ecdh_key(&own_dh_seed, &h.ephemeral, &binding, None)?;
+    let msg_key_vec = open_raw(&box_entry.sealed_box, &wrap_key, &binding)?;
+    if msg_key_vec.len() != E2EE_KEY_BYTES {
+        return Err(E2eeError::InvalidKey("Invalid key size".to_owned()));
+    }
+    let mut msg_key = Zeroizing::new([0u8; E2EE_KEY_BYTES]);
+    msg_key.copy_from_slice(&msg_key_vec);
+
+    let plain_bytes = open_raw(&h.cipher, &msg_key, &aad)?;
+    serde_json::from_slice(&plain_bytes)
+        .map_err(|_| E2eeError::InvalidFormat("Invalid decrypted body JSON".to_owned()))
+}
+
 pub async fn decrypt_ordinary_batch(jobs: Vec<OrdinaryDecryptJob>) -> Vec<OrdinaryBatchOutcome> {
     hal::run_blocking(move || {
         jobs.into_iter()
