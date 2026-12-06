@@ -13,8 +13,6 @@ target/
 pulse_flutter/web/pkg/
 packages/*/web/pkg/
 packages/nios_core_ffi/lib/src/wasm/
-.flutter-plugins
-.flutter-plugins-dependencies
 *.iml
 *.g.dart
 *.freezed.dart
@@ -32,7 +30,13 @@ output/
 *.exe
 *.msi
 *.pfx
+*.jks
+*.keystore
 *.apk
+*.aab
+*.tmp
+*.bak
+*.orig
 
 # === IDE / Editor ===
 .vscode/
@@ -102,7 +106,16 @@ serviceAccountKey.json
 
 # === Local-only docs / scripts (keep locally, not in repo) ===
 backend_changes/
-design/exteragram-analysis/
+/design/
+/audit/
+/docs/
+/legal/
+/IDEA.md
+/NIOSPLUS.md
+/UPGRADE_PLAN.md
+/NIOS_CORE_RUST_PLAN.md
+CLAUDE.md
+GEMINI.md
 tgsettref/
 goal.md
 design.md
@@ -116,4 +129,7 @@ NiosMess_Setup.iss
 update_script.ps1
 dev_proxy.py
 __pycache__/
+*.pyc
+.pytest_cache/
+.mypy_cache/
 
