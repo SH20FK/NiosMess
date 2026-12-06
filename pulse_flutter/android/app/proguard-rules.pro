@@ -58,3 +58,8 @@
 -keep class com.niosmess.pulse.NiosFirebaseMessagingService { *; }
 -keep class com.niosmess.pulse.NiosNotificationActionReceiver { *; }
 -keep class com.niosmess.pulse.NiosShortcutsManager { *; }
+-keep class com.niosmess.pulse.NiosRecentChatsWidgetProvider { *; }
+-keep class com.niosmess.pulse.NiosQuickContactsWidgetProvider { *; }
+-keep class com.niosmess.pulse.NiosWidgetStore { *; }
+-keep class com.niosmess.pulse.NiosTelecomConnectionService { *; }
+-keep class com.niosmess.pulse.NiosTelecomConnectionService$* { *; }

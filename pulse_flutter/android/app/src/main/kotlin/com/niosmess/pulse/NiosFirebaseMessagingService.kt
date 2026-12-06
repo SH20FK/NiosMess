@@ -136,6 +136,38 @@ class NiosFirebaseMessagingService : FlutterFirebaseMessagingService() {
             builder.setStyle(style)
         }
 
+        // Android 11+ Bubbles API for ordinary conversations (links to ShortcutManager chat_$chatId)
+        if (!isCall && !isSecret && chatId > 0L && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            try {
+                val bubbleIntent = Intent(this, MainActivity::class.java).apply {
+                    action = Intent.ACTION_VIEW
+                    flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                    putExtra("nios_route", "/chat/$chatId")
+                }
+                val bubbleFlags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE
+                } else {
+                    PendingIntent.FLAG_UPDATE_CURRENT
+                }
+                val bubblePending = PendingIntent.getActivity(
+                    this,
+                    notificationId xor 0x3003,
+                    bubbleIntent,
+                    bubbleFlags,
+                )
+                val bubbleMeta = Notification.BubbleMetadata.Builder(
+                    bubblePending,
+                    Icon.createWithResource(this, R.drawable.ic_notification),
+                )
+                    .setDesiredHeight(600)
+                    .setAutoExpandBubble(false)
+                    .setSuppressNotification(false)
+                    .build()
+                builder.setShortcutId("chat_$chatId")
+                builder.setBubbleMetadata(bubbleMeta)
+            } catch (_: Throwable) {}
+        }
+
         // Native Inline Reply (RemoteInput) + Mark as Read for ordinary chat messages
         if (!isCall && !isSecret && chatId > 0L && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
             val isRu = Locale.getDefault().language.startsWith("ru", ignoreCase = true)

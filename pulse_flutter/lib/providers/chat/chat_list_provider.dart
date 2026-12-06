@@ -81,6 +81,7 @@ class ChatsNotifier extends AsyncNotifier<List<ApiChatSummary>> {
   int? _pendingChatsAccountId;
   CacheService? _pendingChatsCache;
   String _lastShortcutsSignature = '';
+  String _lastWidgetsSignature = '';
 
   void _syncDynamicShortcuts(List<ApiChatSummary> chats) {
     final top = chats
@@ -88,21 +89,63 @@ class ChatsNotifier extends AsyncNotifier<List<ApiChatSummary>> {
         .take(4)
         .toList(growable: false);
     final signature = top.map((c) => '${c.id}:${c.name}').join('|');
-    if (signature == _lastShortcutsSignature) return;
-    _lastShortcutsSignature = signature;
-    unawaited(
-      SystemUtils.updateChatShortcuts(
-        top
-            .map(
-              (c) => <String, Object?>{
-                'chatId': c.id,
-                'title': c.name.trim(),
-                'isSecret': c.isSecret,
-              },
-            )
-            .toList(growable: false),
-      ),
-    );
+    if (signature != _lastShortcutsSignature) {
+      _lastShortcutsSignature = signature;
+      unawaited(
+        SystemUtils.updateChatShortcuts(
+          top
+              .map(
+                (c) => <String, Object?>{
+                  'chatId': c.id,
+                  'title': c.name.trim(),
+                  'isSecret': c.isSecret,
+                },
+              )
+              .toList(growable: false),
+        ),
+      );
+    }
+
+    // Sync both Material You Home Screen widgets (4x2 Recent Chats + 4x1 Quick Contacts)
+    final widgetChats = chats
+        .where((c) => !c.isArchived && c.id > 0 && c.name.trim().isNotEmpty)
+        .take(4)
+        .toList(growable: false);
+    final totalUnread = chats
+        .where((c) => !c.isArchived)
+        .fold<int>(0, (sum, c) => sum + c.unreadCount);
+    final ui = ref.read(uiSettingsProvider);
+    final useSystemColors = ui.useSystemDynamic;
+    final customAccentArgb = useSystemColors ? null : ui.seedColor.toARGB32();
+    final widgetPayload = widgetChats
+        .map((c) {
+          final preview = c.isSecret
+              ? ''
+              : (c.lastMessage?.content ?? '').trim().replaceAll('\n', ' ');
+          return <String, Object?>{
+            'chatId': c.id,
+            'title': c.name.trim(),
+            'preview': preview.length > 80
+                ? '${preview.substring(0, 80)}…'
+                : preview,
+            'unread': c.unreadCount,
+            'isSecret': c.isSecret,
+          };
+        })
+        .toList(growable: false);
+    final wSig =
+        '$totalUnread|$useSystemColors|$customAccentArgb|${widgetPayload.map((e) => '${e['chatId']}:${e['title']}:${e['preview']}:${e['unread']}').join('|')}';
+    if (wSig != _lastWidgetsSignature) {
+      _lastWidgetsSignature = wSig;
+      unawaited(
+        SystemUtils.updateHomeWidgets(
+          chats: widgetPayload,
+          totalUnread: totalUnread,
+          useSystemColors: useSystemColors,
+          customAccentArgb: customAccentArgb,
+        ),
+      );
+    }
   }
 
   void _persistChats(List<ApiChatSummary> chats) {

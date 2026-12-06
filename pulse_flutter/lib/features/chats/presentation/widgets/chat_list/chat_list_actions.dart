@@ -314,6 +314,9 @@ extension _ChatListActions on _ChatListScreenState {
   ) async {
     if (!mounted) return;
     switch (action) {
+      case ChatActionResult.preview:
+        await _peekChat(context, chat);
+        return;
       case ChatActionResult.markRead:
         await _markRead(chat);
         return;
@@ -339,6 +342,37 @@ extension _ChatListActions on _ChatListScreenState {
         await _leaveChat(context, chat);
         return;
     }
+  }
+
+  /// Opens Peek & Pop preview for [chat] using locally cached messages without
+  /// sending any read receipt.
+  Future<void> _peekChat(BuildContext context, ApiChatSummary chat) async {
+    final int? currentUserId = ref.read(authProvider).session?.userId;
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final bool isMuted = ref.read(chatMutedProvider(chat.id)).value ?? false;
+    List<ApiMessage> cached = const <ApiMessage>[];
+    if (!chat.isSecret) {
+      try {
+        cached = await EncryptedMessageCache.loadMessages(
+          chat.id,
+          userId: currentUserId,
+        );
+      } catch (_) {}
+    }
+    if (!context.mounted) return;
+    await ChatPeekPreviewDialog.show(
+      context,
+      chat: chat,
+      avatarColor: _avatarColor(chat.id, scheme),
+      messages: cached,
+      currentUserId: currentUserId,
+      isMuted: isMuted,
+      onOpenChat: () {
+        if (context.mounted) context.push('/chat/${chat.id}');
+      },
+      onMarkRead: () => unawaited(_markRead(chat)),
+      onToggleMute: () => unawaited(_toggleMute(chat)),
+    );
   }
 
   /// Adds [chat] to a folder's own list, or takes it out of it.

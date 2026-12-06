@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 import 'package:pulse_flutter/core/sound/app_sound.dart';
 import 'package:pulse_flutter/core/utils/shared_utilities.dart';
+import 'package:pulse_flutter/core/utils/system_utils.dart';
 import 'package:pulse_flutter/models/api/call_models.dart';
 import 'package:pulse_flutter/providers/auth_provider.dart';
 import 'package:pulse_flutter/providers/web_socket_provider.dart';
@@ -443,7 +444,15 @@ class CallSessionManager {
     // WebRTC owns audio from capture until teardown; media tones must not
     // request a competing focus or reset the communication route.
     try {
+      unawaited(
+        SystemUtils.reportTelecomOutgoingCall(
+          roomId: roomId,
+          calleeName: peerName ?? 'NiosMess',
+          isVideo: isVideo,
+        ),
+      );
       await _connect();
+      unawaited(SystemUtils.reportTelecomCallActive(roomId));
     } catch (e) {
       debugPrint('[CallSessionManager] start failed: $e');
       await end();
@@ -482,7 +491,15 @@ class CallSessionManager {
           isGroup: isGroup,
         );
       }
+      unawaited(
+        SystemUtils.reportTelecomIncomingCall(
+          roomId: roomId,
+          callerName: peerName ?? 'NiosMess',
+          isVideo: isVideo,
+        ),
+      );
       await _connect();
+      unawaited(SystemUtils.reportTelecomCallActive(roomId));
     } catch (e) {
       debugPrint('[CallSessionManager] accept failed: $e');
       await end();
@@ -505,6 +522,7 @@ class CallSessionManager {
     _ended = true;
     final CallSessionData data = currentData;
     _cleanup();
+    unawaited(SystemUtils.reportTelecomEndCall(roomId));
     await _session?.end();
     _releaseCallSound();
     if (identical(ref.read(callSessionProvider), this)) {
@@ -529,6 +547,7 @@ class CallSessionManager {
     if (_ended) return;
     _ended = true;
     _cleanup();
+    unawaited(SystemUtils.reportTelecomEndCall(roomId));
     await _session?.end();
     _releaseCallSound();
     if (identical(ref.read(callSessionProvider), this)) {

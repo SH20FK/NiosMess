@@ -10,6 +10,8 @@ import 'package:dynamic_color/dynamic_color.dart';
 import 'package:flutter/foundation.dart'
     show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/gestures.dart' show GestureBinding;
+import 'package:flutter/services.dart'
+    show SystemChrome, SystemUiMode, SystemUiOverlayStyle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:universal_io/io.dart';
 import 'package:pulse_flutter/core/diagnostics/app_logger.dart';
@@ -61,6 +63,7 @@ Future<void> main() async {
       if (!kIsWeb && (Platform.isAndroid || Platform.isIOS)) {
         // Aligns touch sampling with 90/120/144Hz+ VSync to eliminate scroll jitter.
         GestureBinding.instance.resamplingEnabled = true;
+        unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
       }
       registerNiosProtocolLicenses();
       registerNotoEmojiLicenses();
@@ -88,6 +91,14 @@ Future<void> main() async {
         logger.info('BOOTSTRAP_FIRST_FRAME', source: 'bootstrap');
         if (!kIsWeb && Platform.isAndroid) {
           unawaited(SystemUtils.enableHighRefreshRate());
+          final blur =
+              UiSettingsNotifier.cachedPrefs?.getBool(
+                'ui.privacyBlurInRecents',
+              ) ??
+              false;
+          if (blur) {
+            unawaited(SystemUtils.setRecentsPrivacyBlur(true));
+          }
         }
       });
     },
@@ -502,8 +513,29 @@ class _PulseAppState extends ConsumerState<PulseApp> {
                       ],
                     ),
                   );
+                  final isDark =
+                      Theme.of(innerContext).brightness == Brightness.dark;
+                  final overlayStyle = SystemUiOverlayStyle(
+                    statusBarColor: Colors.transparent,
+                    statusBarIconBrightness: isDark
+                        ? Brightness.light
+                        : Brightness.dark,
+                    statusBarBrightness: isDark
+                        ? Brightness.dark
+                        : Brightness.light,
+                    systemNavigationBarColor: Colors.transparent,
+                    systemNavigationBarDividerColor: Colors.transparent,
+                    systemNavigationBarIconBrightness: isDark
+                        ? Brightness.light
+                        : Brightness.dark,
+                    systemNavigationBarContrastEnforced: false,
+                  );
+                  final styledTree = AnnotatedRegion<SystemUiOverlayStyle>(
+                    value: overlayStyle,
+                    child: appTree,
+                  );
                   if ((fontScale.scale - 1.0).abs() < 0.001) {
-                    return appTree;
+                    return styledTree;
                   }
                   final mediaQuery = MediaQuery.of(innerContext).copyWith(
                     // The system text size is honoured and multiplied by the
@@ -513,7 +545,7 @@ class _PulseAppState extends ConsumerState<PulseApp> {
                       appScale: fontScale.scale,
                     ),
                   );
-                  return MediaQuery(data: mediaQuery, child: appTree);
+                  return MediaQuery(data: mediaQuery, child: styledTree);
                 },
               ),
             );

@@ -32,6 +32,8 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterFragmentActivity() {
     private var bluetoothMesh: BluetoothMeshPlugin? = null
     private var displayListener: DisplayManager.DisplayListener? = null
+    private var explicitSecureFlag: Boolean = false
+    private var privacyBlurInRecents: Boolean = false
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         bluetoothMesh?.onPermissionsResult(requestCode)
@@ -71,6 +73,7 @@ class MainActivity : FlutterFragmentActivity() {
             when (call.method) {
                 "setSecureFlag" -> {
                     val enabled = call.arguments as? Boolean ?: false
+                    explicitSecureFlag = enabled
                     if (enabled) {
                         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
                     } else {
@@ -357,6 +360,74 @@ class MainActivity : FlutterFragmentActivity() {
                 "getAppLocale" -> {
                     result.success(getPerAppLocale())
                 }
+                "setRecentsPrivacyBlur" -> {
+                    val args = call.arguments as? Map<*, *>
+                    val enabled = args?.get("enabled") as? Boolean ?: false
+                    applyRecentsPrivacyBlur(enabled)
+                    result.success(true)
+                }
+                "updateHomeWidgets" -> {
+                    val args = call.arguments as? Map<*, *>
+                    val rawChats = args?.get("chats") as? List<*>
+                    val chats = rawChats?.mapNotNull { it as? Map<*, *> }.orEmpty()
+                    val totalUnread = (args?.get("totalUnread") as? Number)?.toInt() ?: 0
+                    val useSystemColors = args?.get("useSystemColors") as? Boolean ?: true
+                    val customAccent = (args?.get("customAccentArgb") as? Number)?.toInt()
+                    NiosWidgetStore.saveAndRefresh(
+                        context = applicationContext,
+                        chats = chats,
+                        totalUnread = totalUnread,
+                        useSystemColors = useSystemColors,
+                        customAccentArgb = customAccent,
+                    )
+                    result.success(true)
+                }
+                "clearHomeWidgets" -> {
+                    NiosWidgetStore.clearAndRefresh(applicationContext)
+                    result.success(true)
+                }
+                "telecomIncomingCall" -> {
+                    val args = call.arguments as? Map<*, *>
+                    val roomId = args?.get("roomId") as? String ?: ""
+                    val callerName = args?.get("callerName") as? String ?: "NiosMess"
+                    val isVideo = args?.get("isVideo") as? Boolean ?: false
+                    NiosTelecomConnectionService.reportIncomingCall(
+                        applicationContext,
+                        roomId,
+                        callerName,
+                        isVideo,
+                    )
+                    result.success(true)
+                }
+                "telecomOutgoingCall" -> {
+                    val args = call.arguments as? Map<*, *>
+                    val roomId = args?.get("roomId") as? String ?: ""
+                    val calleeName = args?.get("calleeName") as? String ?: "NiosMess"
+                    val isVideo = args?.get("isVideo") as? Boolean ?: false
+                    NiosTelecomConnectionService.reportOutgoingCall(
+                        applicationContext,
+                        roomId,
+                        calleeName,
+                        isVideo,
+                    )
+                    result.success(true)
+                }
+                "telecomCallActive" -> {
+                    val args = call.arguments as? Map<*, *>
+                    val roomId = args?.get("roomId") as? String ?: ""
+                    NiosTelecomConnectionService.setCallActive(roomId)
+                    result.success(true)
+                }
+                "telecomEndCall" -> {
+                    val args = call.arguments as? Map<*, *>
+                    val roomId = args?.get("roomId") as? String
+                    if (roomId.isNullOrBlank()) {
+                        NiosTelecomConnectionService.endAllCalls()
+                    } else {
+                        NiosTelecomConnectionService.endCall(roomId)
+                    }
+                    result.success(true)
+                }
                 else -> result.notImplemented()
             }
         }
@@ -423,14 +494,54 @@ class MainActivity : FlutterFragmentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            try {
-                window.colorMode = ActivityInfo.COLOR_MODE_WIDE_COLOR_GAMUT
-            } catch (_: Throwable) {}
-        }
+        enableEdgeToEdgeAndHdr()
         captureDaemonRoute(intent)
         registerDisplayListener()
         enableHighRefreshRate()
+    }
+
+    override fun onPause() {
+        if (privacyBlurInRecents && Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        }
+        super.onPause()
+    }
+
+    private fun enableEdgeToEdgeAndHdr() {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                window.setDecorFitsSystemWindows(false)
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                window.isNavigationBarContrastEnforced = false
+                window.isStatusBarContrastEnforced = false
+            }
+            window.statusBarColor = android.graphics.Color.TRANSPARENT
+            window.navigationBarColor = android.graphics.Color.TRANSPARENT
+
+            // Ultra HDR (Android 14+) with Wide Color Gamut (DCI-P3) fallback
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                val hdrSupported = resolveActiveDisplay()?.isHdr == true
+                window.colorMode = if (hdrSupported) {
+                    ActivityInfo.COLOR_MODE_HDR
+                } else {
+                    ActivityInfo.COLOR_MODE_WIDE_COLOR_GAMUT
+                }
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                window.colorMode = ActivityInfo.COLOR_MODE_WIDE_COLOR_GAMUT
+            }
+        } catch (_: Throwable) {}
+    }
+
+    private fun applyRecentsPrivacyBlur(enabled: Boolean) {
+        privacyBlurInRecents = enabled
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            try {
+                setRecentsScreenshotEnabled(!enabled)
+            } catch (_: Throwable) {}
+        } else if (!enabled && !explicitSecureFlag) {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        }
     }
 
     private fun performNativeHaptic(type: String): Boolean {
@@ -516,6 +627,9 @@ class MainActivity : FlutterFragmentActivity() {
 
     override fun onResume() {
         super.onResume()
+        if (privacyBlurInRecents && !explicitSecureFlag && Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        }
         enableHighRefreshRate()
     }
 

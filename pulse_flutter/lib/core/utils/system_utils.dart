@@ -155,4 +155,103 @@ class SystemUtils {
       return null;
     }
   }
+
+  /// Hides the app's preview in Android Recents without blocking in-app
+  /// screenshots (uses `setRecentsScreenshotEnabled(false)` on Android 13+).
+  static Future<void> setRecentsPrivacyBlur(bool enabled) async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+    try {
+      await _channel.invokeMethod<void>('setRecentsPrivacyBlur', {
+        'enabled': enabled,
+      });
+    } on MissingPluginException {
+      return;
+    } catch (e) {
+      debugPrint('[SystemUtils] setRecentsPrivacyBlur error: $e');
+    }
+  }
+
+  /// Updates both Material You Home Screen widgets (Recent Chats 4x2 & Quick
+  /// Contacts 4x1). Uses system Material You colors when [useSystemColors] is
+  /// true, or applies [customAccentArgb] when the user customized theme colors.
+  static Future<void> updateHomeWidgets({
+    required List<Map<String, Object?>> chats,
+    required int totalUnread,
+    bool useSystemColors = true,
+    int? customAccentArgb,
+  }) async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+    try {
+      await _channel.invokeMethod<void>('updateHomeWidgets', <String, Object?>{
+        'chats': chats,
+        'totalUnread': totalUnread,
+        'useSystemColors': useSystemColors,
+        'customAccentArgb': ?customAccentArgb,
+      });
+    } on MissingPluginException {
+      return;
+    } catch (e) {
+      debugPrint('[SystemUtils] updateHomeWidgets error: $e');
+    }
+  }
+
+  /// Clears both Home Screen widgets immediately on logout.
+  static Future<void> clearHomeWidgets() async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+    try {
+      await _channel.invokeMethod<void>('clearHomeWidgets');
+    } on MissingPluginException {
+      return;
+    } catch (e) {
+      debugPrint('[SystemUtils] clearHomeWidgets error: $e');
+    }
+  }
+
+  static Future<void> reportTelecomIncomingCall({
+    required String roomId,
+    required String callerName,
+    required bool isVideo,
+  }) async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+    try {
+      await _channel.invokeMethod<void>('telecomIncomingCall', {
+        'roomId': roomId,
+        'callerName': callerName,
+        'isVideo': isVideo,
+      });
+    } catch (_) {}
+  }
+
+  static Future<void> reportTelecomOutgoingCall({
+    required String roomId,
+    required String calleeName,
+    required bool isVideo,
+  }) async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+    try {
+      await _channel.invokeMethod<void>('telecomOutgoingCall', {
+        'roomId': roomId,
+        'calleeName': calleeName,
+        'isVideo': isVideo,
+      });
+    } catch (_) {}
+  }
+
+  static Future<void> reportTelecomCallActive(String roomId) async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+    try {
+      await _channel.invokeMethod<void>('telecomCallActive', {
+        'roomId': roomId,
+      });
+    } catch (_) {}
+  }
+
+  static Future<void> reportTelecomEndCall([String? roomId]) async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+    try {
+      await _channel.invokeMethod<void>('telecomEndCall', {
+        'roomId': roomId ?? '',
+      });
+    } catch (_) {}
+  }
 }

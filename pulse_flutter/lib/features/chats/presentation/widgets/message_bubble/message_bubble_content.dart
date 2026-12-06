@@ -61,6 +61,18 @@ extension _MessageBubbleContent on MessageBubble {
             definition: interactive!,
             foreground: textColor,
           )
+        : (!isDeleted && SpoilerParticleText.containsSpoiler(text))
+        ? SpoilerParticleText(
+            text: text,
+            baseStyle:
+                textTheme.bodyMedium?.copyWith(
+                  color: textColor,
+                  fontSize: 15,
+                  height: 1.35,
+                ) ??
+                const TextStyle(fontSize: 15, height: 1.35),
+            particleColor: textColor,
+          )
         : InteractiveMessageText(
             text: text,
             baseStyle:

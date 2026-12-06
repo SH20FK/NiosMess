@@ -583,6 +583,7 @@ class AuthNotifier extends Notifier<AuthState> {
           ),
         stopHandler(PushNotificationService.clearAccount),
         stopHandler(SystemUtils.clearChatShortcuts),
+        stopHandler(SystemUtils.clearHomeWidgets),
       ]);
       // Even if a handler failed, stop account services. Keep their private
       // data for recovery rather than erase under a still-running handler.

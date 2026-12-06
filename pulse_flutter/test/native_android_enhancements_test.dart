@@ -11,6 +11,7 @@ import 'package:pulse_flutter/core/services/push_notification_service.dart';
 import 'package:pulse_flutter/core/utils/haptic_service.dart';
 import 'package:pulse_flutter/core/utils/system_utils.dart';
 import 'package:pulse_flutter/services/ordinary_e2ee/ordinary_e2ee_codec.dart';
+import 'package:pulse_flutter/widgets/chat/spoiler_particle_text.dart';
 
 class _FakeSecureStorage extends FlutterSecureStorage {
   _FakeSecureStorage(this._data);
@@ -192,6 +193,74 @@ void main() {
       expect(actions.first['text'], 'Ок, уже иду!');
       expect(actions.last['type'], 'mark_read');
       expect(actions.last['chat_id'], 77);
+    });
+
+    test('updates Material You widgets, privacy blur & TelecomManager', () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      final calls = <MethodCall>[];
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(systemChannel, (MethodCall call) async {
+            calls.add(call);
+            return true;
+          });
+
+      await SystemUtils.setRecentsPrivacyBlur(true);
+      await SystemUtils.updateHomeWidgets(
+        chats: const <Map<String, Object?>>[
+          <String, Object?>{
+            'chatId': 10,
+            'title': 'Алиса',
+            'preview': 'Привет!',
+            'unread': 2,
+            'isSecret': false,
+          },
+        ],
+        totalUnread: 2,
+        useSystemColors: true,
+      );
+      await SystemUtils.clearHomeWidgets();
+      await SystemUtils.reportTelecomIncomingCall(
+        roomId: 'room-1',
+        callerName: 'Алиса',
+        isVideo: true,
+      );
+      await SystemUtils.reportTelecomCallActive('room-1');
+      await SystemUtils.reportTelecomEndCall('room-1');
+
+      final methods = calls.map((c) => c.method).toList();
+      expect(
+        methods,
+        containsAll(<String>[
+          'setRecentsPrivacyBlur',
+          'updateHomeWidgets',
+          'clearHomeWidgets',
+          'telecomIncomingCall',
+          'telecomCallActive',
+          'telecomEndCall',
+        ]),
+      );
+    });
+  });
+
+  group('SpoilerParticleText (||spoiler||)', () {
+    test('parses spoiler and non-spoiler segments accurately', () {
+      expect(SpoilerParticleText.containsSpoiler('обычный текст'), isFalse);
+      expect(SpoilerParticleText.containsSpoiler('смотри ||секрет|| ок'), isTrue);
+
+      final segments = SpoilerParticleText.splitSegments(
+        'начало ||спойлер 1|| середина ||спойлер 2|| конец',
+      );
+      expect(segments, hasLength(5));
+      expect(segments[0].text, 'начало ');
+      expect(segments[0].isSpoiler, isFalse);
+      expect(segments[1].text, 'спойлер 1');
+      expect(segments[1].isSpoiler, isTrue);
+      expect(segments[2].text, ' середина ');
+      expect(segments[2].isSpoiler, isFalse);
+      expect(segments[3].text, 'спойлер 2');
+      expect(segments[3].isSpoiler, isTrue);
+      expect(segments[4].text, ' конец');
+      expect(segments[4].isSpoiler, isFalse);
     });
   });
 }

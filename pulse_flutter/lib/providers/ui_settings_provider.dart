@@ -96,6 +96,7 @@ class UiSettingsState {
     this.animateStickers = true,
     this.animateEmoji = true,
     this.avatarShape = AvatarShape.circle,
+    this.privacyBlurInRecents = false,
   });
 
   VisualThemeSettings get visualTheme => VisualThemeSettings(
@@ -148,7 +149,8 @@ class UiSettingsState {
       paletteStyle = PaletteStyle.expressive,
       animateStickers = true,
       animateEmoji = true,
-      avatarShape = AvatarShape.circle;
+      avatarShape = AvatarShape.circle,
+      privacyBlurInRecents = false;
 
   final ThemeMode themeMode;
   final Color seedColor;
@@ -180,6 +182,7 @@ class UiSettingsState {
   /// Outline of every avatar: the circle the app shipped with or the
   /// expressive rounded square. Drawn by `PulseAvatar`, never by the screens.
   final AvatarShape avatarShape;
+  final bool privacyBlurInRecents;
 
   UiSettingsState copyWith({
     ThemeMode? themeMode,
@@ -211,6 +214,7 @@ class UiSettingsState {
     bool? animateStickers,
     bool? animateEmoji,
     AvatarShape? avatarShape,
+    bool? privacyBlurInRecents,
   }) {
     return UiSettingsState(
       themeMode: themeMode ?? this.themeMode,
@@ -246,6 +250,8 @@ class UiSettingsState {
       animateStickers: animateStickers ?? this.animateStickers,
       animateEmoji: animateEmoji ?? this.animateEmoji,
       avatarShape: avatarShape ?? this.avatarShape,
+      privacyBlurInRecents:
+          privacyBlurInRecents ?? this.privacyBlurInRecents,
     );
   }
 
@@ -264,6 +270,7 @@ class UiSettingsNotifier extends Notifier<UiSettingsState> {
   static const String _compactKey = 'ui.compact';
   static const String _hapticsKey = 'ui.haptics';
   static const String _hideOnlineKey = 'ui.hideOnline';
+  static const String _privacyBlurKey = 'ui.privacyBlurInRecents';
   static const String _soundEffectsKey = 'ui.soundEffects';
   static const String _soundVolumeKey = 'ui.soundVolume';
   static const String _localeCodeKey = 'ui.localeCode';
@@ -358,6 +365,8 @@ class UiSettingsNotifier extends Notifier<UiSettingsState> {
       compactMode: prefs.getBool(_compactKey) ?? defaults.compactMode,
       haptics: prefs.getBool(_hapticsKey) ?? defaults.haptics,
       hideOnline: prefs.getBool(_hideOnlineKey) ?? defaults.hideOnline,
+      privacyBlurInRecents:
+          prefs.getBool(_privacyBlurKey) ?? defaults.privacyBlurInRecents,
       soundEffects: prefs.getBool(_soundEffectsKey) ?? defaults.soundEffects,
       soundVolume: (prefs.getDouble(_soundVolumeKey) ?? defaults.soundVolume)
           .clamp(0.0, 1.0),
@@ -604,6 +613,16 @@ class UiSettingsNotifier extends Notifier<UiSettingsState> {
     (s) => s.hideOnline,
     (s, v) => s.copyWith(hideOnline: v),
   );
+
+  void setPrivacyBlurInRecents(bool value) {
+    _set<bool>(
+      _privacyBlurKey,
+      value,
+      (s) => s.privacyBlurInRecents,
+      (s, v) => s.copyWith(privacyBlurInRecents: v),
+    );
+    unawaited(SystemUtils.setRecentsPrivacyBlur(value));
+  }
 
   void setSoundEffects(bool value) => _set<bool>(
     _soundEffectsKey,

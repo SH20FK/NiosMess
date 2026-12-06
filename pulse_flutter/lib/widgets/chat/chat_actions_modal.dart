@@ -9,6 +9,7 @@ import 'package:pulse_flutter/widgets/chat/custom_emoji_text.dart';
 import 'package:pulse_flutter/widgets/pulse_avatar.dart';
 
 enum ChatActionResult {
+  preview,
   markRead,
   markUnread,
   togglePin,
@@ -106,6 +107,15 @@ class ChatActionsModal {
                 ),
               ],
             ),
+          ),
+          IconButton.filledTonal(
+            key: const ValueKey<ChatActionResult>(ChatActionResult.preview),
+            onPressed: () =>
+                Navigator.of(context).pop(ChatActionResult.preview),
+            icon: const Icon(Icons.visibility_outlined, size: 20),
+            tooltip: context.l10n.localeName.startsWith('ru')
+                ? 'Предпросмотр без прочтения'
+                : 'Preview unread',
           ),
         ],
       ),

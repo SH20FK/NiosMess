@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="nios_widget_bg">#151D1A</color>
+    <color name="nios_widget_row_bg">#1E2A25</color>
+    <color name="nios_widget_text">#E3EDE8</color>
+    <color name="nios_widget_subtext">#9FB3AA</color>
+    <color name="nios_widget_accent">#7AD9B3</color>
+    <color name="nios_widget_on_accent">#003826</color>
+    <color name="nios_widget_pill_bg">#1F4B3B</color>
+    <color name="nios_widget_pill_text">#A8F2D1</color>
+    <color name="nios_widget_avatar_bg">#234F3E</color>
+</resources>

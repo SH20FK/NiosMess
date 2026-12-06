@@ -14,6 +14,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:universal_io/io.dart';
 import 'package:pulse_flutter/services/miniapps/miniapp_e2ee_client.dart';
 import 'package:pulse_flutter/core/sound/app_sound.dart';
 import 'package:pulse_flutter/core/services/desktop_pasteboard_service.dart';
@@ -200,6 +202,35 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar>
 
   void _updateState(VoidCallback fn) {
     if (mounted) setState(fn);
+  }
+
+  /// Handles rich content pasted from Android Gboard / Samsung Keyboard /
+  /// system clipboard (GIFs, stickers, images) via `ContentInsertionConfiguration`.
+  Future<void> _handleInsertedContent(KeyboardInsertedContent content) async {
+    final bytes = content.data;
+    if (kIsWeb || bytes == null || bytes.isEmpty) return;
+    try {
+      final mime = content.mimeType.toLowerCase();
+      final ext = mime.contains('gif')
+          ? 'gif'
+          : mime.contains('webp')
+          ? 'webp'
+          : mime.contains('jpeg') || mime.contains('jpg')
+          ? 'jpg'
+          : mime.contains('heic')
+          ? 'heic'
+          : 'png';
+      final dir = await getTemporaryDirectory();
+      final file = File(
+        '${dir.path}/nios_kb_${DateTime.now().microsecondsSinceEpoch}.$ext',
+      );
+      await file.writeAsBytes(bytes, flush: true);
+      if (!mounted) return;
+      if (widget.hapticsEnabled) HapticService.tap();
+      widget.onAttachFiles?.call(<String>[file.path]);
+    } catch (e) {
+      debugPrint('[ChatInputBar] Rich content insertion failed: $e');
+    }
   }
 
 
@@ -718,6 +749,20 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar>
                                           controller: widget.inputController,
                                           focusNode: widget.inputFocusNode,
                                           readOnly: widget.isAiProcessing,
+                                          contentInsertionConfiguration:
+                                              ContentInsertionConfiguration(
+                                                allowedMimeTypes:
+                                                    const <String>[
+                                                      'image/png',
+                                                      'image/jpeg',
+                                                      'image/gif',
+                                                      'image/webp',
+                                                      'image/heic',
+                                                      'image/*',
+                                                    ],
+                                                onContentInserted:
+                                                    _handleInsertedContent,
+                                              ),
                                           textInputAction: widget.sendOnEnter
                                               ? TextInputAction.send
                                               : TextInputAction.newline,
