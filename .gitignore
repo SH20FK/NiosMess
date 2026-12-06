@@ -108,10 +108,12 @@ serviceAccountKey.json
 backend_changes/
 /design/
 /audit/
+/deploy/
 /docs/
 /legal/
 /IDEA.md
 /NIOSPLUS.md
+/NOTICE.md
 /UPGRADE_PLAN.md
 /NIOS_CORE_RUST_PLAN.md
 CLAUDE.md
