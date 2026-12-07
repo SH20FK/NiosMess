@@ -74,6 +74,7 @@ class SettingsLanguageRegionScreen extends ConsumerWidget {
                   ButtonSegment<String?>(
                     value: null,
                     label: Text(context.l10n.commonAutomatic),
+                    icon: const Icon(Icons.language_rounded),
                   ),
                   ButtonSegment<String?>(
                     value: 'ru',

@@ -1132,13 +1132,7 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen>
                       minimumSize: const Size.fromHeight(52),
                       shape: AppRadii.superellipse(16),
                     ),
-                    onPressed:
-                        _isLoading ||
-                            _finalizing ||
-                            _alreadyPublished ||
-                            (_textController.text.trim().isEmpty &&
-                                _selectedFiles.isEmpty &&
-                                _poll == null)
+                    onPressed: _isLoading || _finalizing || _alreadyPublished
                         ? null
                         : _submit,
                     child: _isLoading

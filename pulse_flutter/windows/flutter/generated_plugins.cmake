@@ -21,6 +21,7 @@ list(APPEND FLUTTER_PLUGIN_LIST
   tray_manager
   url_launcher_windows
   share_plus
+  webview_windows
   window_manager
   windows_taskbar
 )

@@ -787,7 +787,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
       final Finder entry = find.text(
-        AppLocalizationsRu().settingsV2Advanced,
+        AppLocalizationsRu().appearanceShapeAndCorners,
       );
       await tester.ensureVisible(entry);
       await tester.pump();
@@ -910,7 +910,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 600));
       final Finder entry = find.text(
-        AppLocalizationsRu().settingsV2Advanced,
+        AppLocalizationsRu().appearanceShapeAndCorners,
       );
       await tester.ensureVisible(entry);
       await tester.pump();

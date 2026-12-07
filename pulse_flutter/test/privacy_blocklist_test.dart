@@ -185,7 +185,8 @@ void main() {
       expect(find.text('Все'), findsOneWidget);
       expect(find.text('Мои контакты'), findsOneWidget);
       expect(find.text('Никто'), findsOneWidget);
-      expect(find.text('Исключения'), findsOneWidget);
+      expect(find.text('Всегда разрешать'), findsOneWidget);
+      expect(find.text('Никогда не разрешать'), findsOneWidget);
       semantics.dispose();
     });
 

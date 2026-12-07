@@ -161,6 +161,7 @@ class PulseAvatar extends ConsumerWidget {
     return Semantics(
       label: context.l10n.semanticsAvatar(name),
       image: true,
+      excludeSemantics: true,
       child: avatar,
     );
   }

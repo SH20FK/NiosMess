@@ -358,7 +358,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
 
       // Select Privacy section in master pane
-      final privacyFinder = find.byIcon(Icons.security_rounded);
+      final privacyFinder = find.byIcon(Icons.lock_person_rounded);
       await tester.scrollUntilVisible(
         privacyFinder,
         100.0,
@@ -557,7 +557,7 @@ void main() {
 
       // 3. Switch to Privacy: rules arrive from the stub, so the toggles
       // (read receipts, typing) render alongside the rule rows.
-      final privacyFinder = find.byIcon(Icons.security_rounded);
+      final privacyFinder = find.byIcon(Icons.lock_person_rounded);
       await tester.scrollUntilVisible(
         privacyFinder,
         -100.0,

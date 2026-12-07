@@ -819,21 +819,32 @@ class _MainShellScreenState extends ConsumerState<MainShellScreen>
                 // navbar + morphing FAB animate smoothly on their own layers.
                 // M3RouteTabSwitcher owns TickerMode(enabled: isActive) and
                 // RepaintBoundary per tab.
-                child: M3RouteTabSwitcher(
-                  onTransitionStateChanged: (_) => _syncInteraction(),
-                  index: currentIndex,
-                  controller: _tabTransition,
-                  animate: false,
-                  children: List<Widget>.generate(pages.length, (int index) {
-                    if (!_activatedTabs.contains(index)) {
-                      return const SizedBox.shrink();
-                    }
-                    // Chat tiles of a hidden tab must not start Hero flights.
-                    return HeroMode(
-                      enabled: index == currentIndex,
-                      child: pages[index],
+                child: Consumer(
+                  builder: (BuildContext context, WidgetRef ref, Widget? _) {
+                    final tier = ref.watch(
+                      adaptivePerformanceProvider.select((s) => s.tier),
                     );
-                  }),
+                    return M3RouteTabSwitcher(
+                      onTransitionStateChanged: (_) => _syncInteraction(),
+                      index: currentIndex,
+                      controller: _tabTransition,
+                      animate: !context.reduceMotion,
+                      // Same duration as the navigation bar indicator.
+                      duration: tier.isTierC
+                          ? M3Durations.short4
+                          : M3Durations.medium2,
+                      children: List<Widget>.generate(pages.length, (int index) {
+                        if (!_activatedTabs.contains(index)) {
+                          return const SizedBox.shrink();
+                        }
+                        // Chat tiles of a hidden tab must not start Hero flights.
+                        return HeroMode(
+                          enabled: index == currentIndex,
+                          child: pages[index],
+                        );
+                      }),
+                    );
+                  },
                 ),
               );
 

@@ -12,6 +12,7 @@ import 'package:pulse_flutter/providers/niosgram_provider.dart';
 import 'package:pulse_flutter/providers/web_socket_provider.dart';
 import 'package:pulse_flutter/core/storage/cache_service.dart';
 import 'package:pulse_flutter/features/niosgram/presentation/widgets/post_card/post_card.dart';
+import 'package:pulse_flutter/l10n/app_localizations.dart';
 import 'package:universal_io/io.dart';
 
 class _FeedAuthFixture extends AuthNotifier {
@@ -433,6 +434,9 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           child: MaterialApp(
+            locale: const Locale('en'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
             home: Scaffold(
               body: SingleChildScrollView(child: PostCard(post: post)),
             ),
