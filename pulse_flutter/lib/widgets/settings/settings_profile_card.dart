@@ -79,15 +79,35 @@ class SettingsProfileCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: <Widget>[
-                    Text(
-                      displayName,
-                      maxLines: dense ? 1 : 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: (dense ? text.titleSmall : text.titleLarge)
-                          ?.copyWith(
-                            color: foreground,
-                            fontWeight: FontWeight.w700,
-                          ),
+                    Builder(
+                      builder: (BuildContext context) {
+                        final String trimmedName = displayName.trim();
+                        final bool singleWord = !trimmedName.contains(
+                          RegExp(r'\s+'),
+                        );
+                        final TextStyle? nameStyle =
+                            (dense ? text.titleSmall : text.titleLarge)
+                                ?.copyWith(
+                                  color: foreground,
+                                  fontWeight: FontWeight.w700,
+                                );
+                        final Widget textWidget = Text(
+                          displayName,
+                          maxLines: dense || singleWord ? 1 : 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: nameStyle,
+                        );
+                        if (!dense &&
+                            singleWord &&
+                            trimmedName.length <= 20) {
+                          return FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: AlignmentDirectional.centerStart,
+                            child: textWidget,
+                          );
+                        }
+                        return textWidget;
+                      },
                     ),
                     if (username.isNotEmpty) ...<Widget>[
                       if (!dense) const SizedBox(height: 6),

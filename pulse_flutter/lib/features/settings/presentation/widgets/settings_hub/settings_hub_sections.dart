@@ -116,13 +116,16 @@ extension _SettingsHubSections on _ProfileScreenState {
   // behaves, and the rest. The registry owns which rows there are and their
   // order; the partition only decides the headlines. Anything the registry
   // adds without a bucket lands under «Ещё».
-  static const List<String> _personalHubIds = <String>['account', 'devices'];
+  static const List<String> _personalHubIds = <String>[
+    'account',
+    'devices',
+    'plus',
+  ];
   static const List<String> _appHubIds = <String>[
     'appearance',
     'chats',
     'notifications',
     'privacy',
-    'security',
     'storage',
     'language',
   ];
@@ -381,74 +384,12 @@ extension _SettingsHubSections on _ProfileScreenState {
     String username, {
     required bool wide,
   }) {
-    final Widget profileTile = SettingsProfileCard(
+    return SettingsProfileCard(
       displayName: displayName,
       username: username,
       avatarUrl: avatarUrl,
       dense: wide,
       onTap: () => _openAccount(wide: wide),
-    );
-    if (wide) {
-      return profileTile;
-    }
-
-    final ColorScheme scheme = Theme.of(context).colorScheme;
-    final TextTheme text = Theme.of(context).textTheme;
-    final double radius = SettingsSection.outerRadius(context);
-
-    return IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          Expanded(child: profileTile),
-          const SizedBox(width: AppSpacing.sm),
-          Semantics(
-            button: true,
-            label: context.l10n.profileShareQr,
-            excludeSemantics: true,
-            child: PressableSurface(
-              key: const ValueKey<String>('settings-hub-qr-tile'),
-              color: scheme.primaryContainer,
-              borderRadius: BorderRadius.circular(radius),
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.md,
-                vertical: AppSpacing.sm,
-              ),
-              onTap: () {
-                MyQrCodeSheet.show(
-                  context,
-                  username: username,
-                  displayName: displayName,
-                  avatarUrl: avatarUrl,
-                );
-              },
-              child: SizedBox(
-                width: 56,
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: <Widget>[
-                    Icon(
-                      Icons.qr_code_2_rounded,
-                      size: 26,
-                      color: scheme.onPrimaryContainer,
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'QR',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: text.labelSmall?.copyWith(
-                        color: scheme.onPrimaryContainer,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
     );
   }
 

@@ -74,50 +74,69 @@ void main() {
     },
   );
 
-  testWidgets('a new accent opens in a reveal together with its mark', (
-    tester,
-  ) async {
-    SharedPreferences.setMockInitialValues({'ui.useSystemDynamic': true});
-    final previousPrefs = UiSettingsNotifier.cachedPrefs;
-    UiSettingsNotifier.cachedPrefs = await SharedPreferences.getInstance();
-    addTearDown(() => UiSettingsNotifier.cachedPrefs = previousPrefs);
-    addTearDown(() => CircularThemeSwitcher.revealing.value = false);
-    await tester.pumpWidget(
-      ProviderScope(
-        child: MaterialApp(
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: const CircularThemeSwitcher(child: SettingsAppearanceScreen()),
+  testWidgets(
+    'switching accent and Light/Dark theme glides smoothly without abrupt reveal cutout',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({
+        'ui.useSystemDynamic': true,
+        'ui.themeMode': 'dark',
+      });
+      final previousPrefs = UiSettingsNotifier.cachedPrefs;
+      UiSettingsNotifier.cachedPrefs = await SharedPreferences.getInstance();
+      addTearDown(() => UiSettingsNotifier.cachedPrefs = previousPrefs);
+      addTearDown(() => CircularThemeSwitcher.revealing.value = false);
+      await tester.pumpWidget(
+        ProviderScope(
+          child: MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: const CircularThemeSwitcher(child: SettingsAppearanceScreen()),
+          ),
         ),
-      ),
-    );
-    await tester.pump(const Duration(milliseconds: 600));
-    final scope = ProviderScope.containerOf(
-      tester.element(find.byType(SettingsAppearanceScreen)),
-    );
-    final lagoon = find.byTooltip('Lagoon');
-    await tester.ensureVisible(lagoon);
-    await tester.pump(const Duration(milliseconds: 300));
-    expect(CircularThemeSwitcher.revealing.value, isFalse);
+      );
+      await tester.pump(const Duration(milliseconds: 700));
+      final scope = ProviderScope.containerOf(
+        tester.element(find.byType(SettingsAppearanceScreen)),
+      );
+      Color currentSurface() => Theme.of(
+        tester.element(find.byKey(const ValueKey('appearance-palette-strip'))),
+      ).colorScheme.surface;
+      final lagoon = find.byTooltip('Lagoon');
+      await tester.ensureVisible(lagoon);
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(CircularThemeSwitcher.revealing.value, isFalse);
 
-    await tester.tap(lagoon);
-    await tester.pump();
-    // The setting and the reveal start in the same frame: the mark on the
-    // swatch does not run ahead of the colours.
-    expect(scope.read(uiSettingsProvider).seedColor, const Color(0xff006c5b));
-    expect(scope.read(uiSettingsProvider).useSystemDynamic, isFalse);
-    expect(CircularThemeSwitcher.revealing.value, isTrue);
+      await tester.tap(lagoon);
+      await tester.pump();
+      expect(scope.read(uiSettingsProvider).seedColor, const Color(0xff006c5b));
+      expect(scope.read(uiSettingsProvider).useSystemDynamic, isFalse);
+      expect(CircularThemeSwitcher.revealing.value, isFalse);
 
-    await tester.pump(const Duration(milliseconds: 900));
-    expect(CircularThemeSwitcher.revealing.value, isFalse);
+      await tester.pump(const Duration(milliseconds: 700));
 
-    // The accent already in use has nothing to reveal.
-    await tester.tap(lagoon);
-    await tester.pump();
-    expect(CircularThemeSwitcher.revealing.value, isFalse);
-    await tester.pump(const Duration(milliseconds: 300));
-    expect(tester.takeException(), isNull);
-  });
+      // Switching Dark -> Light smoothly interpolates surfaces over ~580ms
+      // starting immediately on frame 0 (no frozen snapshot cutout).
+      final darkSurface = currentSurface();
+      final scrollable = tester.state<ScrollableState>(
+        find.byType(Scrollable).first,
+      );
+      scrollable.position.jumpTo(0);
+      await tester.pump(const Duration(milliseconds: 300));
+      final lightSegment = find.text('Light');
+      await tester.tap(lightSegment);
+      await tester.pump();
+      expect(scope.read(uiSettingsProvider).themeMode, ThemeMode.light);
+      expect(CircularThemeSwitcher.revealing.value, isFalse);
+
+      await tester.pump(const Duration(milliseconds: 220));
+      final midSurface = currentSurface();
+      await tester.pump(const Duration(milliseconds: 700));
+      final lightSurface = currentSurface();
+      expect(midSurface, isNot(darkSurface));
+      expect(midSurface, isNot(lightSurface));
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   for (final brightness in Brightness.values) {
     testWidgets(

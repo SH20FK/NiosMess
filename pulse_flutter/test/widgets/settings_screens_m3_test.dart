@@ -11,7 +11,7 @@ import 'package:pulse_flutter/models/api/profile_model.dart';
 import 'package:pulse_flutter/providers/auth_provider.dart';
 import 'package:pulse_flutter/providers/ui_settings_provider.dart';
 import 'package:pulse_flutter/screens/e2ee_settings_screen.dart';
-import 'package:pulse_flutter/screens/sessions_screen.dart';
+import 'package:pulse_flutter/features/sessions/presentation/sessions_screen.dart';
 import 'package:pulse_flutter/screens/settings_about_screen.dart';
 import 'package:pulse_flutter/screens/settings_account_screen.dart';
 import 'package:pulse_flutter/screens/settings_appearance_screen.dart';
@@ -567,44 +567,42 @@ void main() {
       });
 
       testWidgets(
-        '3.4 SettingsBentoHero renders tonal metrics and handles taps cleanly',
+        '3.4 P2 SettingsAccountScreen renders direct editable fields without Nios+ or QR bloat',
         (WidgetTester tester) async {
-          bool tapped = false;
           await tester.pumpWidget(
-            _wrapWithApp(
-              Scaffold(
-                body: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: SettingsBentoHero(
-                    animateEntrance: false,
-                    metrics: <SettingsBentoMetric>[
-                      const SettingsBentoMetric(
-                        icon: Icons.verified_user_rounded,
-                        label: 'Device Guard',
-                        value: 'Active',
-                        accent: true,
-                      ),
-                      SettingsBentoMetric(
-                        icon: Icons.enhanced_encryption_rounded,
-                        label: 'Secret Chats',
-                        value: 'E2EE',
-                        subtitle: 'Keys & sessions',
-                        onTap: () => tapped = true,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
+            _wrapWithApp(const SettingsAccountScreen()),
           );
           await tester.pump();
-          expect(find.text('Device Guard'), findsOneWidget);
-          expect(find.text('Active'), findsOneWidget);
-          expect(find.text('E2EE'), findsOneWidget);
-
-          await tester.tap(find.text('E2EE'));
-          await tester.pump();
-          expect(tapped, isTrue);
+          await tester.pump(const Duration(milliseconds: 300));
+          expect(
+            find.byKey(const ValueKey<String>('settings-profile-avatar-tap')),
+            findsOneWidget,
+          );
+          expect(
+            find.byKey(const ValueKey<String>('settings-profile-name')),
+            findsOneWidget,
+          );
+          expect(
+            find.byKey(const ValueKey<String>('settings-profile-username')),
+            findsOneWidget,
+          );
+          expect(
+            find.byKey(const ValueKey<String>('settings-profile-bio')),
+            findsOneWidget,
+          );
+          expect(
+            find.byKey(const ValueKey<String>('settings-account-delete')),
+            findsOneWidget,
+          );
+          expect(
+            find.byKey(const ValueKey<String>('settings-account-qr')),
+            findsNothing,
+          );
+          expect(
+            find.byKey(const ValueKey<String>('settings-account-plus')),
+            findsNothing,
+          );
+          expect(tester.takeException(), isNull);
         },
       );
 

@@ -6,7 +6,6 @@ import 'package:material_color_utilities/material_color_utilities.dart'
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:pulse_flutter/core/motion/m3_spring_constants.dart';
-import 'package:pulse_flutter/widgets/profile/my_qr_code_sheet.dart';
 import 'package:pulse_flutter/widgets/settings/settings_profile_card.dart';
 import 'package:pulse_flutter/widgets/motion/m3_spring_switcher.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -24,7 +23,7 @@ import 'package:pulse_flutter/features/account_deletion/presentation/account_del
 import 'package:pulse_flutter/screens/blocked_users_screen.dart';
 import 'package:pulse_flutter/screens/privacy_rule_detail_screen.dart';
 import 'package:pulse_flutter/screens/e2ee_settings_screen.dart';
-import 'package:pulse_flutter/screens/sessions_screen.dart';
+import 'package:pulse_flutter/features/sessions/presentation/sessions_screen.dart';
 import 'package:pulse_flutter/screens/settings_about_screen.dart';
 import 'package:pulse_flutter/screens/settings_account_screen.dart';
 import 'package:pulse_flutter/screens/settings_niosid_screen.dart';
@@ -34,8 +33,6 @@ import 'package:pulse_flutter/screens/settings_chats_screen.dart';
 import 'package:pulse_flutter/screens/settings_language_region_screen.dart';
 import 'package:pulse_flutter/screens/settings_notifications_screen.dart';
 import 'package:pulse_flutter/screens/settings_privacy_screen.dart';
-import 'package:pulse_flutter/screens/settings_security_screen.dart';
-import 'package:pulse_flutter/screens/settings_appearance_accent_screen.dart';
 import 'package:pulse_flutter/screens/settings_appearance_shape_screen.dart';
 import 'package:pulse_flutter/screens/settings_plus_store_screen.dart';
 import 'package:pulse_flutter/screens/settings_storage_screen.dart';
@@ -291,6 +288,11 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       return enabled && !refused
           ? context.l10n.commonEnabled
           : context.l10n.commonDisabled;
+    } else if (node.id == 'plus') {
+      final bool isPlus = ref.watch(
+        authProvider.select((AuthState a) => a.profile?.isNiosPlus ?? false),
+      );
+      return isPlus ? context.l10n.settingsPlusActive : '';
     }
     return '';
   }

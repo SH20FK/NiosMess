@@ -62,11 +62,11 @@ extension _SettingsHubDesktop on _ProfileScreenState {
     }
     return switch (uri.path) {
       '/settings/security' => (
-        page: const SettingsSecurityScreen(isEmbedded: true),
+        page: const SettingsPrivacyScreen(isEmbedded: true),
         fullWidth: false,
       ),
       '/settings/appearance/accent' => (
-        page: const SettingsAppearanceAccentScreen(isEmbedded: true),
+        page: const SettingsAppearanceScreen(isEmbedded: true),
         fullWidth: false,
       ),
       '/settings/appearance/shape' => (
@@ -253,8 +253,6 @@ extension _SettingsHubDesktop on _ProfileScreenState {
         return const SettingsChatsScreen(isEmbedded: true);
       case SettingsSectionId.privacy:
         return const SettingsPrivacyScreen(isEmbedded: true);
-      case SettingsSectionId.security:
-        return const SettingsSecurityScreen(isEmbedded: true);
       case SettingsSectionId.storage:
         return const SettingsStorageScreen(isEmbedded: true);
       case SettingsSectionId.languageRegion:

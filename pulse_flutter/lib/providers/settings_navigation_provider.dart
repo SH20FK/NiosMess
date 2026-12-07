@@ -11,7 +11,6 @@ enum SettingsSectionId {
   sessions,
   notifications,
   privacy,
-  security,
   chats,
   appearance,
   storage,
@@ -28,6 +27,8 @@ enum SettingsSectionId {
         'preferences': SettingsSectionId.notifications,
         // The delivery rules that did the saving live on Notifications now.
         'energySaving': SettingsSectionId.notifications,
+        // Device protection & OS privacy consolidated inside Privacy & Security.
+        'security': SettingsSectionId.privacy,
       };
 
   static SettingsSectionId fromString(String? raw) {

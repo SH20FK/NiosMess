@@ -212,28 +212,6 @@ class _E2eeSettingsScreenState extends ConsumerState<E2eeSettingsScreen> {
     return SettingsShell(
       title: l10n.e2eeScreenTitle,
       isEmbedded: widget.isEmbedded,
-      hero: SettingsBentoHero(
-        metrics: <SettingsBentoMetric>[
-          SettingsBentoMetric(
-            icon: _hasKey ? Icons.verified_user_rounded : Icons.vpn_key_outlined,
-            label: l10n.e2eeDeviceKey,
-            value: _loading
-                ? '…'
-                : _hasKey
-                ? l10n.e2eeStatusReady
-                : l10n.e2eeStatusNotSet,
-            accent: !_loading && _hasKey,
-            warning: !_loading && !_hasKey && _error == null,
-            onTap: !_loading && !_hasKey ? _generateKey : null,
-          ),
-          SettingsBentoMetric(
-            icon: Icons.enhanced_encryption_rounded,
-            label: l10n.e2eeProtocolLabel,
-            value: 'Double Ratchet',
-            subtitle: 'X25519 + Ed25519',
-          ),
-        ],
-      ),
       onRefresh: _refresh,
       children: [
         // The failure used to be a red sentence only; a live region announces

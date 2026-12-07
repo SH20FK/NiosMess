@@ -1,13 +1,18 @@
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pulse_flutter/core/localization/l10n.dart';
 import 'package:pulse_flutter/core/utils/app_toast.dart';
 import 'package:pulse_flutter/features/settings/domain/setting_id.dart';
 import 'package:pulse_flutter/features/settings/domain/settings_control.dart';
 import 'package:pulse_flutter/features/settings/presentation/settings_row.dart';
-import 'package:pulse_flutter/models/api/privacy_model.dart';
 import 'package:pulse_flutter/providers/auth_provider.dart';
 import 'package:pulse_flutter/providers/privacy_provider.dart';
+import 'package:pulse_flutter/providers/settings_navigation_provider.dart';
+import 'package:pulse_flutter/providers/ui_settings_provider.dart';
+import 'package:pulse_flutter/widgets/settings/account_security_section.dart';
 import 'package:pulse_flutter/widgets/settings/privacy_rule_row.dart';
 import 'package:pulse_flutter/widgets/settings_ui.dart';
 
@@ -128,9 +133,33 @@ class SettingsPrivacyScreen extends ConsumerWidget {
     final AppLocalizations l = context.l10n;
     final bool hasRules = privacy.rules.isNotEmpty;
     final bool available = !privacy.isLoading && hasRules;
+    final bool isAndroid =
+        !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+    final ({bool recentsBlur, bool screenshotAlerts, bool homeWidgets}) guard =
+        ref.watch(
+          uiSettingsProvider.select(
+            (UiSettingsState s) => (
+              recentsBlur: s.privacyBlurInRecents,
+              screenshotAlerts: s.screenshotAlertsEnabled,
+              homeWidgets: s.homeWidgetsAndShortcutsEnabled,
+            ),
+          ),
+        );
     final String errorMessage = privacy.error == 'privacy_save_failed'
         ? l.settingsPrivacySaveFailed
         : l.settingsPrivacyLoadFailed;
+
+    void openSecretChats() {
+      if (kIsWeb) {
+        context.go('/main/settings?section=e2ee');
+      } else if (isEmbedded) {
+        ref
+            .read(desktopSelectedSettingsSectionProvider.notifier)
+            .setSelectedSection(SettingsSectionId.e2ee);
+      } else {
+        context.push('/settings/e2ee');
+      }
+    }
 
     Widget rulesSection({
       required String title,
@@ -156,35 +185,26 @@ class SettingsPrivacyScreen extends ConsumerWidget {
       ],
     );
 
-    final PrivacyPolicy lastSeenPolicy = privacy.policyFor('last_seen');
-
     return SettingsShell(
       title: l.settingsV2Privacy,
       isEmbedded: isEmbedded,
       onRefresh: () => ref.read(privacyProvider.notifier).refresh(),
-      hero: SettingsBentoHero(
-        metrics: <SettingsBentoMetric>[
-          SettingsBentoMetric(
-            icon: Icons.visibility_rounded,
-            label: l.privacyRuleLastSeen,
-            value: hasRules ? lastSeenPolicy.localized(l) : '—',
-            accent: hasRules && lastSeenPolicy != PrivacyPolicy.everyone,
-          ),
-          SettingsBentoMetric(
-            icon: Icons.block_rounded,
-            label: l.privacyBlacklist,
-            value: '${privacy.blockedUsers.length}',
-            onTap: available ? () => _openBlockedUsers(context) : null,
-          ),
-        ],
-      ),
       children: <Widget>[
-        // Blocking and the secret chats answer for themselves, so they sit
-        // under the header instead of after the wall of visibility rules.
+        const AccountSecuritySection(),
         SettingsSection(
           title: l.privacyCategorySecurity,
           accentIcon: Icons.shield_rounded,
           children: <Widget>[
+            SettingsRow(
+              leading: Icon(
+                Icons.enhanced_encryption_rounded,
+                color: scheme.primary,
+              ),
+              title: l.settingsSecretChatsTitle,
+              subtitle: l.settingsSecretChatsSubtitle,
+              control: const NavigationControl(),
+              onTap: openSecretChats,
+            ),
             SettingsRow(
               enabled: available,
               disabledReason: privacy.error == null
@@ -201,6 +221,49 @@ class SettingsPrivacyScreen extends ConsumerWidget {
             ),
           ],
         ),
+        if (isAndroid)
+          SettingsSection(
+            title: l.securityScreenOsPrivacySection,
+            accentIcon: Icons.visibility_off_outlined,
+            children: <Widget>[
+              SettingsRow(
+                anchor: 'security.recentsBlur',
+                leading: const Icon(Icons.blur_on_rounded),
+                title: l.securityRecentsBlurTitle,
+                subtitle: l.securityRecentsBlurSubtitle,
+                control: ToggleControl(
+                  value: guard.recentsBlur,
+                  onChanged: ref
+                      .read(uiSettingsProvider.notifier)
+                      .setPrivacyBlurInRecents,
+                ),
+              ),
+              SettingsRow(
+                anchor: 'security.screenshotAlerts',
+                leading: const Icon(Icons.screenshot_outlined),
+                title: l.securityScreenshotAlertsTitle,
+                subtitle: l.securityScreenshotAlertsSubtitle,
+                control: ToggleControl(
+                  value: guard.screenshotAlerts,
+                  onChanged: ref
+                      .read(uiSettingsProvider.notifier)
+                      .setScreenshotAlertsEnabled,
+                ),
+              ),
+              SettingsRow(
+                anchor: 'security.homeWidgets',
+                leading: const Icon(Icons.widgets_outlined),
+                title: l.securityHomeWidgetsTitle,
+                subtitle: l.securityHomeWidgetsSubtitle,
+                control: ToggleControl(
+                  value: guard.homeWidgets,
+                  onChanged: ref
+                      .read(uiSettingsProvider.notifier)
+                      .setHomeWidgetsAndShortcutsEnabled,
+                ),
+              ),
+            ],
+          ),
         // The rules are the rest of the page. Until they arrive the skeleton
         // holds their place, so nothing slides under the finger when the
         // answer lands.

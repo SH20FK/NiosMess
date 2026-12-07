@@ -1021,14 +1021,12 @@ class _ShellBottomNav extends ConsumerWidget {
       onTap: onTap,
       onReselect: onReselect,
       hapticsEnabled: haptics,
-      trailingAction: currentIndex == AppNavDestination.settings.index
-          ? const SizedBox.shrink()
-          : RepaintBoundary(
-              child: MorphingShellActionButton(
-                currentIndex: currentIndex,
-                hapticsEnabled: haptics,
-              ),
-            ),
+      trailingAction: RepaintBoundary(
+        child: MorphingShellActionButton(
+          currentIndex: currentIndex,
+          hapticsEnabled: haptics,
+        ),
+      ),
     );
   }
 }

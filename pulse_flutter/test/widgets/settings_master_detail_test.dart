@@ -21,7 +21,7 @@ import 'package:pulse_flutter/screens/settings_notifications_screen.dart';
 import 'package:pulse_flutter/screens/settings_language_region_screen.dart';
 import 'package:pulse_flutter/screens/settings_about_screen.dart';
 import 'package:pulse_flutter/screens/e2ee_settings_screen.dart';
-import 'package:pulse_flutter/screens/sessions_screen.dart';
+import 'package:pulse_flutter/features/sessions/presentation/sessions_screen.dart';
 import 'package:pulse_flutter/features/settings/presentation/profile_screen.dart';
 import 'package:pulse_flutter/features/sessions/data/sessions_repository.dart';
 import 'package:pulse_flutter/features/sessions/domain/session_model.dart';
@@ -305,13 +305,23 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 300));
 
-        // Master pane elements
+        // Master pane stays compact without bio; P2 detail shows bio inline.
         expect(find.text('Alex Test'), findsWidgets);
         expect(find.text('@alex_test'), findsWidgets);
         expect(
-          find.text('Testing Master-Detail settings layout'),
+          find.descendant(
+            of: find.byKey(const ValueKey('settings-master-pane')),
+            matching: find.text('Testing Master-Detail settings layout'),
+          ),
           findsNothing,
-        ); // Bio belongs in profile editing.
+        );
+        expect(
+          find.descendant(
+            of: find.byType(SettingsAccountScreen),
+            matching: find.text('Testing Master-Detail settings layout'),
+          ),
+          findsOneWidget,
+        );
 
         // Verify master list tiles exist
         expect(find.byType(SettingsSection), findsWidgets);

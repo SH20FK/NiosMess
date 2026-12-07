@@ -30,7 +30,7 @@ import 'package:pulse_flutter/screens/public_profile_screen.dart';
 import 'package:pulse_flutter/screens/sticker_set_screen.dart';
 import 'package:pulse_flutter/screens/settings_plus_screen.dart';
 import 'package:pulse_flutter/screens/plus_activation_screen.dart';
-import 'package:pulse_flutter/screens/sessions_screen.dart';
+import 'package:pulse_flutter/features/sessions/presentation/sessions_screen.dart';
 import 'package:pulse_flutter/screens/settings_account_screen.dart';
 import 'package:pulse_flutter/screens/settings_password_screen.dart';
 import 'package:pulse_flutter/features/account_deletion/presentation/account_deletion_screen.dart';
@@ -44,10 +44,8 @@ import 'package:pulse_flutter/screens/native_file_viewer_screen.dart';
 import 'package:pulse_flutter/core/utils/file_type_detector.dart';
 import 'package:pulse_flutter/core/localization/l10n.dart';
 import 'package:pulse_flutter/screens/settings_appearance_screen.dart';
-import 'package:pulse_flutter/screens/settings_appearance_accent_screen.dart';
 import 'package:pulse_flutter/screens/settings_appearance_shape_screen.dart';
 import 'package:pulse_flutter/screens/settings_niosid_screen.dart';
-import 'package:pulse_flutter/screens/settings_security_screen.dart';
 import 'package:pulse_flutter/screens/settings_plus_store_screen.dart';
 import 'package:pulse_flutter/screens/settings_language_region_screen.dart';
 import 'package:pulse_flutter/screens/settings_notifications_screen.dart';
@@ -644,13 +642,9 @@ final Provider<GoRouter> appRouterProvider = Provider<GoRouter>((Ref ref) {
       ),
       GoRoute(
         path: '/settings/appearance/accent',
-        redirect: (context, state) =>
-            kIsWeb ? webSettingsRedirect(state.uri) : null,
-        pageBuilder: (context, state) => _page(
-          state,
-          const SettingsAppearanceAccentScreen(),
-          pageKey: state.pageKey,
-        ),
+        redirect: (context, state) => kIsWeb
+            ? webSettingsRedirect(state.uri)
+            : '/settings/appearance',
       ),
       GoRoute(
         path: '/settings/appearance/shape',
@@ -709,17 +703,11 @@ final Provider<GoRouter> appRouterProvider = Provider<GoRouter>((Ref ref) {
         pageBuilder: (context, state) =>
             _page(state, const SettingsPrivacyScreen(), pageKey: state.pageKey),
       ),
-      // The guards that used to sit under Privacy: the app lock, its timeout,
-      // the Nios ID page and the secret-chat hardening switches.
+      // Consolidated into Privacy & Security: old links redirect seamlessly.
       GoRoute(
         path: '/settings/security',
         redirect: (context, state) =>
-            kIsWeb ? webSettingsRedirect(state.uri) : null,
-        pageBuilder: (context, state) => _page(
-          state,
-          const SettingsSecurityScreen(),
-          pageKey: state.pageKey,
-        ),
+            kIsWeb ? webSettingsRedirect(state.uri) : '/settings/privacy',
       ),
       GoRoute(
         path: '/settings/niosid',

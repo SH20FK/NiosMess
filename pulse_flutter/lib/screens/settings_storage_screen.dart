@@ -181,31 +181,11 @@ class _SettingsStorageScreenState extends ConsumerState<SettingsStorageScreen> {
     final AsyncValue<LocalStorageSnapshot> snapshotAsync = ref.watch(
       storageSnapshotProvider,
     );
-    final bool optimizeWeak = ref.watch(
-      uiSettingsProvider.select((s) => s.optimizeForWeakDevices),
-    );
     final AppLocalizations l10n = context.l10n;
 
     return SettingsShell(
       title: l10n.settingsV2Storage,
       isEmbedded: widget.isEmbedded,
-      hero: SettingsBentoHero(
-        metrics: <SettingsBentoMetric>[
-          SettingsBentoMetric(
-            icon: Icons.public_rounded,
-            label: l10n.settingsStorageEnvironment,
-            value: l10n.settingsStorageWebCache,
-            accent: true,
-          ),
-          SettingsBentoMetric(
-            icon: Icons.speed_rounded,
-            label: l10n.settingsV2Graphics,
-            value: optimizeWeak
-                ? l10n.settingsGraphicsLite
-                : l10n.settingsGraphicsFull,
-          ),
-        ],
-      ),
       // The page has no refresh control of its own: pulling the list is the
       // one way to re-read the numbers, on the browser as on the phone.
       onRefresh: _refresh,

@@ -32,35 +32,9 @@ class SettingsLanguageRegionScreen extends ConsumerWidget {
         ? _offsetLabel(DateTime.now().timeZoneOffset)
         : _manualZoneLabel(manualZone);
     final AppLocalizations l10n = context.l10n;
-    final String languageValue = switch (settings.localeCode) {
-      'ru' => l10n.languageRussian,
-      'en' => l10n.languageEnglish,
-      _ => l10n.commonAutomatic,
-    };
     return SettingsShell(
       title: l10n.settingsV2Language,
       isEmbedded: isEmbedded,
-      hero: SettingsBentoHero(
-        metrics: <SettingsBentoMetric>[
-          SettingsBentoMetric(
-            icon: Icons.translate_rounded,
-            label: l10n.languageRegionAppLanguage,
-            value: languageValue,
-            accent: true,
-          ),
-          SettingsBentoMetric(
-            icon: Icons.public_rounded,
-            label: l10n.languageRegionTimeZone,
-            value: currentZoneLabel,
-            subtitle: settings.timeZoneMode == AppTimeZoneMode.auto
-                ? l10n.commonAutomatic
-                : l10n.commonManual,
-            onTap: settings.timeZoneMode == AppTimeZoneMode.manual
-                ? () => _showTimeZonePicker(context, ref, manualZone)
-                : null,
-          ),
-        ],
-      ),
       children: [
         SettingsSection(
           title: context.l10n.languageRegionAppLanguage,

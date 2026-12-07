@@ -1,5 +1,5 @@
-import 'package:pulse_flutter/core/theme/expressive_tokens.dart';
 import 'package:pulse_flutter/core/motion/m3_motion.dart';
+import 'package:pulse_flutter/core/theme/expressive_tokens.dart';
 import 'package:pulse_flutter/features/settings/presentation/settings_row.dart';
 import 'package:dynamic_color/dynamic_color.dart';
 import 'package:flutter_m3shapes/flutter_m3shapes.dart';
@@ -11,7 +11,6 @@ import 'package:pulse_flutter/core/theme/app_theme.dart';
 import 'package:pulse_flutter/core/utils/haptic_service.dart';
 import 'package:pulse_flutter/core/modal/app_modal.dart';
 import 'package:pulse_flutter/providers/ui_settings_provider.dart';
-import 'package:pulse_flutter/widgets/circular_theme_reveal.dart';
 import 'package:pulse_flutter/widgets/settings_ui.dart';
 import 'package:pulse_flutter/widgets/settings/custom_color_picker_sheet.dart';
 
@@ -81,7 +80,11 @@ class _AppearanceScreen extends ConsumerWidget {
       uiSettingsProvider.select((UiSettingsState s) => s.paletteStyle),
     );
 
-    final Brightness brightness = Theme.of(context).brightness;
+    final Brightness brightness = switch (themeMode) {
+      ThemeMode.light => Brightness.light,
+      ThemeMode.dark => Brightness.dark,
+      ThemeMode.system => MediaQuery.platformBrightnessOf(context),
+    };
 
     return DynamicColorBuilder(
       // dynamic_color 1.x still uses package:flutter/material.dart types; only
@@ -98,27 +101,24 @@ class _AppearanceScreen extends ConsumerWidget {
               )
             : ref.watch(_appearanceThemeProvider(brightness));
 
-        return ValueListenableBuilder<bool>(
-          valueListenable: CircularThemeSwitcher.revealing,
-          builder: (context, revealing, _) => AnimatedTheme(
-            data: targetTheme,
-            // Under a circular reveal the theme switches at once: the
-            // snapshot of the old theme already carries the transition.
-            duration: context.reduceMotion || revealing
-                ? Duration.zero
-                : M3Durations.long2,
-            curve: M3SpringCurves.expressiveStandard,
-            child: Builder(
-              builder: (animatedContext) => _buildContent(
-                animatedContext,
-                ref,
-                Theme.of(animatedContext).colorScheme,
-                themeMode: themeMode,
-                seedColor: seedColor,
-                fontScale: fontScale,
-                paletteStyle: paletteStyle,
-                useSystemDynamic: useSystemDynamic,
-              ),
+        return AnimatedTheme(
+          data: targetTheme,
+          duration: context.reduceMotion
+              ? Duration.zero
+              : const Duration(milliseconds: 580),
+          curve: M3SpringCurves.expressiveStandard,
+          child: Builder(
+            builder: (animatedContext) => _buildContent(
+              animatedContext,
+              ref,
+              Theme.of(animatedContext).colorScheme,
+              targetScheme: targetTheme.colorScheme,
+              themeMode: themeMode,
+              seedColor: seedColor,
+              fontScale: fontScale,
+              paletteStyle: paletteStyle,
+              useSystemDynamic: useSystemDynamic,
+              dynamicSeed: dynamicSeed,
             ),
           ),
         );
@@ -130,11 +130,13 @@ class _AppearanceScreen extends ConsumerWidget {
     BuildContext context,
     WidgetRef ref,
     ColorScheme scheme, {
+    required ColorScheme targetScheme,
     required ThemeMode themeMode,
     required Color seedColor,
     required AppFontScale fontScale,
     required PaletteStyle paletteStyle,
     required bool useSystemDynamic,
+    required Color? dynamicSeed,
   }) {
     final AppLocalizations l10n = context.l10n;
     final String modeLabel = switch (themeMode) {
@@ -156,6 +158,9 @@ class _AppearanceScreen extends ConsumerWidget {
     final bool customSelected =
         !useSystemDynamic &&
         !_palettes.any((p) => p.color.toARGB32() == seedColor.toARGB32());
+    final Color effectiveSeed = useSystemDynamic
+        ? (dynamicSeed ?? seedColor)
+        : seedColor;
 
     final Widget themeCard = _ThemeModeSelectorCard(
       currentMode: themeMode,
@@ -171,8 +176,22 @@ class _AppearanceScreen extends ConsumerWidget {
 
     final Widget accentSection = SettingsSection(
       title: context.l10n.appearanceAccentPalette,
+      subtitle: context.l10n.appearanceAccentPaletteSubtitle,
       accentIcon: Icons.palette_rounded,
       children: [
+        if (dynamicSeed != null)
+          SettingsAnchor(
+            id: 'appearance.color.source',
+            child: SettingsListItem.toggle(
+              icon: Icons.wallpaper_rounded,
+              title: context.l10n.appearanceSystemColors,
+              subtitle: context.l10n.appearanceSystemColorsSubtitle,
+              value: useSystemDynamic,
+              onChanged: (bool value) => ref
+                  .read(uiSettingsProvider.notifier)
+                  .setUseSystemDynamic(value),
+            ),
+          ),
         Padding(
           padding: const EdgeInsets.fromLTRB(
             AppSpacing.md,
@@ -195,14 +214,11 @@ class _AppearanceScreen extends ConsumerWidget {
                       !useSystemDynamic &&
                       seedColor.toARGB32() == entry.color.toARGB32(),
                   onTap: (Offset origin) {
-                    // The accent already in use: nothing to change or reveal.
                     if (!useSystemDynamic &&
                         seedColor.toARGB32() == entry.color.toARGB32()) {
                       return;
                     }
                     HapticService.selection();
-                    // setSeedColor also switches system colours off in the
-                    // same state change, so no separate call is needed.
                     _revealChange(
                       context,
                       origin,
@@ -225,13 +241,16 @@ class _AppearanceScreen extends ConsumerWidget {
             ],
           ),
         ),
-        SettingsListItem.nav(
-          icon: Icons.tune_rounded,
-          title: context.l10n.appearancePaletteStyle,
-          subtitle: context.l10n.appearanceAccentEditorDesc,
-          onTap: () => openSettingsPage(context, '/settings/appearance/accent'),
-        ),
       ],
+    );
+
+    final Widget paletteStyleSection = _PaletteStyleSelectorTile(
+      currentStyle: paletteStyle,
+      seedColor: effectiveSeed,
+      brightness: scheme.brightness,
+      onChanged: (PaletteStyle style) {
+        ref.read(uiSettingsProvider.notifier).setPaletteStyle(style);
+      },
     );
 
     final Widget textSection = SettingsSection(
@@ -266,27 +285,21 @@ class _AppearanceScreen extends ConsumerWidget {
         modeLabel: modeLabel,
         styleLabel: styleLabel,
         isDynamic: useSystemDynamic,
+        targetScheme: targetScheme,
       ),
       children: [
         themeCard,
         accentSection,
+        paletteStyleSection,
         textSection,
       ],
     );
   }
 
-  // Theme and accent change the same way: the new look opens in a circle
-  // from the control that was touched, so the selection mark and the colours
-  // arrive together. The controls give their own feedback. A change made
-  // while a reveal is still running lands at once under it, because the
-  // switcher would otherwise drop it.
+  // Smoothly interpolate theme, surfaces, and OKLab mesh colors in lockstep
+  // instead of cutting across the screen with a sharp snapshot cutout.
   void _revealChange(BuildContext context, Offset origin, VoidCallback apply) {
-    final switcher = CircularThemeSwitcher.maybeOf(context);
-    if (switcher == null || CircularThemeSwitcher.revealing.value) {
-      apply();
-      return;
-    }
-    switcher.toggleTheme(apply, tapOffset: origin, haptic: false);
+    apply();
   }
 
   void _openCustomColorPicker(
@@ -655,4 +668,116 @@ class _FontScaleSliderTile extends StatelessWidget {
       ),
     ],
   );
+}
+
+class _PaletteStyleSelectorTile extends StatelessWidget {
+  const _PaletteStyleSelectorTile({
+    required this.currentStyle,
+    required this.seedColor,
+    required this.brightness,
+    required this.onChanged,
+  });
+
+  final PaletteStyle currentStyle;
+  final Color seedColor;
+  final Brightness brightness;
+  final ValueChanged<PaletteStyle> onChanged;
+
+  String _labelFor(BuildContext context, PaletteStyle style) => switch (style) {
+    PaletteStyle.expressive => context.l10n.appearancePaletteExpressive,
+    PaletteStyle.vibrant => context.l10n.appearancePaletteVibrant,
+    PaletteStyle.content => context.l10n.appearancePaletteContent,
+    PaletteStyle.calm => context.l10n.appearancePaletteCalm,
+    PaletteStyle.mono => context.l10n.appearancePaletteMono,
+  };
+
+  @override
+  Widget build(BuildContext context) => SettingsSection(
+    title: context.l10n.appearancePaletteStyle,
+    subtitle: context.l10n.appearancePaletteStyleDesc,
+    accentIcon: Icons.palette_outlined,
+    children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.lg,
+          AppSpacing.md,
+          AppSpacing.lg,
+          AppSpacing.lg,
+        ),
+        child: SettingsChoiceButtons<PaletteStyle>(
+          segments: [
+            for (final style in PaletteStyle.values)
+              ButtonSegment<PaletteStyle>(
+                value: style,
+                icon: _PaletteStyleSwatch(
+                  seedColor: seedColor,
+                  style: style,
+                  brightness: brightness,
+                ),
+                label: Text(_labelFor(context, style)),
+              ),
+          ],
+          selected: {currentStyle},
+          onSelectionChanged: (selected) => onChanged(selected.first),
+        ),
+      ),
+    ],
+  );
+}
+
+class _PaletteStyleSwatch extends StatelessWidget {
+  const _PaletteStyleSwatch({
+    required this.seedColor,
+    required this.style,
+    required this.brightness,
+  });
+
+  final Color seedColor;
+  final PaletteStyle style;
+  final Brightness brightness;
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final ColorScheme preview = ColorScheme.fromSeed(
+      seedColor: seedColor,
+      brightness: brightness,
+      dynamicSchemeVariant: style.variant,
+    );
+    return SizedBox(
+      width: 18,
+      height: 12,
+      child: ClipRRect(
+        borderRadius: AppRadii.xsRadius,
+        child: DecoratedBox(
+          position: DecorationPosition.foreground,
+          decoration: ShapeDecoration(
+            shape: RoundedSuperellipseBorder(
+              borderRadius: AppRadii.xsRadius,
+              side: BorderSide(
+                color: scheme.outlineVariant.withValues(alpha: .6),
+              ),
+            ),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Expanded(
+                child: ColoredBox(
+                  color: preview.primary,
+                  child: const SizedBox.expand(),
+                ),
+              ),
+              Expanded(
+                child: ColoredBox(
+                  color: preview.primaryContainer,
+                  child: const SizedBox.expand(),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }

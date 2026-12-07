@@ -7,7 +7,6 @@ import 'package:pulse_flutter/widgets/settings/settings_group_scope.dart';
 
 export 'package:pulse_flutter/widgets/vector_illustrations.dart';
 export 'package:pulse_flutter/widgets/settings/pressable_surface.dart';
-export 'package:pulse_flutter/widgets/settings/settings_bento_hero.dart';
 export 'package:pulse_flutter/widgets/settings/settings_choice_buttons.dart';
 export 'package:pulse_flutter/widgets/settings/settings_error_section.dart';
 export 'package:pulse_flutter/widgets/settings/settings_hero_card.dart';

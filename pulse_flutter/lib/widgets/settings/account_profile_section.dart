@@ -7,93 +7,18 @@ import 'package:pulse_flutter/core/modal/app_modal.dart';
 import 'package:pulse_flutter/core/theme/expressive_tokens.dart';
 import 'package:pulse_flutter/core/utils/app_toast.dart';
 import 'package:pulse_flutter/core/utils/file_type_detector.dart';
-import 'package:pulse_flutter/core/utils/haptic_service.dart';
 import 'package:pulse_flutter/core/utils/image_compressor.dart';
 import 'package:pulse_flutter/providers/auth_provider.dart';
-import 'package:pulse_flutter/providers/ui_settings_provider.dart';
 import 'package:pulse_flutter/repositories/auth_repository.dart';
 import 'package:pulse_flutter/widgets/profile/badge_selector_dialog.dart';
 import 'package:pulse_flutter/widgets/profile/edit_profile_sheet.dart';
-import 'package:pulse_flutter/widgets/profile/my_qr_code_sheet.dart';
 import 'package:pulse_flutter/widgets/pulse_avatar.dart';
+import 'package:pulse_flutter/widgets/pulse_loading_indicator.dart';
 import 'package:pulse_flutter/widgets/settings_ui.dart';
 
-/// The opening card of the Account page: the photo and the names of whoever
-/// is signed in, above the rows that edit and copy them. Nothing here is a
-/// control — the hero only states what the account already is.
-class AccountProfileHero extends StatelessWidget {
-  const AccountProfileHero({
-    required this.displayName,
-    required this.username,
-    this.avatarUrl,
-    super.key,
-  });
-
-  final String displayName;
-
-  /// Bare handle, without the `@`; empty when the account has none.
-  final String username;
-
-  final String? avatarUrl;
-
-  @override
-  Widget build(BuildContext context) {
-    final ColorScheme scheme = Theme.of(context).colorScheme;
-    final TextTheme text = Theme.of(context).textTheme;
-    return SettingsHeroCard(
-      // The photo says nothing the name next to it does not: the screen
-      // reader skips it and reads the texts.
-      child: Row(
-        children: <Widget>[
-          ExcludeSemantics(
-            child: PulseAvatar(
-              name: displayName,
-              avatarUrl: avatarUrl,
-              radius: 32,
-              fallbackColor: scheme.primaryContainer,
-              textColor: scheme.onPrimaryContainer,
-            ),
-          ),
-          const SizedBox(width: AppSpacing.lg),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                Text(
-                  displayName,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: text.titleMedium?.copyWith(
-                    color: scheme.onSurface,
-                    fontWeight: FontWeight.w700,
-                    height: 1.2,
-                  ),
-                ),
-                if (username.isNotEmpty) ...<Widget>[
-                  const SizedBox(height: 2),
-                  Text(
-                    '@$username',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: text.bodySmall?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// The profile part of the Account section: the actions that change how
-/// other people see the account. The hero above only shows who is signed
-/// in; everything that edits the profile starts here.
+/// Direct Signal/Pixel-style Profile editor header and fields for Account
+/// settings: centered photo/video avatar changer + direct editable profile rows
+/// without redundant QR/Share rows or nested Nios+ promotions.
 class AccountProfileSection extends ConsumerStatefulWidget {
   const AccountProfileSection({super.key});
 
@@ -197,17 +122,6 @@ class _AccountProfileSectionState extends ConsumerState<AccountProfileSection> {
     }
   }
 
-  Future<void> _shareProfile(String username) async {
-    if (ref.read(uiSettingsProvider).haptics) {
-      HapticService.tap();
-    }
-    await Clipboard.setData(
-      ClipboardData(text: 'https://ni-os.ru/u/$username'),
-    );
-    if (!mounted) return;
-    AppToast.showSuccess(context, context.l10n.settingsV2ProfileCopied);
-  }
-
   Future<void> _openBadgeSelector(AuthState auth) async {
     final List<int>? updated = await BadgeSelectorDialog.show(
       context,
@@ -233,7 +147,6 @@ class _AccountProfileSectionState extends ConsumerState<AccountProfileSection> {
       initialWorkingHours: auth.profile?.workingHours,
       onUploadAvatar: _uploadAvatar,
       onEditBadges: () => _openBadgeSelector(auth),
-      // The QR code and the profile link are rows of the Account section.
       actions: const <Widget>[],
     );
     if (updated == true && mounted) {
@@ -241,41 +154,131 @@ class _AccountProfileSectionState extends ConsumerState<AccountProfileSection> {
     }
   }
 
+  String _extraSummary(AppLocalizations l, AuthState auth) {
+    final profile = auth.profile;
+    final parts = <String>[
+      if (profile?.phoneNumber?.isNotEmpty == true) profile!.phoneNumber!,
+      if (profile?.birthday?.isNotEmpty == true) profile!.birthday!,
+      if (profile?.workingHours?.isNotEmpty == true)
+        l.settingsProfileHoursConfigured,
+    ];
+    return parts.isNotEmpty ? parts.join(' · ') : l.settingsProfileSetupSubtitle;
+  }
+
   @override
   Widget build(BuildContext context) {
     final AuthState auth = ref.watch(authProvider);
     final AppLocalizations l = context.l10n;
+    final ColorScheme scheme = Theme.of(context).colorScheme;
     final String displayName =
         auth.profile?.displayName ??
         auth.session?.displayName ??
         l.profileGuestName;
     final String username =
         auth.profile?.username ?? auth.session?.username ?? '';
-    return SettingsSection(
-      title: l.settingsV2More,
-      accentIcon: Icons.person_rounded,
+    final String bio = auth.profile?.bio.trim() ?? '';
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        // The photo is changed from the editor, where the rest of the profile
-        // is changed too: one entry, not a second one next to it.
-        SettingsListItem.nav(
-          key: const ValueKey<String>('settings-account-edit'),
-          icon: Icons.edit_outlined,
-          title: l.profileEdit,
-          onTap: () => _openEditProfile(auth, displayName),
-        ),
-        SettingsListItem.nav(
-          key: const ValueKey<String>('settings-account-qr'),
-          icon: Icons.qr_code_rounded,
-          title: l.settingsV2Qr,
-          onTap: () => MyQrCodeSheet.show(context),
-        ),
-        if (username.isNotEmpty)
-          SettingsListItem.nav(
-            key: const ValueKey<String>('settings-account-share'),
-            icon: Icons.share_outlined,
-            title: l.settingsV2Share,
-            onTap: () => _shareProfile(username),
+        Padding(
+          padding: const EdgeInsets.only(top: AppSpacing.xs, bottom: AppSpacing.sm),
+          child: Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Semantics(
+                  button: true,
+                  label: l.settingsProfileChangePhoto,
+                  child: PressableSurface(
+                    key: const ValueKey<String>('settings-profile-avatar-tap'),
+                    onTap: _uploadingAvatar ? null : _uploadAvatar,
+                    borderRadius: BorderRadius.circular(48),
+                    color: Colors.transparent,
+                    child: Stack(
+                      clipBehavior: Clip.none,
+                      children: <Widget>[
+                        PulseAvatar(
+                          name: displayName,
+                          avatarUrl: auth.profile?.avatarUrl,
+                          radius: 44,
+                          fallbackColor: scheme.primaryContainer,
+                          textColor: scheme.onPrimaryContainer,
+                        ),
+                        Positioned(
+                          right: -2,
+                          bottom: -2,
+                          child: DecoratedBox(
+                            decoration: ShapeDecoration(
+                              color: scheme.secondaryContainer,
+                              shape: CircleBorder(
+                                side: BorderSide(
+                                  color: scheme.surfaceContainerLowest,
+                                  width: 2.5,
+                                ),
+                              ),
+                            ),
+                            child: SizedBox.square(
+                              dimension: 30,
+                              child: Center(
+                                child: _uploadingAvatar
+                                    ? const AppLoadingIndicator(size: 14)
+                                    : Icon(
+                                        Icons.photo_camera_outlined,
+                                        size: 15,
+                                        color: scheme.onSecondaryContainer,
+                                      ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                TextButton(
+                  onPressed: _uploadingAvatar ? null : _uploadAvatar,
+                  child: Text(l.settingsProfileChangePhoto),
+                ),
+              ],
+            ),
           ),
+        ),
+        SettingsSection(
+          children: <Widget>[
+            SettingsListItem.nav(
+              key: const ValueKey<String>('settings-profile-name'),
+              icon: Icons.person_outline_rounded,
+              title: l.profileDisplayName,
+              subtitle: displayName,
+              onTap: () => _openEditProfile(auth, displayName),
+            ),
+            SettingsListItem.nav(
+              key: const ValueKey<String>('settings-profile-username'),
+              icon: Icons.alternate_email_rounded,
+              title: l.profileUsernameLabel,
+              subtitle: username.isNotEmpty
+                  ? '@$username'
+                  : l.settingsNoUsername,
+              onTap: () => _openEditProfile(auth, displayName),
+            ),
+            SettingsListItem.nav(
+              key: const ValueKey<String>('settings-profile-bio'),
+              icon: Icons.notes_rounded,
+              title: l.profileBioHeader,
+              subtitle: bio.isNotEmpty ? bio : l.contactDetailNoBio,
+              onTap: () => _openEditProfile(auth, displayName),
+            ),
+            SettingsListItem.nav(
+              key: const ValueKey<String>('settings-profile-extra'),
+              icon: Icons.tune_rounded,
+              title: l.settingsProfileExtraDetails,
+              subtitle: _extraSummary(l, auth),
+              onTap: () => _openEditProfile(auth, displayName),
+            ),
+          ],
+        ),
       ],
     );
   }

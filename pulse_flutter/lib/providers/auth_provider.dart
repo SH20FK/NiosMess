@@ -758,11 +758,13 @@ class AuthNotifier extends Notifier<AuthState> {
       }
       final token = await PushNotificationService.getToken();
       if (!identical(state.session, session) || _loggingOut) return;
-      final platform = kIsWeb
+      final String platform = kIsWeb
           ? 'web'
           : Platform.isAndroid
           ? 'android'
-          : 'ios';
+          : Platform.isIOS
+          ? 'ios'
+          : Platform.operatingSystem;
       if (token != null && token.isNotEmpty) {
         await _sendFcmTokenWithRetry(token, platform);
       }

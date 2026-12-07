@@ -85,45 +85,10 @@ class _SettingsNotificationsScreenState
       ),
     );
     final AppLocalizations l10n = context.l10n;
-    final bool? pushGranted = ref.watch(pushPermissionProvider).asData?.value;
-    final bool hasHapticsCap = ref.watch(clientCapabilitiesProvider).haptics;
-    final bool pushBlocked = settings.notifications && pushGranted == false;
-    final bool pushActive = settings.notifications && pushGranted == true;
 
     return SettingsShell(
       title: l10n.settingsV2Notifications,
       isEmbedded: widget.isEmbedded,
-      hero: SettingsBentoHero(
-        metrics: <SettingsBentoMetric>[
-          SettingsBentoMetric(
-            icon: !settings.notifications || pushBlocked
-                ? Icons.notifications_off_rounded
-                : Icons.notifications_active_rounded,
-            label: l10n.settingsV2Notifications,
-            value: !settings.notifications
-                ? l10n.commonDisabled
-                : pushBlocked
-                ? l10n.notificationsPushBlocked
-                : l10n.commonEnabled,
-            accent: pushActive,
-            warning: pushBlocked,
-          ),
-          SettingsBentoMetric(
-            icon: settings.soundEffects
-                ? Icons.volume_up_rounded
-                : Icons.volume_off_rounded,
-            label: l10n.settingsVolume,
-            value: settings.soundEffects
-                ? '${(settings.soundVolume * 100).round()}%'
-                : l10n.notificationsSoundMuted,
-            subtitle: hasHapticsCap
-                ? (settings.haptics
-                    ? l10n.notificationsHapticsOn
-                    : l10n.notificationsHapticsOff)
-                : null,
-          ),
-        ],
-      ),
       onRefresh: () async {
         ref.invalidate(notificationPreferencesProvider);
         await Future.wait<void>(<Future<void>>[

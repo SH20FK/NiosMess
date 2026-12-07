@@ -69,50 +69,11 @@ class SessionsScreen extends ConsumerWidget {
         ready != null &&
         (ready.terminatingOthers || ready.revokingIds.isNotEmpty);
     final AppLocalizations l10n = context.l10n;
-    final AccountSession? current = ready?.currentSession;
-    final int otherCount = ready == null
-        ? 0
-        : current == null
-        ? ready.otherSessions.length
-        : ready.otherSessions.where((s) => s.id != current.id).length;
-    final int totalSessions = ready == null
-        ? 0
-        : (current != null ? 1 : 0) + otherCount;
-    final String currentDeviceLabel = _currentDeviceLabel(current);
-    final String? currentDeviceSubtitle = _currentDeviceSubtitle(current);
 
     return SettingsShell(
       // The same name as the hub row that opens this screen.
       title: l10n.settingsDevicesTitle,
       isEmbedded: isEmbedded,
-      hero: ready == null
-          ? null
-          : SettingsBentoHero(
-              metrics: <SettingsBentoMetric>[
-                SettingsBentoMetric(
-                  icon: Icons.devices_rounded,
-                  label: l10n.sessionsActiveLabel,
-                  value: '$totalSessions',
-                  subtitle: current == null
-                      ? null
-                      : otherCount == 0
-                      ? l10n.settingsSessionsNoOtherDevices
-                      : l10n.sessionsOtherCount(otherCount),
-                  accent: current != null && otherCount == 0,
-                ),
-                SettingsBentoMetric(
-                  icon: current != null
-                      ? SessionDetailsSheet.platformIcon(current.platform)
-                      : _fallbackPlatformIcon(),
-                  label: l10n.settingsSessionsCurrentDevice,
-                  value: currentDeviceLabel,
-                  subtitle: currentDeviceSubtitle,
-                  onTap: current != null && !pending
-                      ? () => _openDetails(context, ref, current)
-                      : null,
-                ),
-              ],
-            ),
       onRefresh: () => ref.read(sessionsControllerProvider.notifier).load(),
       actions: [
         Padding(
@@ -189,6 +150,7 @@ class SessionsScreen extends ConsumerWidget {
       'macos' => 'macOS',
       'linux' => 'Linux',
       'web' => 'Web',
+      'unknown' || '' => '',
       _ => raw.trim(),
     };
   }
@@ -196,17 +158,18 @@ class SessionsScreen extends ConsumerWidget {
   static String _sessionTitle(AccountSession session) {
     final String name = session.deviceName.trim();
     final String platform = _displayPlatform(session.platform);
-    if (name.isEmpty) return platform.isNotEmpty ? platform : 'NiosID';
-    if (name.toLowerCase() == 'niosid' && platform.isNotEmpty) {
-      return '$name ($platform)';
+    final String resolvedPlatform =
+        platform.isEmpty && session.isCurrent ? _currentDeviceFallbackPlatform() : platform;
+    if (name.isEmpty) {
+      return resolvedPlatform.isNotEmpty ? resolvedPlatform : 'NiosID';
+    }
+    if (name.toLowerCase() == 'niosid' && resolvedPlatform.isNotEmpty) {
+      return '$name ($resolvedPlatform)';
     }
     return name;
   }
 
-  static String _currentDeviceLabel(AccountSession? current) {
-    if (current != null) {
-      return _sessionTitle(current);
-    }
+  static String _currentDeviceFallbackPlatform() {
     if (kIsWeb) return 'Web';
     return switch (defaultTargetPlatform) {
       TargetPlatform.android => 'Android',
@@ -215,28 +178,6 @@ class SessionsScreen extends ConsumerWidget {
       TargetPlatform.macOS => 'macOS',
       TargetPlatform.linux => 'Linux',
       TargetPlatform.fuchsia => 'NiosMess',
-    };
-  }
-
-  static String? _currentDeviceSubtitle(AccountSession? current) {
-    if (current == null) return null;
-    final String ip = current.ipAddress.trim();
-    if (ip.isNotEmpty) return ip;
-    final String platform = current.platform.trim();
-    if (platform.isNotEmpty && platform != current.deviceName.trim()) {
-      return platform;
-    }
-    return null;
-  }
-
-  static IconData _fallbackPlatformIcon() {
-    if (kIsWeb) return Icons.public_rounded;
-    return switch (defaultTargetPlatform) {
-      TargetPlatform.android || TargetPlatform.iOS => Icons.smartphone_rounded,
-      TargetPlatform.windows ||
-      TargetPlatform.macOS ||
-      TargetPlatform.linux => Icons.computer_rounded,
-      TargetPlatform.fuchsia => Icons.devices_rounded,
     };
   }
 

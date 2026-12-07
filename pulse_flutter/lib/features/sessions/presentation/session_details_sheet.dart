@@ -105,16 +105,26 @@ class SessionDetailsSheet extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(session.deviceName, style: theme.textTheme.titleLarge),
-                    const SizedBox(height: 4),
                     Text(
-                      session.isCurrent
-                          ? context.l10n.settingsSessionsCurrentDevice
-                          : session.platform,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                      ),
+                      session.deviceName.trim().isNotEmpty
+                          ? session.deviceName
+                          : context.l10n.settingsDeviceUnknown,
+                      style: theme.textTheme.titleLarge,
                     ),
+                    if (session.isCurrent ||
+                        (session.platform.trim().isNotEmpty &&
+                            session.platform.trim().toLowerCase() !=
+                                'unknown')) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        session.isCurrent
+                            ? context.l10n.settingsSessionsCurrentDevice
+                            : session.platform,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),

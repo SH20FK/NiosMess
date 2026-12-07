@@ -1,22 +1,18 @@
 import 'dart:async';
 
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pulse_flutter/core/localization/l10n.dart';
-import 'package:pulse_flutter/core/modal/app_modal.dart';
 import 'package:pulse_flutter/core/motion/m3_motion.dart';
 import 'package:pulse_flutter/core/motion/m3_spring_constants.dart';
 import 'package:pulse_flutter/core/sound/app_sound.dart';
 import 'package:pulse_flutter/core/theme/app_symbols.dart';
-import 'package:pulse_flutter/core/utils/app_toast.dart';
 import 'package:pulse_flutter/core/utils/haptic_service.dart';
 import 'package:pulse_flutter/features/chats/presentation/compose_action_sheet.dart';
-import 'package:pulse_flutter/providers/auth_provider.dart';
 import 'package:pulse_flutter/providers/ui_settings_provider.dart';
 import 'package:pulse_flutter/widgets/motion/m3_press_scale.dart';
-import 'package:qr_flutter/qr_flutter.dart';
+import 'package:pulse_flutter/widgets/profile/my_qr_code_sheet.dart';
 
 /// Morphing primary action button paired with the floating pill navigation bar.
 ///
@@ -72,74 +68,10 @@ class _MorphingShellActionButtonState
       case 1:
         context.push('/niosgram/create');
       case 2:
-        _showProfileQrSheet();
+        MyQrCodeSheet.show(context);
       default:
         openComposeActions(context);
     }
-  }
-
-  void _showProfileQrSheet() {
-    final profile = ref.read(authProvider).profile;
-    final String username = (profile?.username ?? '').trim();
-    final String handle = username.isNotEmpty
-        ? '@$username'
-        : (profile?.displayName ?? 'NiosMess');
-    final String url = username.isNotEmpty
-        ? 'https://ni-os.ru/u/$username'
-        : 'https://ni-os.ru';
-    final ColorScheme scheme = Theme.of(context).colorScheme;
-
-    unawaited(
-      AppModal.showSheet<void>(
-        context: context,
-        builder: (BuildContext sheetContext) {
-          return Padding(
-            padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: scheme.surfaceContainerLowest,
-                    borderRadius: BorderRadius.circular(24),
-                  ),
-                  child: QrImageView(
-                    data: url,
-                    size: 184,
-                    eyeStyle: QrEyeStyle(
-                      eyeShape: QrEyeShape.square,
-                      color: scheme.onSurface,
-                    ),
-                    dataModuleStyle: QrDataModuleStyle(
-                      dataModuleShape: QrDataModuleShape.square,
-                      color: scheme.onSurface,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 14),
-                Text(
-                  handle,
-                  style: Theme.of(sheetContext).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 14),
-                FilledButton.tonalIcon(
-                  onPressed: () {
-                    unawaited(Clipboard.setData(ClipboardData(text: url)));
-                    Navigator.of(sheetContext).pop();
-                    AppToast.showSuccess(context, url);
-                  },
-                  icon: const Icon(AppSymbols.contentCopy, size: 18),
-                  label: Text(url),
-                ),
-              ],
-            ),
-          );
-        },
-      ),
-    );
   }
 
   @override

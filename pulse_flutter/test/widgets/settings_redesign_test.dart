@@ -344,4 +344,25 @@ void main() {
       });
     }
   }
+
+  test('AccountSession.fromJson never misclassifies NiosID as iOS', () {
+    final niosSession = AccountSession.fromJson(<String, dynamic>{
+      'id': 10,
+      'device_info': 'NiosID',
+    });
+    expect(niosSession.platform, 'unknown');
+    expect(niosSession.ipAddress, isEmpty);
+
+    final androidSession = AccountSession.fromJson(<String, dynamic>{
+      'id': 11,
+      'device_info': 'android 14 (SDK 34)',
+    });
+    expect(androidSession.platform, 'Android');
+
+    final iosSession = AccountSession.fromJson(<String, dynamic>{
+      'id': 12,
+      'device_info': 'iOS 18.1',
+    });
+    expect(iosSession.platform, 'iOS');
+  });
 }

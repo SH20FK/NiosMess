@@ -49,11 +49,60 @@ class AccountSession {
   final DateTime lastActiveAt;
   final SessionCapabilities capabilities;
 
+  static String inferPlatform(String rawDevice, {String? explicitPlatform}) {
+    final String? direct = explicitPlatform?.trim().toLowerCase();
+    if (direct != null && direct.isNotEmpty && direct != 'unknown') {
+      return switch (direct) {
+        'android' => 'Android',
+        'ios' => 'iOS',
+        'windows' => 'Windows',
+        'macos' => 'macOS',
+        'linux' => 'Linux',
+        'web' => 'Web',
+        _ => explicitPlatform!.trim(),
+      };
+    }
+    final String lower = rawDevice.trim().toLowerCase();
+    if (lower.isEmpty || lower == 'niosid') return 'unknown';
+    if (RegExp(r'(?:^|[^a-z])android(?:$|[^a-z])').hasMatch(lower)) {
+      return 'Android';
+    }
+    if (RegExp(
+      r'(?:^|[^a-z])(ios|iphone|ipad|ipod)(?:$|[^a-z])',
+    ).hasMatch(lower)) {
+      return 'iOS';
+    }
+    if (RegExp(
+      r'(?:^|[^a-z])(windows|win32|win64)(?:$|[^a-z])',
+    ).hasMatch(lower)) {
+      return 'Windows';
+    }
+    if (RegExp(
+      r'(?:^|[^a-z])(macos|mac\s?os|macintosh|darwin)(?:$|[^a-z])',
+    ).hasMatch(lower)) {
+      return 'macOS';
+    }
+    if (RegExp(r'(?:^|[^a-z])(linux|ubuntu|debian|fedora)(?:$|[^a-z])')
+        .hasMatch(lower)) {
+      return 'Linux';
+    }
+    if (RegExp(
+      r'(?:^|[^a-z])(web|browser|chrome|firefox|safari|edge|chromium)(?:$|[^a-z])',
+    ).hasMatch(lower)) {
+      return 'Web';
+    }
+    return 'unknown';
+  }
+
   factory AccountSession.fromJson(Map<String, dynamic> json, {int? currentSessionId}) {
     final int id = json['id'] as int? ?? 0;
-    final bool isCurrent = json['is_current'] as bool? ?? (currentSessionId != null && id == currentSessionId);
-    final String rawDevice = json['device_info']?.toString() ?? json['device_name']?.toString() ?? 'Неизвестное устройство';
-    final String ip = json['ip_address']?.toString() ?? '127.0.0.1';
+    final bool isCurrent =
+        (json['is_current'] as bool? ?? false) ||
+        (currentSessionId != null && id == currentSessionId);
+    final String rawDevice = json['device_info']?.toString().trim().isNotEmpty == true
+        ? json['device_info'].toString().trim()
+        : (json['device_name']?.toString().trim() ?? '');
+    final String ip = json['ip_address']?.toString().trim() ?? '';
     
     DateTime created = DateTime.now();
     if (json['created_at'] != null) {
@@ -69,21 +118,10 @@ class AccountSession {
       } catch (_) {}
     }
 
-    String platform = 'unknown';
-    final String lower = rawDevice.toLowerCase();
-    if (lower.contains('android')) {
-      platform = 'Android';
-    } else if (lower.contains('ios') || lower.contains('iphone') || lower.contains('ipad')) {
-      platform = 'iOS';
-    } else if (lower.contains('windows') || lower.contains('win32')) {
-      platform = 'Windows';
-    } else if (lower.contains('mac') || lower.contains('darwin')) {
-      platform = 'macOS';
-    } else if (lower.contains('linux')) {
-      platform = 'Linux';
-    } else if (lower.contains('web') || lower.contains('chrome') || lower.contains('firefox')) {
-      platform = 'Web';
-    }
+    final String platform = inferPlatform(
+      rawDevice,
+      explicitPlatform: json['platform']?.toString(),
+    );
 
     return AccountSession(
       id: id,

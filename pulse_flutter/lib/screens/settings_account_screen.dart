@@ -14,6 +14,9 @@ import 'package:pulse_flutter/widgets/common/app_action_menu_item.dart';
 import 'package:pulse_flutter/widgets/settings/account_profile_section.dart';
 import 'package:pulse_flutter/widgets/settings_ui.dart';
 
+/// Direct Profile & Account screen (`P2`): centered clickable avatar +
+/// editable profile fields at top, followed by Nios ID / password sign-in and
+/// account deletion controls.
 class SettingsAccountScreen extends ConsumerWidget {
   const SettingsAccountScreen({this.isEmbedded = false, super.key});
 
@@ -22,46 +25,14 @@ class SettingsAccountScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final AuthState auth = ref.watch(authProvider);
-
-    final String displayName =
-        auth.profile?.displayName ??
-        auth.session?.displayName ??
-        context.l10n.profileGuestName;
-    final String username =
-        auth.session?.username ?? auth.profile?.username ?? '';
     final String? niosId = auth.session?.niosId;
     final bool pendingDeletion = auth.profile?.isPendingDeletion ?? false;
 
     return SettingsShell(
       title: context.l10n.settingsAccountTitle,
       isEmbedded: isEmbedded,
-      // Who is signed in: the photo and the names. The hero is the only place
-      // that states them; copying them again below would be the same row
-      // twice.
-      hero: AccountProfileHero(
-        displayName: displayName,
-        username: username,
-        avatarUrl: auth.profile?.avatarUrl,
-      ),
       children: <Widget>[
         const AccountProfileSection(),
-        // The subscription belongs to who is signed in, so its status rides
-        // the account page instead of a hub row of its own. One row, no
-        // heading: the stars and the label name it already.
-        SettingsSection(
-          children: <Widget>[
-            SettingsListItem.nav(
-              key: const ValueKey('settings-account-plus'),
-              icon: Icons.stars_rounded,
-              title: 'Nios+',
-              subtitle: context.l10n.settingsPlusSummary,
-              value: auth.profile?.isNiosPlus ?? false
-                  ? context.l10n.settingsPlusActive
-                  : null,
-              onTap: () => openSettingsPage(context, '/settings/plus'),
-            ),
-          ],
-        ),
         SettingsSection(
           title: context.l10n.settingsAccountSignInTitle,
           accentIcon: Icons.key_rounded,
@@ -82,7 +53,7 @@ class SettingsAccountScreen extends ConsumerWidget {
         ),
         SettingsSection(
           title: context.l10n.accountDeleteTitle,
-          children: [
+          children: <Widget>[
             SettingsAnchor(
               id: 'account.delete',
               child: SettingsListItem.danger(
@@ -110,9 +81,6 @@ class SettingsAccountScreen extends ConsumerWidget {
   }
 }
 
-/// One row for the Nios ID: what it is, and the two things that can be done
-/// with it. Copying and the portal used to be two separate rows of the same
-/// value, which read as two different IDs.
 class _NiosIdRow extends StatefulWidget {
   const _NiosIdRow({required this.niosId});
 
@@ -123,7 +91,6 @@ class _NiosIdRow extends StatefulWidget {
 }
 
 class _NiosIdRowState extends State<_NiosIdRow> {
-  /// Where the ID is managed: password, sessions and connected applications.
   static const String _portalUrl = 'https://ni-os.ru/id/account';
 
   final MenuController _menu = MenuController();
@@ -152,7 +119,6 @@ class _NiosIdRowState extends State<_NiosIdRow> {
         title: 'Nios ID',
         value: widget.niosId,
         menuController: _menu,
-        // The portal is a browser page, so its entry says so before it opens.
         menuChildren: <Widget>[
           AppActionMenuItem(
             label: context.l10n.settingsAccountNiosIdCopy,

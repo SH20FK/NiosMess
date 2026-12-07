@@ -43,27 +43,6 @@ class SettingsChatsScreen extends ConsumerWidget {
     return SettingsShell(
       title: l10n.settingsV2Chats,
       isEmbedded: isEmbedded,
-      hero: SettingsBentoHero(
-        metrics: <SettingsBentoMetric>[
-          SettingsBentoMetric(
-            icon: Icons.add_reaction_rounded,
-            label: l10n.settingsChatsQuickReaction,
-            value: settings.doubleTapReactionEmoji,
-            subtitle: l10n.settingsChatsDoubleTapLabel,
-            accent: true,
-          ),
-          SettingsBentoMetric(
-            icon: Icons.density_small_rounded,
-            label: l10n.appearanceCompactMode,
-            value: settings.compactMode
-                ? l10n.settingsChatsDensityCompact
-                : l10n.settingsChatsDensityStandard,
-            subtitle: settings.sendOnEnter
-                ? l10n.settingsChatsEnterSends
-                : l10n.settingsChatsEnterNewLine,
-          ),
-        ],
-      ),
       children: [
         SettingsSection(
           children: [

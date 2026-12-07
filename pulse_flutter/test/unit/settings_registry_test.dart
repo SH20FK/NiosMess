@@ -15,17 +15,17 @@ void main() {
       expect(sections.isNotEmpty, isTrue);
 
       final ids = sections.map((s) => s.id).toList();
-      // The hub is one flat list in this order. Device diagnostics is reached
-      // from search; the motion section was dissolved into its neighbours;
-      // Nios+ rides the account page.
+      // Consolidated 10-row hub order (S3): Nios+ in hub; Security guards
+      // live inside Privacy & Security; device diagnostics reached via About
+      // or search.
       expect(ids, <String>[
         'account',
         'devices',
+        'plus',
         'appearance',
         'chats',
         'notifications',
         'privacy',
-        'security',
         'storage',
         'language',
         'about',
@@ -43,6 +43,10 @@ void main() {
         SettingsSectionId.notifications,
       );
       expect(
+        SettingsSectionId.fromString('security'),
+        SettingsSectionId.privacy,
+      );
+      expect(
         SettingsSectionId.fromString('nonsense'),
         SettingsSectionId.account,
       );
@@ -53,6 +57,14 @@ void main() {
       expect(
         webSettingsRedirect(Uri.parse('/settings/energy-saving')),
         '/main/settings?section=notifications',
+      );
+      expect(
+        webSettingsRedirect(Uri.parse('/settings/security')),
+        '/main/settings?section=privacy',
+      );
+      expect(
+        webSettingsRedirect(Uri.parse('/settings/appearance/accent')),
+        '/main/settings?section=appearance',
       );
     });
 

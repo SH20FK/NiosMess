@@ -152,42 +152,23 @@ class SettingsRegistry {
         'онлайн',
         'последняя активность',
         'черный список',
-        'e2ee',
-        'шифрование',
-        'биометрия',
-        'privacy',
-        'security',
-        'last seen',
-        'blocklist',
-        'encryption',
-        'biometrics',
-      ],
-    ),
-
-    // 5b. Security
-    SettingsNavNode(
-      id: 'security',
-      title: (AppLocalizations l) => l.settingsSecurityTitle,
-      subtitle: (AppLocalizations l) => l.settingsNiosIdSecurity,
-      icon: Icons.shield_rounded,
-      group: SettingsGroup.privacy,
-      route: '/settings/security',
-      sectionId: SettingsSectionId.security,
-      keywords: const <String>[
-        'безопасность',
         'блокировка приложения',
         'блокировка',
         'биометрия',
         'пин',
         'пин-код',
-        'пароль',
-        'nios id',
         'секретные чаты',
+        'e2ee',
+        'шифрование',
+        'privacy',
         'security',
         'app lock',
         'lock',
         'pin',
         'passcode',
+        'last seen',
+        'blocklist',
+        'encryption',
         'biometrics',
       ],
     ),
@@ -393,8 +374,7 @@ class SettingsRegistry {
       ],
     ),
 
-    // The system-colours toggle lives on the accent sub-screen now; the node
-    // keeps the row id as its anchor and the web-unavailability it had.
+    // System colours now live directly on the Appearance screen.
     SettingsNavNode(
       id: 'appearance.color.source',
       availability: () => !kIsWeb,
@@ -403,7 +383,7 @@ class SettingsRegistry {
       subtitle: (AppLocalizations l) => l.appearanceSystemColorsSubtitle,
       icon: Icons.auto_awesome_rounded,
       group: SettingsGroup.appearance,
-      route: '/settings/appearance/accent',
+      route: '/settings/appearance',
       keywords: const <String>[
         'динамические цвета',
         'системные цвета',
@@ -710,17 +690,15 @@ class SettingsRegistry {
       sectionId: SettingsSectionId.notifications,
       keywords: ["превью", "текст уведомления", "preview"],
     ),
-    // The guards under security: the rows live on the security screen now,
-    // so the route leads there; the section stays Privacy, which is where a
-    // two-pane layout opens them.
+    // Security guards consolidated directly inside Privacy & Security.
     SettingsNavNode(
       id: 'security.niosId',
-      parentNavId: 'security',
+      parentNavId: 'privacy',
       title: (l) => l.settingsNiosIdSecurity,
       icon: Icons.shield_outlined,
       group: SettingsGroup.privacy,
-      route: '/settings/security',
-      sectionId: SettingsSectionId.security,
+      route: '/settings/privacy',
+      sectionId: SettingsSectionId.privacy,
       keywords: [
         'пароль',
         'безопасность аккаунта',
@@ -757,12 +735,12 @@ class SettingsRegistry {
     SettingsNavNode(
       id: 'security.appLock.enabled',
       availability: () => !kIsWeb,
-      parentNavId: 'security',
+      parentNavId: 'privacy',
       title: (l) => l.biometricTitle,
       icon: Icons.fingerprint_rounded,
       group: SettingsGroup.privacy,
-      route: '/settings/security',
-      sectionId: SettingsSectionId.security,
+      route: '/settings/privacy',
+      sectionId: SettingsSectionId.privacy,
       keywords: [
         "блокировка",
         "биометрия",
@@ -779,25 +757,25 @@ class SettingsRegistry {
     SettingsNavNode(
       id: 'security.appLock.timeout',
       availability: () => !kIsWeb,
-      parentNavId: 'security',
+      parentNavId: 'privacy',
       title: (l) => l.settingsV2LockTimeout,
       subtitle: (l) => l.settingsV2LockTimeoutHint,
       icon: Icons.timer_outlined,
       group: SettingsGroup.privacy,
-      route: '/settings/security',
-      sectionId: SettingsSectionId.security,
+      route: '/settings/privacy',
+      sectionId: SettingsSectionId.privacy,
       keywords: ["таймаут", "время блокировки", "timeout", "lock"],
     ),
     SettingsNavNode(
       id: 'security.recentsBlur',
       availability: () =>
           !kIsWeb && defaultTargetPlatform == TargetPlatform.android,
-      parentNavId: 'security',
+      parentNavId: 'privacy',
       title: (l) => l.securityRecentsBlurTitle,
       icon: Icons.blur_on_rounded,
       group: SettingsGroup.privacy,
-      route: '/settings/security',
-      sectionId: SettingsSectionId.security,
+      route: '/settings/privacy',
+      sectionId: SettingsSectionId.privacy,
       keywords: [
         'недавние',
         'размытие',
@@ -811,24 +789,24 @@ class SettingsRegistry {
       id: 'security.screenshotAlerts',
       availability: () =>
           !kIsWeb && defaultTargetPlatform == TargetPlatform.android,
-      parentNavId: 'security',
+      parentNavId: 'privacy',
       title: (l) => l.securityScreenshotAlertsTitle,
       icon: Icons.screenshot_outlined,
       group: SettingsGroup.privacy,
-      route: '/settings/security',
-      sectionId: SettingsSectionId.security,
+      route: '/settings/privacy',
+      sectionId: SettingsSectionId.privacy,
       keywords: ['скриншот', 'screenshot', 'capture'],
     ),
     SettingsNavNode(
       id: 'security.homeWidgets',
       availability: () =>
           !kIsWeb && defaultTargetPlatform == TargetPlatform.android,
-      parentNavId: 'security',
+      parentNavId: 'privacy',
       title: (l) => l.securityHomeWidgetsTitle,
       icon: Icons.widgets_outlined,
       group: SettingsGroup.privacy,
-      route: '/settings/security',
-      sectionId: SettingsSectionId.security,
+      route: '/settings/privacy',
+      sectionId: SettingsSectionId.privacy,
       keywords: ['виджеты', 'ярлыки', 'direct share', 'widgets', 'shortcuts'],
     ),
     SettingsNavNode(
@@ -874,17 +852,17 @@ class SettingsRegistry {
     ),
   ];
 
-  /// Rows of the settings hub, top to bottom. A section that is registered
-  /// but not listed here (device diagnostics, Nios+) is reached from another
-  /// one; the hub itself is grouped by the screen that renders it.
+  /// Consolidated 10-row hub order (S3): personal identity/devices/Nios+ first,
+  /// followed by core app settings, with device diagnostics reached via search
+  /// or About.
   static const List<String> _hubOrder = <String>[
     'account',
     'devices',
+    'plus',
     'appearance',
     'chats',
     'notifications',
     'privacy',
-    'security',
     'storage',
     'language',
     'about',

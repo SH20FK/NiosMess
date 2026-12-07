@@ -484,7 +484,7 @@ class _PulseAppState extends ConsumerState<PulseApp> {
                       .accessibilityFeatures
                       .disableAnimations
               ? Duration.zero
-              : M3Durations.long2,
+              : const Duration(milliseconds: 580),
           themeAnimationCurve: M3SpringCurves.expressiveStandard,
           debugShowCheckedModeBanner: false,
           scrollBehavior: const AppScrollBehavior(),
