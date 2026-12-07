@@ -70,6 +70,7 @@ class CinematicVideoPlayerState extends ConsumerState<CinematicVideoPlayer> {
   double _savedSpeedBeforeHold = 1.0;
 
   bool _isLandscape = false;
+  bool _disposed = false;
   Timer? _autoHideTimer;
 
   // Double-tap seek feedback
@@ -101,6 +102,16 @@ class CinematicVideoPlayerState extends ConsumerState<CinematicVideoPlayer> {
       if (!widget.isActive) {
         _autoHideTimer?.cancel();
         _controller?.pause();
+        if (_isLandscape && !kIsWeb && (Platform.isAndroid || Platform.isIOS)) {
+          _isLandscape = false;
+          unawaited(
+            SystemChrome.setPreferredOrientations(const <DeviceOrientation>[
+              DeviceOrientation.portraitUp,
+              DeviceOrientation.landscapeLeft,
+              DeviceOrientation.landscapeRight,
+            ]),
+          );
+        }
       } else if (_initialized && _controller != null && !kIsWeb) {
         _controller!.play();
         _scheduleAutoHide();
@@ -128,19 +139,24 @@ class CinematicVideoPlayerState extends ConsumerState<CinematicVideoPlayer> {
             wsClient: ref.read(webSocketClientProvider),
             e2eeFileKey: widget.e2eeFileKey,
           );
-      if (!mounted) {
+      if (!mounted || _disposed) {
+        await source.close();
+        return;
+      }
+      final VideoPlayerController controller = source.uri != null
+          ? VideoPlayerController.networkUrl(source.uri!)
+          : VideoPlayerController.file(File(source.filePath!));
+      await controller.initialize();
+      if (!mounted || _disposed) {
+        await controller.dispose();
         await source.close();
         return;
       }
       _playbackSource = source;
-      final VideoPlayerController controller = source.uri != null
-          ? VideoPlayerController.networkUrl(source.uri!)
-          : VideoPlayerController.file(File(source.filePath!));
       _controller = controller;
-      await controller.initialize();
-      if (!mounted) return;
       if (widget.isActive && !kIsWeb) {
         await controller.play();
+        if (!mounted || _disposed) return;
         _scheduleAutoHide();
       }
       setState(() => _initialized = true);
@@ -275,6 +291,7 @@ class CinematicVideoPlayerState extends ConsumerState<CinematicVideoPlayer> {
         DeviceOrientation.landscapeRight,
       ]);
     }
+    if (!mounted) return;
     _scheduleAutoHide();
   }
 
@@ -297,6 +314,7 @@ class CinematicVideoPlayerState extends ConsumerState<CinematicVideoPlayer> {
 
   @override
   void dispose() {
+    _disposed = true;
     _autoHideTimer?.cancel();
     _seekBadgeTimer?.cancel();
     if (_isLandscape && !kIsWeb && (Platform.isAndroid || Platform.isIOS)) {
@@ -310,10 +328,14 @@ class CinematicVideoPlayerState extends ConsumerState<CinematicVideoPlayer> {
     }
     final VideoPlayerController? controller = _controller;
     final MediaPlaybackSource? source = _playbackSource;
-    unawaited(() async {
-      await controller?.dispose();
-      await source?.close();
-    }());
+    _controller = null;
+    _playbackSource = null;
+    if (controller != null || source != null) {
+      unawaited(() async {
+        await controller?.dispose();
+        await source?.close();
+      }());
+    }
     super.dispose();
   }
 
@@ -321,7 +343,7 @@ class CinematicVideoPlayerState extends ConsumerState<CinematicVideoPlayer> {
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     final TextTheme text = Theme.of(context).textTheme;
-    final bool isRu = context.l10n.localeName.startsWith('ru');
+    final AppLocalizations l10n = context.l10n;
 
     if (!_initialized) {
       return const Center(child: AppLoadingIndicator(size: 36));
@@ -369,146 +391,144 @@ class CinematicVideoPlayerState extends ConsumerState<CinematicVideoPlayer> {
     final bool reduceMotion = context.reduceMotion;
     final bool isMobile = !kIsWeb && (Platform.isAndroid || Platform.isIOS);
 
+    final double aspectRatio = ctrl.value.aspectRatio > 0
+        ? ctrl.value.aspectRatio
+        : 16 / 9;
+
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
-        return ValueListenableBuilder<VideoPlayerValue>(
-          valueListenable: ctrl,
-          builder: (BuildContext context, VideoPlayerValue val, _) {
-            final double aspectRatio = val.aspectRatio > 0
-                ? val.aspectRatio
-                : 16 / 9;
-            final double maxMs = val.duration.inMilliseconds.toDouble();
-            final double posMs = (_isScrubbing
-                    ? _scrubMs
-                    : val.position.inMilliseconds.toDouble())
-                .clamp(0.0, maxMs > 0 ? maxMs : 1.0);
-            final Duration displayPos = Duration(milliseconds: posMs.round());
+        return Stack(
+          fit: StackFit.expand,
+          children: <Widget>[
+            // ── Video Surface (never rebuilt per playback tick) ───────
+            Center(
+              child: AspectRatio(
+                aspectRatio: aspectRatio,
+                child: VideoPlayer(ctrl),
+              ),
+            ),
 
-            return Stack(
-              fit: StackFit.expand,
-              children: <Widget>[
-                // ── Video Surface ───────────────────────────────────────
-                Center(
-                  child: AspectRatio(
-                    aspectRatio: aspectRatio,
-                    child: VideoPlayer(ctrl),
-                  ),
-                ),
+            // ── Gesture Surface (Tap / Double-Tap ±10s / Hold 2x) ────
+            Positioned.fill(
+              child: GestureDetector(
+                behavior: HitTestBehavior.translucent,
+                onTap: () {
+                  final bool nextVisible = !widget.showChrome;
+                  widget.onChromeChanged?.call(nextVisible);
+                  if (nextVisible) _scheduleAutoHide();
+                },
+                onDoubleTapDown: (TapDownDetails d) =>
+                    _handleDoubleTapDown(d, constraints.maxWidth),
+                onDoubleTap: () {},
+                onLongPressStart: (_) => _startHold2x(),
+                onLongPressEnd: (_) => _endHold2x(),
+                onLongPressCancel: _endHold2x,
+              ),
+            ),
 
-                // ── Gesture Surface (Tap / Double-Tap ±10s / Hold 2x) ──
-                Positioned.fill(
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.translucent,
-                    onTap: () {
-                      final bool nextVisible = !widget.showChrome;
-                      widget.onChromeChanged?.call(nextVisible);
-                      if (nextVisible) _scheduleAutoHide();
-                    },
-                    onDoubleTapDown: (TapDownDetails d) =>
-                        _handleDoubleTapDown(d, constraints.maxWidth),
-                    onDoubleTap: () {},
-                    onLongPressStart: (_) => _startHold2x(),
-                    onLongPressEnd: (_) => _endHold2x(),
-                    onLongPressCancel: _endHold2x,
-                  ),
-                ),
-
-                // ── Temporary 2x Speed Pill (YouTube / Telegram style) ──
-                Positioned(
-                  top: MediaQuery.paddingOf(context).top + 64,
-                  left: 0,
-                  right: 0,
-                  child: IgnorePointer(
-                    child: AnimatedOpacity(
-                      duration: reduceMotion
-                          ? Duration.zero
-                          : M3Durations.short2,
-                      opacity: _isHolding2x ? 1.0 : 0.0,
-                      child: Center(
-                        child: DecoratedBox(
-                          decoration: ShapeDecoration(
-                            color: scheme.primaryContainer,
-                            shape: const StadiumBorder(),
-                          ),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 7,
+            // ── Temporary 2x Speed Pill (YouTube / Telegram style) ───
+            Positioned(
+              top: MediaQuery.paddingOf(context).top + 64,
+              left: 0,
+              right: 0,
+              child: IgnorePointer(
+                child: AnimatedOpacity(
+                  duration: reduceMotion ? Duration.zero : M3Durations.short2,
+                  opacity: _isHolding2x ? 1.0 : 0.0,
+                  child: Center(
+                    child: DecoratedBox(
+                      decoration: ShapeDecoration(
+                        color: scheme.primaryContainer,
+                        shape: const StadiumBorder(),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 7,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: <Widget>[
+                            Icon(
+                              Icons.fast_forward_rounded,
+                              size: 16,
+                              color: scheme.onPrimaryContainer,
                             ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: <Widget>[
-                                Icon(
-                                  Icons.fast_forward_rounded,
-                                  size: 16,
-                                  color: scheme.onPrimaryContainer,
-                                ),
-                                const SizedBox(width: 6),
-                                Text(
-                                  isRu ? 'Скорость 2×' : '2× speed',
-                                  style: text.labelLarge?.copyWith(
-                                    color: scheme.onPrimaryContainer,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                              ],
+                            const SizedBox(width: 6),
+                            Text(
+                              l10n.videoSpeed2x,
+                              style: text.labelLarge?.copyWith(
+                                color: scheme.onPrimaryContainer,
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
-                          ),
+                          ],
                         ),
                       ),
                     ),
                   ),
                 ),
+              ),
+            ),
 
-                // ── Double-Tap ±10s Seek Burst Indicator ────────────────
-                if (_seekAccumulatedSec > 0)
-                  Align(
-                    alignment: _seekForward
-                        ? const Alignment(0.55, 0)
-                        : const Alignment(-0.55, 0),
-                    child: IgnorePointer(
-                      child: DecoratedBox(
-                        decoration: ShapeDecoration(
-                          color: scheme.surfaceContainerHighest.withValues(
-                            alpha: 0.88,
+            // ── Double-Tap ±10s Seek Burst Indicator ─────────────────
+            if (_seekAccumulatedSec > 0)
+              Align(
+                alignment: _seekForward
+                    ? const Alignment(0.55, 0)
+                    : const Alignment(-0.55, 0),
+                child: IgnorePointer(
+                  child: DecoratedBox(
+                    decoration: ShapeDecoration(
+                      color: scheme.surfaceContainerHighest.withValues(
+                        alpha: 0.88,
+                      ),
+                      shape: RoundedSuperellipseBorder(
+                        borderRadius: BorderRadius.circular(22),
+                      ),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 18,
+                        vertical: 12,
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                          Icon(
+                            _seekForward
+                                ? Icons.forward_10_rounded
+                                : Icons.replay_10_rounded,
+                            size: 30,
+                            color: scheme.onSurface,
                           ),
-                          shape: RoundedSuperellipseBorder(
-                            borderRadius: BorderRadius.circular(22),
+                          const SizedBox(height: 4),
+                          Text(
+                            l10n.videoSeekSeconds(
+                              _seekForward ? '+' : '-',
+                              _seekAccumulatedSec,
+                            ),
+                            style: text.labelMedium?.copyWith(
+                              color: scheme.onSurface,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
-                        ),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 18,
-                            vertical: 12,
-                          ),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: <Widget>[
-                              Icon(
-                                _seekForward
-                                    ? Icons.forward_10_rounded
-                                    : Icons.replay_10_rounded,
-                                size: 30,
-                                color: scheme.onSurface,
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                '${_seekForward ? '+' : '-'}$_seekAccumulatedSec ${isRu ? 'с' : 's'}',
-                                style: text.labelMedium?.copyWith(
-                                  color: scheme.onSurface,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
+                        ],
                       ),
                     ),
                   ),
+                ),
+              ),
 
-                // ── Center Expressive Play / Pause / Buffering Button ──
-                Center(
-                  child: IgnorePointer(
+            // ── Center Expressive Play / Pause / Buffering Button ────
+            Center(
+              child: ValueListenableBuilder<VideoPlayerValue>(
+                valueListenable: ctrl,
+                builder: (BuildContext context, VideoPlayerValue val, _) {
+                  final String actionLabel = val.isPlaying
+                      ? context.l10n.filePreviewPause
+                      : context.l10n.filePreviewPlay;
+                  return IgnorePointer(
                     ignoring: !widget.showChrome && !val.isBuffering,
                     child: AnimatedOpacity(
                       duration: reduceMotion
@@ -534,30 +554,37 @@ class CinematicVideoPlayerState extends ConsumerState<CinematicVideoPlayer> {
                                 child: AppLoadingIndicator(size: 32),
                               ),
                             )
-                          : Material(
-                              color: scheme.primaryContainer.withValues(
-                                alpha: 0.92,
-                              ),
-                              shape: RoundedSuperellipseBorder(
-                                borderRadius: BorderRadius.circular(26),
-                              ),
-                              clipBehavior: Clip.antiAlias,
-                              child: InkWell(
-                                onTap: _togglePlayPause,
-                                child: SizedBox.square(
-                                  dimension: 68,
-                                  child: Center(
-                                    child: AnimatedSwitcher(
-                                      duration: reduceMotion
-                                          ? Duration.zero
-                                          : M3Durations.short2,
-                                      child: Icon(
-                                        val.isPlaying
-                                            ? Icons.pause_rounded
-                                            : Icons.play_arrow_rounded,
-                                        key: ValueKey<bool>(val.isPlaying),
-                                        size: 36,
-                                        color: scheme.onPrimaryContainer,
+                          : Semantics(
+                              button: true,
+                              label: actionLabel,
+                              child: Tooltip(
+                                message: actionLabel,
+                                child: Material(
+                                  color: scheme.primaryContainer.withValues(
+                                    alpha: 0.92,
+                                  ),
+                                  shape: RoundedSuperellipseBorder(
+                                    borderRadius: BorderRadius.circular(26),
+                                  ),
+                                  clipBehavior: Clip.antiAlias,
+                                  child: InkWell(
+                                    onTap: _togglePlayPause,
+                                    child: SizedBox.square(
+                                      dimension: 68,
+                                      child: Center(
+                                        child: AnimatedSwitcher(
+                                          duration: reduceMotion
+                                              ? Duration.zero
+                                              : M3Durations.short2,
+                                          child: Icon(
+                                            val.isPlaying
+                                                ? Icons.pause_rounded
+                                                : Icons.play_arrow_rounded,
+                                            key: ValueKey<bool>(val.isPlaying),
+                                            size: 36,
+                                            color: scheme.onPrimaryContainer,
+                                          ),
+                                        ),
                                       ),
                                     ),
                                   ),
@@ -565,54 +592,71 @@ class CinematicVideoPlayerState extends ConsumerState<CinematicVideoPlayer> {
                               ),
                             ),
                     ),
-                  ),
-                ),
+                  );
+                },
+              ),
+            ),
 
-                // ── Bottom Cinematic Scrim + Controls Bar ───────────────
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  child: IgnorePointer(
-                    ignoring: !widget.showChrome || _isHolding2x,
-                    child: AnimatedOpacity(
-                      duration: reduceMotion
-                          ? Duration.zero
-                          : M3Durations.short3,
-                      curve: M3SpringCurves.expressiveDecel,
-                      opacity: (widget.showChrome && !_isHolding2x) ? 1.0 : 0.0,
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.bottomCenter,
-                            end: Alignment.topCenter,
-                            colors: <Color>[
-                              scheme.scrim.withValues(alpha: 0.88),
-                              scheme.scrim.withValues(alpha: 0.45),
-                              scheme.scrim.withValues(alpha: 0.0),
-                            ],
-                            stops: const <double>[0.0, 0.62, 1.0],
-                          ),
+            // ── Bottom Cinematic Scrim + Controls Bar ────────────────
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: IgnorePointer(
+                ignoring: !widget.showChrome || _isHolding2x,
+                child: AnimatedOpacity(
+                  duration: reduceMotion ? Duration.zero : M3Durations.short3,
+                  curve: M3SpringCurves.expressiveDecel,
+                  opacity: (widget.showChrome && !_isHolding2x) ? 1.0 : 0.0,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.bottomCenter,
+                        end: Alignment.topCenter,
+                        colors: <Color>[
+                          scheme.scrim.withValues(alpha: 0.88),
+                          scheme.scrim.withValues(alpha: 0.45),
+                          scheme.scrim.withValues(alpha: 0.0),
+                        ],
+                        stops: const <double>[0.0, 0.62, 1.0],
+                      ),
+                    ),
+                    child: SafeArea(
+                      top: false,
+                      child: Padding(
+                        padding: EdgeInsets.fromLTRB(
+                          16,
+                          24,
+                          16,
+                          10 + widget.extraBottomPadding,
                         ),
-                        child: SafeArea(
-                          top: false,
-                          child: Padding(
-                            padding: EdgeInsets.fromLTRB(
-                              16,
-                              24,
-                              16,
-                              10 + widget.extraBottomPadding,
-                            ),
-                            child: Center(
-                              child: ConstrainedBox(
-                                constraints: const BoxConstraints(
-                                  maxWidth: 640,
-                                ),
-                                child: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: <Widget>[
-                                    // Timeline scrubber + tabular timecodes
-                                    Row(
+                        child: Center(
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 640),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: <Widget>[
+                                // Timeline scrubber + tabular timecodes
+                                ValueListenableBuilder<VideoPlayerValue>(
+                                  valueListenable: ctrl,
+                                  builder: (
+                                    BuildContext context,
+                                    VideoPlayerValue val,
+                                    _,
+                                  ) {
+                                    final double maxMs = val
+                                        .duration
+                                        .inMilliseconds
+                                        .toDouble();
+                                    final double posMs = (_isScrubbing
+                                            ? _scrubMs
+                                            : val.position.inMilliseconds
+                                                  .toDouble())
+                                        .clamp(0.0, maxMs > 0 ? maxMs : 1.0);
+                                    final Duration displayPos = Duration(
+                                      milliseconds: posMs.round(),
+                                    );
+                                    return Row(
                                       children: <Widget>[
                                         Text(
                                           _formatDuration(displayPos),
@@ -699,120 +743,186 @@ class CinematicVideoPlayerState extends ConsumerState<CinematicVideoPlayer> {
                                           ),
                                         ),
                                       ],
-                                    ),
-                                    const SizedBox(height: 6),
-                                    // Expressive tonal action pill bar
-                                    Row(
-                                      children: <Widget>[
-                                        _PlayerPillButton(
-                                          icon: val.volume == 0
-                                              ? Icons.volume_off_rounded
-                                              : Icons.volume_up_rounded,
-                                          tooltip: val.volume == 0
-                                              ? context.l10n.mediaUnmute
-                                              : context.l10n.mediaMute,
-                                          active: val.volume == 0,
-                                          onTap: () {
-                                            HapticService.tap();
-                                            unawaited(
-                                              ctrl.setVolume(
-                                                val.volume == 0 ? 1.0 : 0.0,
-                                              ),
-                                            );
-                                            _scheduleAutoHide();
-                                          },
-                                        ),
-                                        const SizedBox(width: 8),
-                                        MenuAnchor(
-                                          menuChildren: <Widget>[
-                                            for (final double rate
-                                                in const <double>[
-                                                  0.5,
-                                                  0.75,
-                                                  1.0,
-                                                  1.25,
-                                                  1.5,
-                                                  2.0,
-                                                ])
-                                              MenuItemButton(
-                                                leadingIcon: Icon(
-                                                  val.playbackSpeed == rate
-                                                      ? Icons.check_rounded
-                                                      : Icons.speed_rounded,
-                                                  size: 18,
-                                                ),
-                                                onPressed: () {
-                                                  HapticService.selection();
-                                                  unawaited(
-                                                    ctrl.setPlaybackSpeed(rate),
-                                                  );
-                                                  _scheduleAutoHide();
-                                                },
-                                                child: Text(_formatSpeed(rate)),
-                                              ),
-                                          ],
-                                          builder: (
-                                            BuildContext _,
-                                            MenuController menu,
-                                            Widget? _,
-                                          ) => _PlayerPillButton(
-                                            label: _formatSpeed(
-                                              val.playbackSpeed,
-                                            ),
-                                            tooltip:
-                                                context.l10n.mediaPlaybackSpeed,
-                                            active: val.playbackSpeed != 1.0,
-                                            onTap: () {
-                                              _autoHideTimer?.cancel();
-                                              if (menu.isOpen) {
-                                                menu.close();
-                                              } else {
-                                                menu.open();
-                                              }
-                                            },
-                                          ),
-                                        ),
-                                        if (isMobile) ...<Widget>[
-                                          const SizedBox(width: 8),
-                                          _PlayerPillButton(
-                                            icon: _isLandscape
-                                                ? Icons
-                                                      .screen_lock_portrait_rounded
-                                                : Icons
-                                                      .screen_rotation_rounded,
-                                            tooltip: isRu
-                                                ? 'Повернуть экран'
-                                                : 'Rotate screen',
-                                            active: _isLandscape,
-                                            onTap: _toggleOrientation,
-                                          ),
-                                        ],
-                                        const Spacer(),
-                                        if (widget.onShare != null &&
-                                            !kIsWeb) ...<Widget>[
-                                          _PlayerPillButton(
-                                            icon: Icons.share_rounded,
-                                            tooltip: MaterialLocalizations.of(
-                                              context,
-                                            ).shareButtonLabel,
-                                            onTap: widget.onShare!,
-                                          ),
-                                          const SizedBox(width: 8),
-                                        ],
-                                        if (widget.onDownload != null)
-                                          _PlayerPillButton(
-                                            icon: Icons.download_rounded,
-                                            tooltip: context
-                                                .l10n
-                                                .mediaViewerDownload,
-                                            loading: widget.isSaving,
-                                            onTap: widget.onDownload!,
-                                          ),
-                                      ],
-                                    ),
-                                  ],
+                                    );
+                                  },
                                 ),
-                              ),
+                                const SizedBox(height: 6),
+                                // Expressive tonal action pill bar
+                                LayoutBuilder(
+                                  builder: (
+                                    BuildContext context,
+                                    BoxConstraints barConstraints,
+                                  ) {
+                                    return SingleChildScrollView(
+                                      scrollDirection: Axis.horizontal,
+                                      child: ConstrainedBox(
+                                        constraints: BoxConstraints(
+                                          minWidth: barConstraints.maxWidth,
+                                        ),
+                                        child: Row(
+                                          mainAxisAlignment:
+                                              MainAxisAlignment.spaceBetween,
+                                          children: <Widget>[
+                                            Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: <Widget>[
+                                                ValueListenableBuilder<
+                                                  VideoPlayerValue
+                                                >(
+                                                  valueListenable: ctrl,
+                                                  builder: (
+                                                    BuildContext _,
+                                                    VideoPlayerValue val,
+                                                    _,
+                                                  ) => _PlayerPillButton(
+                                                    icon: val.volume == 0
+                                                        ? Icons
+                                                              .volume_off_rounded
+                                                        : Icons
+                                                              .volume_up_rounded,
+                                                    tooltip: val.volume == 0
+                                                        ? context
+                                                              .l10n
+                                                              .mediaUnmute
+                                                        : context
+                                                              .l10n
+                                                              .mediaMute,
+                                                    active: val.volume == 0,
+                                                    onTap: () {
+                                                      HapticService.tap();
+                                                      unawaited(
+                                                        ctrl.setVolume(
+                                                          val.volume == 0
+                                                              ? 1.0
+                                                              : 0.0,
+                                                        ),
+                                                      );
+                                                      _scheduleAutoHide();
+                                                    },
+                                                  ),
+                                                ),
+                                                const SizedBox(width: 8),
+                                                MenuAnchor(
+                                                  onClose: _scheduleAutoHide,
+                                                  menuChildren: <Widget>[
+                                                    for (final double rate
+                                                        in const <double>[
+                                                          0.5,
+                                                          0.75,
+                                                          1.0,
+                                                          1.25,
+                                                          1.5,
+                                                          2.0,
+                                                        ])
+                                                      MenuItemButton(
+                                                        leadingIcon: Icon(
+                                                          ctrl.value.playbackSpeed ==
+                                                                  rate
+                                                              ? Icons
+                                                                    .check_rounded
+                                                              : Icons
+                                                                    .speed_rounded,
+                                                          size: 18,
+                                                        ),
+                                                        onPressed: () {
+                                                          HapticService.selection();
+                                                          unawaited(
+                                                            ctrl.setPlaybackSpeed(
+                                                              rate,
+                                                            ),
+                                                          );
+                                                          _scheduleAutoHide();
+                                                        },
+                                                        child: Text(
+                                                          _formatSpeed(rate),
+                                                        ),
+                                                      ),
+                                                  ],
+                                                  builder: (
+                                                    BuildContext _,
+                                                    MenuController menu,
+                                                    Widget? _,
+                                                  ) => ValueListenableBuilder<
+                                                    VideoPlayerValue
+                                                  >(
+                                                    valueListenable: ctrl,
+                                                    builder: (
+                                                      BuildContext _,
+                                                      VideoPlayerValue val,
+                                                      _,
+                                                    ) => _PlayerPillButton(
+                                                      label: _formatSpeed(
+                                                        val.playbackSpeed,
+                                                      ),
+                                                      tooltip: context
+                                                          .l10n
+                                                          .mediaPlaybackSpeed,
+                                                      active:
+                                                          val.playbackSpeed !=
+                                                          1.0,
+                                                      onTap: () {
+                                                        _autoHideTimer
+                                                            ?.cancel();
+                                                        if (menu.isOpen) {
+                                                          menu.close();
+                                                        } else {
+                                                          menu.open();
+                                                        }
+                                                      },
+                                                    ),
+                                                  ),
+                                                ),
+                                                if (isMobile) ...<Widget>[
+                                                  const SizedBox(width: 8),
+                                                  _PlayerPillButton(
+                                                    icon: _isLandscape
+                                                        ? Icons
+                                                              .screen_lock_portrait_rounded
+                                                        : Icons
+                                                              .screen_rotation_rounded,
+                                                    tooltip: l10n
+                                                        .videoRotateScreenTooltip,
+                                                    active: _isLandscape,
+                                                    onTap: _toggleOrientation,
+                                                  ),
+                                                ],
+                                              ],
+                                            ),
+                                            const SizedBox(width: 12),
+                                            Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: <Widget>[
+                                                if (widget.onShare != null &&
+                                                    !kIsWeb) ...<Widget>[
+                                                  _PlayerPillButton(
+                                                    icon: Icons.share_rounded,
+                                                    tooltip:
+                                                        MaterialLocalizations.of(
+                                                          context,
+                                                        ).shareButtonLabel,
+                                                    onTap: widget.onShare!,
+                                                  ),
+                                                  const SizedBox(width: 8),
+                                                ],
+                                                if (widget.onDownload != null)
+                                                  _PlayerPillButton(
+                                                    icon:
+                                                        Icons.download_rounded,
+                                                    tooltip: context
+                                                        .l10n
+                                                        .mediaViewerDownload,
+                                                    loading: widget.isSaving,
+                                                    onTap: widget.onDownload!,
+                                                  ),
+                                              ],
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    );
+                                  },
+                                ),
+                              ],
                             ),
                           ),
                         ),
@@ -820,9 +930,9 @@ class CinematicVideoPlayerState extends ConsumerState<CinematicVideoPlayer> {
                     ),
                   ),
                 ),
-              ],
-            );
-          },
+              ),
+            ),
+          ],
         );
       },
     );
@@ -863,7 +973,7 @@ class _PlayerPillButton extends StatelessWidget {
         child: InkWell(
           onTap: loading ? null : onTap,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(minWidth: 42, minHeight: 40),
+            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
             child: Padding(
               padding: EdgeInsets.symmetric(
                 horizontal: label != null ? 14 : 10,

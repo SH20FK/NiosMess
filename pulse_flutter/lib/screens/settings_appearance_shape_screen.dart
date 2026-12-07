@@ -49,11 +49,13 @@ class SettingsAppearanceShapeScreen extends ConsumerWidget {
         ? l10n.appearanceAvatarShapeCircle
         : l10n.appearanceAvatarShapeSquircle;
 
+    final String screenTitle = l10n.appearanceShapeAndCorners;
+
     return SettingsShell(
-      title: l10n.settingsV2Advanced,
+      title: screenTitle,
       isEmbedded: isEmbedded,
       hero: SettingsHeroCard(
-        label: l10n.settingsV2Advanced,
+        label: screenTitle,
         leadingIcon: Icons.rounded_corner_rounded,
         child: Row(
           children: <Widget>[
@@ -97,7 +99,7 @@ class SettingsAppearanceShapeScreen extends ConsumerWidget {
                             vertical: 4,
                           ),
                           child: Text(
-                            'UI ${uiCornerRadius.toInt()} dp',
+                            l10n.appearanceShapeUiPill(uiCornerRadius.toInt()),
                             style: text.labelSmall?.copyWith(
                               color: scheme.onPrimaryContainer,
                               fontWeight: FontWeight.w700,
@@ -120,7 +122,9 @@ class SettingsAppearanceShapeScreen extends ConsumerWidget {
                             vertical: 4,
                           ),
                           child: Text(
-                            'Chat ${messageBubbleRadius.toInt()} dp',
+                            l10n.appearanceShapeChatPill(
+                              messageBubbleRadius.toInt(),
+                            ),
                             style: text.labelSmall?.copyWith(
                               color: scheme.onSecondaryContainer,
                               fontWeight: FontWeight.w700,

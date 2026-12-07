@@ -7,7 +7,7 @@ import 'package:pulse_flutter/core/motion/m3_motion.dart';
 /// Audio-reactive ambient mesh backdrop for NiosMess call screens.
 ///
 /// Renders smooth radial theme orbs over [CallTokens.darkSurface] inside a
-/// [RepaintBoundary] (pure radial shaders, zero blur pass) at 60-120 FPS.
+/// [RepaintBoundary] (pure radial shaders, zero live-filter pass) at 60-120 FPS.
 /// Intensifies its glow smoothly while [isSpeaking] is true, tints amber/error
 /// when [isReconnecting] is true, and freezes cleanly on [context.reduceMotion].
 class CallAmbientMesh extends StatefulWidget {
@@ -32,6 +32,8 @@ class _CallAmbientMeshState extends State<CallAmbientMesh>
     with TickerProviderStateMixin {
   late final AnimationController _driftController;
   late final AnimationController _energyController;
+  late final Listenable _repaint;
+  bool _shouldAnimate = false;
 
   @override
   void initState() {
@@ -39,12 +41,22 @@ class _CallAmbientMeshState extends State<CallAmbientMesh>
     _driftController = AnimationController(
       vsync: this,
       duration: const Duration(seconds: 16),
-    );
+    )..addStatusListener(_handleDriftStatus);
     _energyController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 420),
       value: widget.isSpeaking ? 1.0 : 0.0,
     );
+    _repaint = Listenable.merge(<Listenable>[
+      _driftController,
+      _energyController,
+    ]);
+  }
+
+  void _handleDriftStatus(AnimationStatus status) {
+    if (status == AnimationStatus.completed && _shouldAnimate && mounted) {
+      _driftController.forward(from: 0.0);
+    }
   }
 
   @override
@@ -52,14 +64,21 @@ class _CallAmbientMeshState extends State<CallAmbientMesh>
     super.didChangeDependencies();
     final bool animate =
         !context.reduceMotion && TickerMode.valuesOf(context).enabled;
+    _shouldAnimate = animate;
     if (animate) {
       if (!_driftController.isAnimating) {
-        _driftController.repeat();
+        _driftController.forward(
+          from: _driftController.value >= 1.0 ? 0.0 : _driftController.value,
+        );
       }
     } else {
       if (_driftController.isAnimating) {
         _driftController.stop();
       }
+      if (_energyController.isAnimating) {
+        _energyController.stop();
+      }
+      _energyController.value = widget.isSpeaking ? 1.0 : 0.0;
     }
   }
 
@@ -88,24 +107,19 @@ class _CallAmbientMeshState extends State<CallAmbientMesh>
   @override
   Widget build(BuildContext context) {
     final bool reduceMotion = context.reduceMotion;
-    final Listenable repaint = Listenable.merge(<Listenable>[
-      _driftController,
-      _energyController,
-    ]);
 
     return Stack(
       fit: StackFit.expand,
       children: <Widget>[
         RepaintBoundary(
-          child: AnimatedBuilder(
-            animation: repaint,
-            builder: (BuildContext _, Widget? _) => CustomPaint(
-              painter: _CallMeshPainter(
-                phase: reduceMotion ? 0.22 : _driftController.value,
-                energy: _energyController.value,
-                scheme: widget.scheme,
-                isReconnecting: widget.isReconnecting,
-              ),
+          child: CustomPaint(
+            painter: _CallMeshPainter(
+              drift: _driftController,
+              energy: _energyController,
+              reduceMotion: reduceMotion,
+              scheme: widget.scheme,
+              isReconnecting: widget.isReconnecting,
+              repaint: _repaint,
             ),
           ),
         ),
@@ -117,14 +131,17 @@ class _CallAmbientMeshState extends State<CallAmbientMesh>
 
 class _CallMeshPainter extends CustomPainter {
   const _CallMeshPainter({
-    required this.phase,
+    required this.drift,
     required this.energy,
+    required this.reduceMotion,
     required this.scheme,
     required this.isReconnecting,
-  });
+    required Listenable repaint,
+  }) : super(repaint: repaint);
 
-  final double phase;
-  final double energy;
+  final Animation<double> drift;
+  final Animation<double> energy;
+  final bool reduceMotion;
   final ColorScheme scheme;
   final bool isReconnecting;
 
@@ -133,9 +150,11 @@ class _CallMeshPainter extends CustomPainter {
     final Rect bounds = Offset.zero & size;
     canvas.drawRect(bounds, Paint()..color = CallTokens.darkSurface);
 
+    final double phase = reduceMotion ? 0.22 : drift.value;
+    final double energyVal = energy.value;
     final double t = phase * math.pi * 2;
     final double diag = math.max(size.width, size.height);
-    final double boost = 1.0 + energy * 0.24;
+    final double boost = 1.0 + energyVal * 0.24;
 
     final Color primaryOrb = isReconnecting ? scheme.error : scheme.primary;
     final Color secondaryOrb = isReconnecting
@@ -170,7 +189,7 @@ class _CallMeshPainter extends CustomPainter {
       cy: 0.36 + 0.09 * math.sin(t),
       radius: diag * 0.52 * boost,
       color: primaryOrb,
-      alpha: 0.28 + energy * 0.16,
+      alpha: 0.28 + energyVal * 0.16,
     );
 
     // Opposite drifting tertiary orb
@@ -179,7 +198,7 @@ class _CallMeshPainter extends CustomPainter {
       cy: 0.68 + 0.12 * math.cos(t + 0.8),
       radius: diag * 0.48,
       color: secondaryOrb,
-      alpha: 0.22 + energy * 0.08,
+      alpha: 0.22 + energyVal * 0.08,
     );
 
     // Lower-right accent balance orb
@@ -188,14 +207,13 @@ class _CallMeshPainter extends CustomPainter {
       cy: 0.78 + 0.10 * math.sin(t + 2.1),
       radius: diag * 0.44,
       color: accentOrb,
-      alpha: 0.18 + energy * 0.06,
+      alpha: 0.18 + energyVal * 0.06,
     );
   }
 
   @override
   bool shouldRepaint(covariant _CallMeshPainter oldDelegate) =>
-      oldDelegate.phase != phase ||
-      oldDelegate.energy != energy ||
+      oldDelegate.reduceMotion != reduceMotion ||
       oldDelegate.scheme != scheme ||
       oldDelegate.isReconnecting != isReconnecting;
 }

@@ -848,11 +848,10 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen>
                       const SizedBox(height: 16),
 
                       // Text input
-                      DecoratedBox(
-                        decoration: ShapeDecoration(
-                          color: scheme.surfaceContainer,
-                          shape: AppRadii.superellipse(24),
-                        ),
+                      Material(
+                        color: scheme.surfaceContainer,
+                        shape: AppRadii.superellipse(isWide ? 16 : 24),
+                        clipBehavior: Clip.antiAlias,
                         child: Padding(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 16,
@@ -901,11 +900,10 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen>
                       ),
                       const SizedBox(height: 14),
 
-                      DecoratedBox(
-                        decoration: ShapeDecoration(
-                          color: scheme.surfaceContainer,
-                          shape: AppRadii.superellipse(20),
-                        ),
+                      Material(
+                        color: scheme.surfaceContainer,
+                        shape: AppRadii.superellipse(isWide ? 16 : 20),
+                        clipBehavior: Clip.antiAlias,
                         child: Padding(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 8,
@@ -939,39 +937,42 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen>
                                   controller: _textController,
                                 ),
                               ),
-                              const Spacer(),
+                              const SizedBox(width: 8),
                               if (_textController.text.isNotEmpty)
-                                Flexible(
-                                  child: DecoratedBox(
-                                    decoration: ShapeDecoration(
-                                      color:
-                                          customEmojiLength(
-                                                _textController.text,
-                                              ) >
-                                              _maxPostLength - 200
-                                          ? scheme.errorContainer
-                                          : scheme.surfaceContainerHighest,
-                                      shape: const StadiumBorder(),
-                                    ),
-                                    child: Padding(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 10,
-                                        vertical: 4,
+                                Expanded(
+                                  child: Align(
+                                    alignment: Alignment.centerRight,
+                                    child: DecoratedBox(
+                                      decoration: ShapeDecoration(
+                                        color:
+                                            customEmojiLength(
+                                                  _textController.text,
+                                                ) >
+                                                _maxPostLength - 200
+                                            ? scheme.errorContainer
+                                            : scheme.surfaceContainerHighest,
+                                        shape: const StadiumBorder(),
                                       ),
-                                      child: Text(
-                                        '${customEmojiLength(_textController.text)} / $_maxPostLength',
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        textAlign: TextAlign.end,
-                                        style: textTheme.labelSmall?.copyWith(
-                                          fontWeight: FontWeight.w700,
-                                          color:
-                                              customEmojiLength(
-                                                    _textController.text,
-                                                  ) >
-                                                  _maxPostLength - 200
-                                              ? scheme.onErrorContainer
-                                              : scheme.onSurfaceVariant,
+                                      child: Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 10,
+                                          vertical: 4,
+                                        ),
+                                        child: Text(
+                                          '${customEmojiLength(_textController.text)} / $_maxPostLength',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          textAlign: TextAlign.end,
+                                          style: textTheme.labelSmall?.copyWith(
+                                            fontWeight: FontWeight.w700,
+                                            color:
+                                                customEmojiLength(
+                                                      _textController.text,
+                                                    ) >
+                                                    _maxPostLength - 200
+                                                ? scheme.onErrorContainer
+                                                : scheme.onSurfaceVariant,
+                                          ),
                                         ),
                                       ),
                                     ),
@@ -984,6 +985,7 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen>
                       const SizedBox(height: 8),
                       Wrap(
                         spacing: 8,
+                        runSpacing: 8,
                         children: [
                           for (final kind in ['poll', 'quiz'])
                             ConstrainedBox(
@@ -1061,8 +1063,12 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen>
                           onAdd: _pickMedia,
                           onRemove: (int index) {
                             setState(() {
-                              _selectedFiles.removeAt(index);
+                              final PlatformFile removed = _selectedFiles
+                                  .removeAt(index);
                               _previewBytesList.removeAt(index);
+                              _persistedFiles.remove(removed);
+                              _videoDurations.remove(removed);
+                              _compressedFiles.remove(removed);
                               _selectedFile = _selectedFiles.firstOrNull;
                             });
                             _changed();
@@ -1124,9 +1130,15 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen>
                   child: FilledButton(
                     style: FilledButton.styleFrom(
                       minimumSize: const Size.fromHeight(52),
-                      shape: const StadiumBorder(),
+                      shape: AppRadii.superellipse(16),
                     ),
-                    onPressed: _isLoading || _finalizing || _alreadyPublished
+                    onPressed:
+                        _isLoading ||
+                            _finalizing ||
+                            _alreadyPublished ||
+                            (_textController.text.trim().isEmpty &&
+                                _selectedFiles.isEmpty &&
+                                _poll == null)
                         ? null
                         : _submit,
                     child: _isLoading

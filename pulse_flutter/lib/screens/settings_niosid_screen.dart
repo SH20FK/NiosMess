@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pulse_flutter/core/localization/l10n.dart';
+import 'package:pulse_flutter/core/modal/app_modal.dart';
 import 'package:pulse_flutter/core/theme/expressive_tokens.dart';
 import 'package:pulse_flutter/core/utils/app_toast.dart';
 import 'package:pulse_flutter/core/utils/haptic_service.dart';
@@ -37,20 +38,43 @@ class _SettingsNiosIdScreenState extends ConsumerState<SettingsNiosIdScreen> {
   String _currentCode = '------';
   int _secondsLeft = 30;
   bool _enrolling = false;
-
-  bool get _isRu => context.l10n.localeName.startsWith('ru');
+  bool _tickerEnabled = true;
 
   @override
   void initState() {
     super.initState();
-    _load();
-    _ticker = Timer.periodic(const Duration(seconds: 1), (_) => _tickCode());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _load();
+    });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final bool enabled = TickerMode.valuesOf(context).enabled;
+    if (_tickerEnabled != enabled) {
+      _tickerEnabled = enabled;
+      _syncTicker();
+    }
   }
 
   @override
   void dispose() {
     _ticker?.cancel();
     super.dispose();
+  }
+
+  void _syncTicker() {
+    if (_localCred != null && _tickerEnabled) {
+      _ticker ??= Timer.periodic(
+        const Duration(seconds: 1),
+        (_) => _tickCode(),
+      );
+      _tickCode();
+    } else {
+      _ticker?.cancel();
+      _ticker = null;
+    }
   }
 
   void _tickCode() {
@@ -79,9 +103,7 @@ class _SettingsNiosIdScreenState extends ConsumerState<SettingsNiosIdScreen> {
     if (!NiosIdSecurityService.isMobileSupported) {
       setState(() {
         _loading = false;
-        _error = _isRu
-            ? 'Управление NiosID и Authenticator доступно только в мобильном приложении Android/iOS.'
-            : 'NiosID and Authenticator management is only available in the Android/iOS app.';
+        _error = context.l10n.niosIdMobileOnlyError;
       });
       return;
     }
@@ -89,7 +111,7 @@ class _SettingsNiosIdScreenState extends ConsumerState<SettingsNiosIdScreen> {
     if (token.isEmpty) {
       setState(() {
         _loading = false;
-        _error = _isRu ? 'Требуется авторизация' : 'Sign in required';
+        _error = context.l10n.niosIdSignInRequired;
       });
       return;
     }
@@ -111,7 +133,7 @@ class _SettingsNiosIdScreenState extends ConsumerState<SettingsNiosIdScreen> {
         _localCred = cred;
         _loading = false;
       });
-      _tickCode();
+      _syncTicker();
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -149,65 +171,50 @@ class _SettingsNiosIdScreenState extends ConsumerState<SettingsNiosIdScreen> {
   Future<void> _showRecoveryCodesDialog(List<String> codes) async {
     if (codes.isEmpty) return;
     final joined = codes.join('\n');
-    final isRu = _isRu;
-    await showDialog<void>(
+    final l10n = context.l10n;
+    await AppModal.showDialog<void>(
       context: context,
-      barrierDismissible: false,
-      builder: (ctx) => AlertDialog(
-        title: Text(isRu ? 'Резервные коды NiosID' : 'NiosID Recovery Codes'),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                isRu
-                    ? 'Сохраните эти 8 одноразовых кодов. Они понадобятся при потере телефона и больше не будут показаны.'
-                    : 'Save these 8 one-time recovery codes. They will not be shown again.',
-              ),
-              const SizedBox(height: 12),
-              DecoratedBox(
-                decoration: ShapeDecoration(
-                  color: Theme.of(ctx).colorScheme.surfaceContainerHighest,
-                  shape: RoundedSuperellipseBorder(
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.all(14),
-                  child: SizedBox(
-                    width: double.infinity,
-                    child: SelectableText(
-                      joined,
-                      style: const TextStyle(
-                        fontFamily: 'monospace',
-                        fontSize: 15,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
+      wrapSurface: false,
+      builder: (ctx) => AppDialog(
+        title: l10n.niosIdRecoveryCodesTitle,
+        subtitle: l10n.niosIdRecoveryCodesHint,
+        icon: Icons.key_rounded,
         actions: [
-          TextButton.icon(
+          AppDialogAction(
+            label: l10n.niosIdCopyAction,
             onPressed: () {
               HapticService.confirm();
               Clipboard.setData(ClipboardData(text: joined));
-              AppToast.showSuccess(
-                ctx,
-                isRu ? 'Коды скопированы' : 'Codes copied',
-              );
+              AppToast.showSuccess(ctx, l10n.niosIdCodesCopied);
             },
-            icon: const Icon(Icons.copy_rounded),
-            label: Text(isRu ? 'Скопировать' : 'Copy'),
           ),
-          FilledButton(
+          AppDialogAction(
+            label: l10n.niosIdSavedConfirm,
+            isPrimary: true,
             onPressed: () => Navigator.of(ctx).pop(),
-            child: Text(isRu ? 'Сохранил' : 'Saved'),
           ),
         ],
+        child: DecoratedBox(
+          decoration: ShapeDecoration(
+            color: Theme.of(ctx).colorScheme.surfaceContainerHighest,
+            shape: RoundedSuperellipseBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: SizedBox(
+              width: double.infinity,
+              child: SelectableText(
+                joined,
+                style: const TextStyle(
+                  fontFamily: 'monospace',
+                  fontSize: 15,
+                ),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -215,44 +222,39 @@ class _SettingsNiosIdScreenState extends ConsumerState<SettingsNiosIdScreen> {
   Future<void> _showChangePasswordDialog() async {
     final currentCtrl = TextEditingController();
     final nextCtrl = TextEditingController();
-    final isRu = _isRu;
+    final l10n = context.l10n;
     try {
-      final ok = await showDialog<bool>(
+      final ok = await AppModal.showDialog<bool>(
         context: context,
-        builder: (ctx) => AlertDialog(
-          title: Text(isRu ? 'Смена пароля NiosID' : 'Change NiosID Password'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
+        wrapSurface: false,
+        builder: (ctx) => AppDialog(
+          title: l10n.niosIdChangePasswordTitle,
+          icon: Icons.password_rounded,
+          actions: [
+            AppDialogAction(
+              label: l10n.commonCancel,
+              onPressed: () => Navigator.of(ctx).pop(false),
+            ),
+            AppDialogAction(
+              label: l10n.niosIdUpdatePasswordAction,
+              isPrimary: true,
+              onPressed: () => Navigator.of(ctx).pop(true),
+            ),
+          ],
+          child: AppDialogFormContent(
+            fields: [
+              AppDialogField(
                 controller: currentCtrl,
+                label: l10n.niosIdCurrentPasswordLabel,
                 obscureText: true,
-                decoration: InputDecoration(
-                  labelText: isRu ? 'Текущий пароль' : 'Current password',
-                ),
               ),
-              const SizedBox(height: 10),
-              TextField(
+              AppDialogField(
                 controller: nextCtrl,
+                label: l10n.niosIdNewPasswordLabel,
                 obscureText: true,
-                decoration: InputDecoration(
-                  labelText: isRu
-                      ? 'Новый пароль (от 10 симв., A-Z, 0-9)'
-                      : 'New password (10+ chars, A-Z, 0-9)',
-                ),
               ),
             ],
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(false),
-              child: Text(context.l10n.commonCancel),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.of(ctx).pop(true),
-              child: Text(isRu ? 'Сменить' : 'Update'),
-            ),
-          ],
         ),
       );
       if (ok != true || !mounted) return;
@@ -264,10 +266,7 @@ class _SettingsNiosIdScreenState extends ConsumerState<SettingsNiosIdScreen> {
           newPassword: nextCtrl.text,
         );
         if (mounted) {
-          AppToast.showSuccess(
-            context,
-            isRu ? 'Пароль NiosID обновлён' : 'NiosID password updated',
-          );
+          AppToast.showSuccess(context, l10n.niosIdPasswordUpdated);
         }
       } catch (e) {
         if (mounted) AppToast.showError(context, e);
@@ -297,9 +296,9 @@ class _SettingsNiosIdScreenState extends ConsumerState<SettingsNiosIdScreen> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final isRu = _isRu;
+    final l10n = context.l10n;
     return SettingsShell(
-      title: context.l10n.settingsNiosIdSecurity,
+      title: l10n.settingsNiosIdSecurity,
       isEmbedded: widget.isEmbedded,
       onRefresh: _load,
       children: [
@@ -307,14 +306,14 @@ class _SettingsNiosIdScreenState extends ConsumerState<SettingsNiosIdScreen> {
           const SettingsSection(children: [SettingsSkeleton(rows: 4)])
         else if (_error != null)
           SettingsErrorSection(
-            title: context.l10n.settingsNiosIdSecurity,
+            title: l10n.settingsNiosIdSecurity,
             message: _error!,
             onRetry: _load,
           )
         else if (_status != null && _status!['warmed'] != true)
-          _buildWarmupHero(scheme, _status!, isRu)
+          _buildWarmupHero(scheme, _status!, l10n)
         else if (_overview != null)
-          ..._buildManagementSections(scheme, _overview!, isRu),
+          ..._buildManagementSections(scheme, _overview!, l10n),
       ],
     );
   }
@@ -322,21 +321,19 @@ class _SettingsNiosIdScreenState extends ConsumerState<SettingsNiosIdScreen> {
   Widget _buildWarmupHero(
     ColorScheme scheme,
     Map<String, dynamic> status,
-    bool isRu,
+    AppLocalizations l10n,
   ) {
     final int sec = (status['seconds_remaining'] as num?)?.toInt() ?? 0;
     final int days = sec ~/ 86400;
     final int hours = (sec % 86400) ~/ 3600;
     return SettingsHeroCard(
       leadingIcon: Icons.lock_clock_rounded,
-      label: isRu ? 'Карантин сессии · 14 дней' : 'Session Warmup · 14 days',
+      label: l10n.niosIdSessionWarmupLabel,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            isRu
-                ? 'Управление NiosID и привязка Authenticator открываются через 14 дней после входа с нового устройства.'
-                : 'NiosID management and Authenticator enrollment unlock 14 days after signing in on a new device.',
+            l10n.niosIdSessionWarmupDesc,
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
               color: scheme.onSurfaceVariant,
               height: 1.4,
@@ -351,9 +348,7 @@ class _SettingsNiosIdScreenState extends ConsumerState<SettingsNiosIdScreen> {
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
               child: Text(
-                isRu
-                    ? 'Осталось примерно: $days дн. $hours ч.'
-                    : 'Remaining: ~${days}d ${hours}h',
+                l10n.niosIdSessionWarmupRemaining(days, hours),
                 style: Theme.of(context).textTheme.labelMedium?.copyWith(
                   color: scheme.onPrimaryContainer,
                   fontWeight: FontWeight.w700,
@@ -369,7 +364,7 @@ class _SettingsNiosIdScreenState extends ConsumerState<SettingsNiosIdScreen> {
   List<Widget> _buildManagementSections(
     ColorScheme scheme,
     Map<String, dynamic> overview,
-    bool isRu,
+    AppLocalizations l10n,
   ) {
     final identity =
         overview['identity'] as Map<String, dynamic>? ?? <String, dynamic>{};
@@ -394,9 +389,7 @@ class _SettingsNiosIdScreenState extends ConsumerState<SettingsNiosIdScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              isRu
-                  ? 'Фирменный одноразовый код NiosID. Стандартный Google Authenticator несовместим.'
-                  : 'Native NiosID one-time codes (NIOS-AUTH-V1). Standard TOTP apps are incompatible.',
+              l10n.niosIdTotpHint,
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
                 color: scheme.onSurfaceVariant,
               ),
@@ -413,10 +406,7 @@ class _SettingsNiosIdScreenState extends ConsumerState<SettingsNiosIdScreen> {
                   onTap: () {
                     HapticService.confirm();
                     Clipboard.setData(ClipboardData(text: _currentCode));
-                    AppToast.showSuccess(
-                      context,
-                      isRu ? 'Код скопирован' : 'Code copied',
-                    );
+                    AppToast.showSuccess(context, l10n.niosIdCodeCopied);
                   },
                   child: Padding(
                     padding: const EdgeInsets.symmetric(
@@ -426,21 +416,28 @@ class _SettingsNiosIdScreenState extends ConsumerState<SettingsNiosIdScreen> {
                     child: Row(
                       children: [
                         Expanded(
-                          child: Text(
-                            formattedCode,
-                            style: Theme.of(context)
-                                .textTheme
-                                .headlineMedium
-                                ?.copyWith(
-                                  fontFamily: 'monospace',
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: 3,
-                                  color: scheme.onPrimaryContainer,
-                                ),
+                          child: Align(
+                            alignment: AlignmentDirectional.centerStart,
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                formattedCode,
+                                maxLines: 1,
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .headlineMedium
+                                    ?.copyWith(
+                                      fontFamily: 'monospace',
+                                      fontWeight: FontWeight.w800,
+                                      letterSpacing: 3,
+                                      color: scheme.onPrimaryContainer,
+                                    ),
+                              ),
+                            ),
                           ),
                         ),
                         Text(
-                          isRu ? '$_secondsLeftс' : '${_secondsLeft}s',
+                          l10n.niosIdSecondsLeft(_secondsLeft),
                           style: Theme.of(context).textTheme.labelLarge
                               ?.copyWith(
                                 fontWeight: FontWeight.w700,
@@ -491,12 +488,8 @@ class _SettingsNiosIdScreenState extends ConsumerState<SettingsNiosIdScreen> {
               icon: const Icon(Icons.phonelink_lock_rounded),
               label: Text(
                 _localCred == null
-                    ? (isRu
-                          ? 'Включить NiosAuth на этом устройстве'
-                          : 'Enable NiosAuth on this device')
-                    : (isRu
-                          ? 'Перевыпустить ключ на этом устройстве'
-                          : 'Rotate key on this device'),
+                    ? l10n.niosIdEnableAuthDevice
+                    : l10n.niosIdRotateAuthDevice,
               ),
             ),
           ],
@@ -505,9 +498,7 @@ class _SettingsNiosIdScreenState extends ConsumerState<SettingsNiosIdScreen> {
       const SizedBox(height: AppSpacing.md),
       if (devices.isNotEmpty)
         SettingsSection(
-          title: isRu
-              ? 'Устройства Authenticator (${devices.length})'
-              : 'Authenticator devices (${devices.length})',
+          title: l10n.niosIdAuthDevicesCount(devices.length),
           accentIcon: Icons.smartphone_rounded,
           children: [
             for (final d in devices)
@@ -517,14 +508,13 @@ class _SettingsNiosIdScreenState extends ConsumerState<SettingsNiosIdScreen> {
                 subtitle: d['platform']?.toString(),
                 type: SettingsListItemType.action,
                 trailing: IconButton(
+                  tooltip: context.l10n.commonDelete,
                   icon: Icon(Icons.delete_outline_rounded, color: scheme.error),
                   onPressed: () async {
                     final ok = await _confirmDanger(
-                      title: isRu
-                          ? 'Отвязать устройство?'
-                          : 'Remove authenticator device?',
+                      title: l10n.niosIdRemoveAuthDeviceTitle,
                       subtitle: d['device_name']?.toString() ?? '',
-                      confirmLabel: context.l10n.commonDelete,
+                      confirmLabel: l10n.commonDelete,
                     );
                     if (!ok || !mounted) return;
                     try {
@@ -545,7 +535,7 @@ class _SettingsNiosIdScreenState extends ConsumerState<SettingsNiosIdScreen> {
           ],
         ),
       SettingsSection(
-        title: isRu ? 'Аккаунт NiosID' : 'NiosID Account',
+        title: l10n.niosIdAccountSection,
         accentIcon: Icons.badge_outlined,
         children: [
           SettingsListItem.value(
@@ -558,15 +548,13 @@ class _SettingsNiosIdScreenState extends ConsumerState<SettingsNiosIdScreen> {
           ),
           SettingsListItem.nav(
             icon: Icons.password_rounded,
-            title: isRu ? 'Сменить пароль NiosID' : 'Change NiosID password',
+            title: l10n.niosIdChangePasswordItem,
             onTap: _showChangePasswordDialog,
           ),
         ],
       ),
       SettingsSection(
-        title: isRu
-            ? 'Активные сессии NiosID (${sessions.length})'
-            : 'Active NiosID sessions (${sessions.length})',
+        title: l10n.niosIdActiveSessionsCount(sessions.length),
         accentIcon: Icons.devices_rounded,
         children: [
           for (final s in sessions)
@@ -574,16 +562,17 @@ class _SettingsNiosIdScreenState extends ConsumerState<SettingsNiosIdScreen> {
               icon: Icons.devices_rounded,
               title: (s['device_name']?.toString().isNotEmpty ?? false)
                   ? s['device_name'].toString()
-                  : (isRu ? 'Сессия NiosID' : 'NiosID session'),
+                  : l10n.niosIdSessionFallbackName,
               subtitle: s['last_active_at']?.toString(),
               type: SettingsListItemType.action,
               trailing: IconButton(
+                tooltip: l10n.niosIdRevokeSessionTooltip,
                 icon: Icon(Icons.logout_rounded, color: scheme.error),
                 onPressed: () async {
                   final ok = await _confirmDanger(
-                    title: isRu ? 'Завершить сессию?' : 'Revoke session?',
+                    title: l10n.niosIdRevokeSessionTitle,
                     subtitle: s['device_name']?.toString() ?? '',
-                    confirmLabel: isRu ? 'Завершить' : 'Revoke',
+                    confirmLabel: l10n.niosIdRevokeAction,
                   );
                   if (!ok || !mounted) return;
                   try {
@@ -601,18 +590,12 @@ class _SettingsNiosIdScreenState extends ConsumerState<SettingsNiosIdScreen> {
           if (sessions.length > 1)
             SettingsListItem.danger(
               icon: Icons.logout_rounded,
-              title: isRu
-                  ? 'Завершить все сессии NiosID'
-                  : 'Revoke all NiosID sessions',
+              title: l10n.niosIdRevokeAllSessionsItem,
               onTap: () async {
                 final ok = await _confirmDanger(
-                  title: isRu
-                      ? 'Завершить все сессии NiosID?'
-                      : 'Revoke all NiosID sessions?',
-                  subtitle: isRu
-                      ? 'Потребуется повторный вход на остальных устройствах.'
-                      : 'Other devices will need to sign in again.',
-                  confirmLabel: isRu ? 'Завершить все' : 'Revoke all',
+                  title: l10n.niosIdRevokeAllSessionsTitle,
+                  subtitle: l10n.niosIdRevokeAllSessionsSubtitle,
+                  confirmLabel: l10n.niosIdRevokeAllAction,
                 );
                 if (!ok || !mounted) return;
                 try {
@@ -627,9 +610,7 @@ class _SettingsNiosIdScreenState extends ConsumerState<SettingsNiosIdScreen> {
       ),
       if (apps.isNotEmpty)
         SettingsSection(
-          title: isRu
-              ? 'Подключённые приложения (${apps.length})'
-              : 'Connected apps (${apps.length})',
+          title: l10n.niosIdConnectedAppsCount(apps.length),
           accentIcon: Icons.extension_outlined,
           children: [
             for (final a in apps)
@@ -641,11 +622,9 @@ class _SettingsNiosIdScreenState extends ConsumerState<SettingsNiosIdScreen> {
                 trailing: TextButton(
                   onPressed: () async {
                     final ok = await _confirmDanger(
-                      title: isRu
-                          ? 'Отключить приложение?'
-                          : 'Disconnect app?',
+                      title: l10n.niosIdDisconnectAppTitle,
                       subtitle: a['name']?.toString() ?? '',
-                      confirmLabel: isRu ? 'Отключить' : 'Disconnect',
+                      confirmLabel: l10n.niosIdDisconnectAction,
                     );
                     if (!ok || !mounted) return;
                     try {
@@ -658,14 +637,14 @@ class _SettingsNiosIdScreenState extends ConsumerState<SettingsNiosIdScreen> {
                       if (mounted) AppToast.showError(context, e);
                     }
                   },
-                  child: Text(isRu ? 'Отключить' : 'Disconnect'),
+                  child: Text(l10n.niosIdDisconnectAction),
                 ),
               ),
           ],
         ),
       if (events.isNotEmpty)
         SettingsSection(
-          title: isRu ? 'Журнал безопасности' : 'Security log',
+          title: l10n.niosIdSecurityLogSection,
           accentIcon: Icons.history_rounded,
           children: [
             for (final e in events.take(10))

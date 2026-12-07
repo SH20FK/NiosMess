@@ -1,5 +1,6 @@
 import 'package:pulse_flutter/core/localization/secret_chat_l10n.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:pulse_flutter/l10n/app_localizations.dart';
 import 'package:pulse_flutter/models/settings/settings_node.dart';
@@ -141,7 +142,7 @@ class SettingsRegistry {
       id: 'privacy',
       title: (AppLocalizations l) => l.settingsV2Privacy,
       subtitle: (AppLocalizations l) => l.settingsV2PrivacyHint,
-      icon: Icons.security_rounded,
+      icon: Icons.lock_person_rounded,
       group: SettingsGroup.privacy,
       route: '/settings/privacy',
       sectionId: SettingsSectionId.privacy,
@@ -175,11 +176,18 @@ class SettingsRegistry {
       keywords: const <String>[
         'безопасность',
         'блокировка приложения',
+        'блокировка',
         'биометрия',
+        'пин',
+        'пин-код',
+        'пароль',
         'nios id',
         'секретные чаты',
         'security',
         'app lock',
+        'lock',
+        'pin',
+        'passcode',
         'biometrics',
       ],
     ),
@@ -755,7 +763,17 @@ class SettingsRegistry {
       group: SettingsGroup.privacy,
       route: '/settings/security',
       sectionId: SettingsSectionId.security,
-      keywords: ["блокировка", "биометрия", "lock", "fingerprint"],
+      keywords: [
+        "блокировка",
+        "биометрия",
+        "пин",
+        "пин-код",
+        "пароль",
+        "pin",
+        "passcode",
+        "lock",
+        "fingerprint",
+      ],
     ),
     // The timeout unfolds under the app-lock switch it depends on.
     SettingsNavNode(
@@ -772,11 +790,10 @@ class SettingsRegistry {
     ),
     SettingsNavNode(
       id: 'security.recentsBlur',
-      availability: () => !kIsWeb,
+      availability: () =>
+          !kIsWeb && defaultTargetPlatform == TargetPlatform.android,
       parentNavId: 'security',
-      title: (l) => l.localeName.startsWith('ru')
-          ? 'Скрывать в «Недавних»'
-          : 'Hide in Recents switcher',
+      title: (l) => l.securityRecentsBlurTitle,
       icon: Icons.blur_on_rounded,
       group: SettingsGroup.privacy,
       route: '/settings/security',
@@ -792,11 +809,10 @@ class SettingsRegistry {
     ),
     SettingsNavNode(
       id: 'security.screenshotAlerts',
-      availability: () => !kIsWeb,
+      availability: () =>
+          !kIsWeb && defaultTargetPlatform == TargetPlatform.android,
       parentNavId: 'security',
-      title: (l) => l.localeName.startsWith('ru')
-          ? 'Детектор скриншотов (Android 14+)'
-          : 'Screenshot detection (Android 14+)',
+      title: (l) => l.securityScreenshotAlertsTitle,
       icon: Icons.screenshot_outlined,
       group: SettingsGroup.privacy,
       route: '/settings/security',
@@ -805,11 +821,10 @@ class SettingsRegistry {
     ),
     SettingsNavNode(
       id: 'security.homeWidgets',
-      availability: () => !kIsWeb,
+      availability: () =>
+          !kIsWeb && defaultTargetPlatform == TargetPlatform.android,
       parentNavId: 'security',
-      title: (l) => l.localeName.startsWith('ru')
-          ? 'Виджеты и ярлыки чатов'
-          : 'Home widgets & chat shortcuts',
+      title: (l) => l.securityHomeWidgetsTitle,
       icon: Icons.widgets_outlined,
       group: SettingsGroup.privacy,
       route: '/settings/security',

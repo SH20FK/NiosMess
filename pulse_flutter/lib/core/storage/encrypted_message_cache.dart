@@ -452,11 +452,13 @@ class EncryptedMessageCache {
     }
 
     if (!Hive.isBoxOpen(_boxName)) return [];
+    final Box<String> hiveBox = Hive.box<String>(_boxName);
+    String storageKey = _chatKey(chatId, userId);
     try {
-      final Box<String> hiveBox = Hive.box<String>(_boxName);
-      String? encoded = hiveBox.get(_chatKey(chatId, userId));
+      String? encoded = hiveBox.get(storageKey);
       if (encoded == null && userId != null && legacyOwnerUserId == userId) {
-        encoded = hiveBox.get(chatId.toString());
+        storageKey = chatId.toString();
+        encoded = hiveBox.get(storageKey);
       }
       if (encoded == null) return [];
 
@@ -472,6 +474,7 @@ class EncryptedMessageCache {
           throw const FormatException('Legacy cache authentication failed');
         }
         debugPrint('[EncryptedMessageCache] Corrupt data: too short');
+        unawaited(hiveBox.delete(storageKey));
         return [];
       }
 
@@ -479,6 +482,11 @@ class EncryptedMessageCache {
     } catch (e) {
       if (strict) rethrow;
       debugPrint('[EncryptedMessageCache] Load error: $e');
+      if (e is SecretBoxAuthenticationError || e is FormatException) {
+        // Evict stale/corrupt entry encrypted under an old or mismatched key
+        // so it does not keep failing MAC verification on every chat open.
+        unawaited(hiveBox.delete(storageKey));
+      }
       return [];
     }
   }

@@ -118,7 +118,7 @@
             android:exported="false" />
         <receiver
             android:name=".NiosRecentChatsWidgetProvider"
-            android:label="NiosMess: Последние чаты (4×2)"
+            android:label="@string/widget_recent_chats_label"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -129,7 +129,7 @@
         </receiver>
         <receiver
             android:name=".NiosQuickContactsWidgetProvider"
-            android:label="NiosMess: Быстрые контакты (4×1)"
+            android:label="@string/widget_quick_contacts_label"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />

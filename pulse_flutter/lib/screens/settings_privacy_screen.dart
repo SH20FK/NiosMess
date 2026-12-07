@@ -174,10 +174,6 @@ class SettingsPrivacyScreen extends ConsumerWidget {
             icon: Icons.block_rounded,
             label: l.privacyBlacklist,
             value: '${privacy.blockedUsers.length}',
-            subtitle: privacy.blockedUsers.isEmpty
-                ? l.privacyNoBlocked
-                : l.privacyBlockedCount(privacy.blockedUsers.length),
-            warning: spamBlock,
             onTap: available ? () => _openBlockedUsers(context) : null,
           ),
         ],

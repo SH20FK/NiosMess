@@ -62,53 +62,51 @@ class _PrivacyRuleRowState extends ConsumerState<PrivacyRuleRow> {
     final PrivacyPolicy current = ref.watch(
       privacyProvider.select((PrivacyState s) => s.policyFor(widget.ruleKey)),
     );
-    return MenuAnchor(
-      controller: _menu,
-      menuChildren: <Widget>[
-        // The menu is mounted anew on every opening, so the options rise
-        // into place one after another each time.
-        for (final (int index, PrivacyPolicy policy)
-            in PrivacyPolicy.values.indexed)
+    return SettingsAnchor(
+      id: widget.anchor,
+      child: SettingsListItem(
+        key: ValueKey<String>('settings-privacy-rule-${widget.ruleKey}'),
+        type: SettingsListItemType.choice,
+        icon: widget.icon,
+        title: widget.title,
+        value: current.localized(l),
+        enabled: widget.enabled,
+        menuController: _menu,
+        menuChildren: <Widget>[
+          // The menu is mounted anew on every opening, so the options rise
+          // into place one after another each time.
+          for (final (int index, PrivacyPolicy policy)
+              in PrivacyPolicy.values.indexed)
+            M3Entrance(
+              delay: Duration(milliseconds: 20 * index),
+              offsetY: 6,
+              child: Semantics(
+                checked: policy == current,
+                inMutuallyExclusiveGroup: true,
+                child: AppActionMenuItem(
+                  label: policy.localized(l),
+                  icon: policy == current
+                      ? Icons.radio_button_checked_rounded
+                      : Icons.radio_button_off_rounded,
+                  onPressed: () => unawaited(_choose(policy)),
+                ).toMenuItem(context),
+              ),
+            ),
+          const Divider(height: 8),
           M3Entrance(
-            delay: Duration(milliseconds: 20 * index),
+            delay: Duration(milliseconds: 20 * PrivacyPolicy.values.length),
             offsetY: 6,
-            child: Semantics(
-              checked: policy == current,
-              inMutuallyExclusiveGroup: true,
-              child: AppActionMenuItem(
-                label: policy.localized(l),
-                icon: policy == current
-                    ? Icons.radio_button_checked_rounded
-                    : Icons.radio_button_off_rounded,
-                onPressed: () => unawaited(_choose(policy)),
-              ).toMenuItem(context),
-            ),
+            child: AppActionMenuItem(
+              label: l.privacyExceptions,
+              icon: Icons.person_add_alt_1_rounded,
+              onPressed: () => openSettingsPage(
+                context,
+                '/settings/privacy/rule/${widget.ruleKey}',
+              ),
+            ).toMenuItem(context),
           ),
-        const Divider(height: 8),
-        M3Entrance(
-          delay: Duration(milliseconds: 20 * PrivacyPolicy.values.length),
-          offsetY: 6,
-          child: AppActionMenuItem(
-            label: l.privacyExceptions,
-            icon: Icons.person_add_alt_1_rounded,
-            onPressed: () => openSettingsPage(
-              context,
-              '/settings/privacy/rule/${widget.ruleKey}',
-            ),
-          ).toMenuItem(context),
-        ),
-      ],
-      child: SettingsAnchor(
-        id: widget.anchor,
-        child: SettingsListItem(
-          key: ValueKey<String>('settings-privacy-rule-${widget.ruleKey}'),
-          type: SettingsListItemType.choice,
-          icon: widget.icon,
-          title: widget.title,
-          value: current.localized(l),
-          enabled: widget.enabled,
-          onTap: () => _menu.isOpen ? _menu.close() : _menu.open(),
-        ),
+        ],
+        onTap: () => _menu.isOpen ? _menu.close() : _menu.open(),
       ),
     );
   }

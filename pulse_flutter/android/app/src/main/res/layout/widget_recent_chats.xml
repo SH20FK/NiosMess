@@ -5,7 +5,7 @@
     android:layout_height="match_parent"
     android:background="@drawable/widget_bg"
     android:orientation="vertical"
-    android:padding="14dp">
+    android:padding="12dp">
 
     <LinearLayout
         android:id="@+id/widget_header"
@@ -61,7 +61,7 @@
         android:layout_height="0dp"
         android:layout_weight="1"
         android:gravity="center"
-        android:text="Откройте NiosMess, чтобы увидеть чаты"
+        android:text="@string/widget_recent_chats_empty"
         android:textColor="@color/nios_widget_subtext"
         android:textSize="12sp"
         android:visibility="gone" />

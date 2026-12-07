@@ -233,26 +233,6 @@ class _PrivacyRuleDetailScreenState
               ),
           ],
         ),
-        Padding(
-          padding: const EdgeInsetsDirectional.fromSTEB(12, 0, 12, 12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Semantics(
-                header: true,
-                child: Text(
-                  context.l10n.privacyExceptions,
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                context.l10n.privacyExceptionsDesc,
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-            ],
-          ),
-        ),
         _exceptionSection(true, busy),
         _exceptionSection(false, busy),
       ],
@@ -265,6 +245,7 @@ class _PrivacyRuleDetailScreenState
       title: isAlwaysAllow
           ? context.l10n.privacyAlwaysAllow
           : context.l10n.privacyNeverAllow,
+      subtitle: isAlwaysAllow ? context.l10n.privacyExceptionsDesc : null,
       children: [
         SettingsListItem(
           icon: Icons.person_add_alt_1_rounded,

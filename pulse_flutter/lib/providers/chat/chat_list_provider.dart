@@ -117,13 +117,14 @@ class ChatsNotifier extends AsyncNotifier<List<ApiChatSummary>> {
       );
     }
 
-    // Sync both Material You Home Screen widgets (4x2 Recent Chats + 4x1 Quick Contacts)
+    // Sync both Material You Home Screen widgets (4x2 Recent Chats + 4x1 Quick Contacts).
+    // Secret chats are strictly excluded so their titles/unread/ids never leak to plaintext prefs.
     final widgetChats = chats
-        .where((c) => !c.isArchived && c.id > 0 && c.name.trim().isNotEmpty)
+        .where((c) => !c.isSecret && !c.isArchived && c.id > 0 && c.name.trim().isNotEmpty)
         .take(4)
         .toList(growable: false);
     final totalUnread = chats
-        .where((c) => !c.isArchived)
+        .where((c) => !c.isSecret && !c.isArchived)
         .fold<int>(0, (sum, c) => sum + c.unreadCount);
     final useSystemColors = ui.useSystemDynamic;
     final customAccentArgb = useSystemColors ? null : ui.seedColor.toARGB32();
@@ -257,6 +258,21 @@ class ChatsNotifier extends AsyncNotifier<List<ApiChatSummary>> {
       ref.onDispose(() => ordinary.removeListener(onKeysChanged));
       unawaited(ordinary.open().catchError((Object _) {}));
     }
+    // Keep Android Home Screen widgets & dynamic shortcuts synced immediately
+    // when the user toggles widgets or changes Material You / custom accent theme.
+    ref.listen(
+      uiSettingsProvider.select(
+        (s) => (
+          s.homeWidgetsAndShortcutsEnabled,
+          s.useSystemDynamic,
+          s.seedColor,
+        ),
+      ),
+      (previous, next) {
+        if (!_valid(generation) || previous == null || previous == next) return;
+        _syncDynamicShortcuts(state.value ?? const <ApiChatSummary>[]);
+      },
+    );
     // A mute toggled anywhere in the app lands in the hub. From there it goes
     // to the server, so every device of the account follows. Only a change
     // between two loaded sets counts: a reload belongs to another account.
@@ -697,8 +713,13 @@ class ChatsNotifier extends AsyncNotifier<List<ApiChatSummary>> {
     final key = '${message.chatId}:${message.id}:${message.editedAt}';
     if (!_previewDecryptions.add(key)) return;
     try {
-      final decoded =
-          await ref.read(ordinaryE2eeProvider)?.decrypt(message) ?? message;
+      final ordinary = ref.read(ordinaryE2eeProvider);
+      if (ordinary != null && !ordinary.initialised) {
+        try {
+          await ordinary.open();
+        } catch (_) {}
+      }
+      final decoded = await ordinary?.decrypt(message) ?? message;
       if (!ref.mounted || account != ref.read(authProvider).session?.userId) {
         return;
       }
@@ -777,7 +798,21 @@ class ChatsNotifier extends AsyncNotifier<List<ApiChatSummary>> {
   static ApiMessage? _newestLastMessage(ApiMessage? current, ApiMessage? next) {
     if (current == null) return next;
     if (next == null) return current;
-    if (current.id == next.id) return next;
+    if (current.id == next.id) {
+      // Preserve an already-decrypted inbox preview when a server refresh
+      // delivers the same unedited E2EE envelope again.
+      if (!next.isDeleted &&
+          current.isDecrypted &&
+          !next.isDecrypted &&
+          current.editedAt == next.editedAt &&
+          current.e2eeContent == next.e2eeContent) {
+        return current.copyWith(
+          isRead: next.isRead,
+          reactions: next.reactions,
+        );
+      }
+      return next;
+    }
     if (current.id < 0 && next.id > 0) return next;
     if (next.id < 0 && current.id > 0) return current;
     return next.sentAt.isBefore(current.sentAt) ? current : next;
@@ -896,6 +931,38 @@ class ChatsNotifier extends AsyncNotifier<List<ApiChatSummary>> {
         : sender.isNotEmpty
         ? sender
         : 'NiosMess';
+    final bool isRu = locale.startsWith('ru');
+    String mediaLabel() {
+      if (message.sticker != null ||
+          message.isStickerExplicit == true ||
+          message.msgType == 'sticker') {
+        return isRu ? 'Стикер' : 'Sticker';
+      }
+      final String mType = (message.mediaType ?? message.msgType).toLowerCase();
+      if (mType == 'video_note' || mType == 'circle') {
+        return isRu ? 'Видеосообщение' : 'Video message';
+      }
+      if (mType == 'voice' || mType == 'ptt') {
+        return isRu ? 'Голосовое сообщение' : 'Voice message';
+      }
+      if (mType == 'image' || mType == 'photo' || mType.startsWith('image/')) {
+        return isRu ? 'Фото' : 'Photo';
+      }
+      if (mType == 'video' || mType.startsWith('video/')) {
+        return isRu ? 'Видео' : 'Video';
+      }
+      if (mType == 'audio' || mType.startsWith('audio/')) {
+        return isRu ? 'Аудио' : 'Audio';
+      }
+      final String fileName = (message.mediaName ?? '').trim();
+      if (mType == 'file' || mType == 'document' || fileName.isNotEmpty) {
+        return fileName.isNotEmpty
+            ? (isRu ? 'Файл: $fileName' : 'File: $fileName')
+            : (isRu ? 'Файл' : 'File');
+      }
+      return strings.noticeAttachment;
+    }
+
     final text = encrypted
         ? strings.noticeEncrypted
         : (message.isE2ee && !message.isDecrypted)
@@ -903,12 +970,13 @@ class ChatsNotifier extends AsyncNotifier<List<ApiChatSummary>> {
         : message.content.isNotEmpty
         ? (LiveLocation.parse(message.content)?.preview ?? InteractiveMessage.parse(message.content)?.preview ??
               message.content)
-        : strings.noticeAttachment;
+        : mediaLabel();
     final notification = <String, dynamic>{
       'event_id': 'message:${message.chatId}:${message.id}',
       'type': 'new_message',
       'chat_id': message.chatId,
       'message_id': message.id,
+      'sender_id': message.senderId,
       'title': title,
       'body': sender.isNotEmpty && sender != title && !encrypted
           ? '$sender: $text'
@@ -916,6 +984,17 @@ class ChatsNotifier extends AsyncNotifier<List<ApiChatSummary>> {
       'avatar_url': chat?.avatarUrl ?? message.senderAvatarUrl,
       'created_at': message.sentAt.toIso8601String(),
       'is_secret': encrypted ? 'true' : 'false',
+      if (!encrypted &&
+          message.e2eeContent != null &&
+          message.e2eeContent!.isNotEmpty)
+        'e2ee_content': message.e2eeContent,
+      if (message.msgType.isNotEmpty) 'msg_type': message.msgType,
+      if (message.mediaType != null && message.mediaType!.isNotEmpty)
+        'media_type': message.mediaType,
+      if (message.mediaName != null && message.mediaName!.isNotEmpty)
+        'media_name': message.mediaName,
+      if (message.sticker != null || message.isStickerExplicit == true)
+        'sticker': true,
     };
     unawaited(
       ref
@@ -1136,10 +1215,23 @@ class ChatsNotifier extends AsyncNotifier<List<ApiChatSummary>> {
       final List<ApiChatSummary> updated = List<ApiChatSummary>.from(current);
       // A partial summary must not wipe the known preview/unread state; the
       // position follows the recency comparator instead of jumping to the top.
-      updated[idx] = _mergeChatSummary(updated[idx], chat, null);
+      final ApiChatSummary mergedChat = _mergeChatSummary(
+        updated[idx],
+        chat,
+        null,
+      );
+      updated[idx] = mergedChat;
       updated.sort(compareChatRecency);
       state = AsyncData<List<ApiChatSummary>>(updated);
       _persistChats(updated);
+      final ApiMessage? last = mergedChat.lastMessage;
+      if (!mergedChat.isSecret &&
+          last != null &&
+          !last.isDecrypted &&
+          last.e2eeContent != null &&
+          OrdinaryCodec.recognises(last.e2eeContent!)) {
+        unawaited(_decryptInboxPreview(last));
+      }
       return;
     }
     final List<ApiChatSummary> updated = List<ApiChatSummary>.from(current);

@@ -238,6 +238,77 @@ class PushNotificationService {
     };
   }
 
+  static String? _mediaLabelFromPayload(
+    Map<String, dynamic>? data,
+    AppLocalizations strings,
+  ) {
+    if (data == null) return null;
+    final bool isRu = strings.localeName.startsWith('ru');
+    final String rawType =
+        (data['msg_type'] ??
+                data['message_type'] ??
+                data['media_type'] ??
+                data['upload_type'] ??
+                data['attachment_type'] ??
+                data['mime_type'] ??
+                data['type'])
+            ?.toString()
+            .trim()
+            .toLowerCase() ??
+        '';
+    if (data['sticker_id'] != null ||
+        data['sticker'] != null ||
+        rawType == 'sticker') {
+      return isRu ? 'Стикер' : 'Sticker';
+    }
+    if (rawType == 'video_note' || rawType == 'circle') {
+      return isRu ? 'Видеосообщение' : 'Video message';
+    }
+    if (rawType == 'voice' || rawType == 'ptt') {
+      return isRu ? 'Голосовое сообщение' : 'Voice message';
+    }
+    if (rawType == 'image' ||
+        rawType == 'photo' ||
+        rawType.startsWith('image/')) {
+      return isRu ? 'Фото' : 'Photo';
+    }
+    if (rawType == 'video' || rawType.startsWith('video/')) {
+      return isRu ? 'Видео' : 'Video';
+    }
+    if (rawType == 'audio' || rawType.startsWith('audio/')) {
+      return isRu ? 'Аудио' : 'Audio';
+    }
+    if (rawType == 'file' ||
+        rawType == 'document' ||
+        data['file_name'] != null ||
+        data['media_name'] != null) {
+      final String name = (data['file_name'] ?? data['media_name'] ?? '')
+          .toString()
+          .trim();
+      if (name.isNotEmpty) {
+        return isRu ? 'Файл: $name' : 'File: $name';
+      }
+      return isRu ? 'Файл' : 'File';
+    }
+    if (data['upload_id'] != null ||
+        data['attachment'] != null ||
+        data['media'] != null ||
+        data['media_url'] != null) {
+      return strings.noticeSentMediaFile;
+    }
+    return null;
+  }
+
+  static bool _isGenericBodyLiteral(String raw) {
+    final String normalized = raw.trim().toLowerCase();
+    return normalized.isEmpty ||
+        normalized == 'new secret message' ||
+        normalized == 'encrypted message' ||
+        normalized == 'new message' ||
+        normalized == 'новое сообщение' ||
+        normalized == 'зашифрованное сообщение';
+  }
+
   /// Server pushes carry English generic bodies for both secret and ordinary
   /// E2EE chats (`chat_handler.py:1212-1220`, `ws_manager.py:2827-2834`), and
   /// only `is_secret` tells them apart. Translate those literals; a body that
@@ -247,18 +318,29 @@ class PushNotificationService {
     required bool isSecret,
     required bool preview,
     required AppLocalizations strings,
+    Map<String, dynamic>? data,
   }) {
     if (isSecret) return strings.noticeNewSecretMessage;
     if (!preview) return strings.noticeNewMessage;
     final String raw = body.trim();
     final String normalized = raw.toLowerCase();
-    if (normalized == 'new secret message' ||
-        normalized == 'encrypted message' ||
-        raw == 'Зашифрованное сообщение') {
+    if (_isGenericBodyLiteral(raw)) {
+      if (data != null) {
+        for (final key in const ['preview', 'text', 'message', 'content']) {
+          final candidate = data[key]?.toString().trim() ?? '';
+          if (candidate.isNotEmpty && !_isGenericBodyLiteral(candidate)) {
+            return candidate;
+          }
+        }
+        final mediaLabel = _mediaLabelFromPayload(data, strings);
+        if (mediaLabel != null) return mediaLabel;
+      }
       return strings.noticeNewMessage;
     }
-    if (normalized == 'new message') return strings.noticeNewMessage;
-    if (normalized == 'sent a media file') return strings.noticeSentMediaFile;
+    if (normalized == 'sent a media file') {
+      return _mediaLabelFromPayload(data, strings) ??
+          strings.noticeSentMediaFile;
+    }
     return body;
   }
 
@@ -336,14 +418,9 @@ class PushNotificationService {
           return clean;
         }
       }
-      if (decrypted.containsKey('sticker_id') || decrypted.containsKey('sticker')) {
-        return strings.localeName.startsWith('ru') ? 'Стикер' : 'Sticker';
-      }
-      if (decrypted.containsKey('upload_id') ||
-          decrypted.containsKey('attachment') ||
-          decrypted.containsKey('media') ||
-          decrypted.containsKey('file_name')) {
-        return strings.noticeSentMediaFile;
+      final mediaLabel = _mediaLabelFromPayload(decrypted, strings);
+      if (mediaLabel != null) {
+        return mediaLabel;
       }
       return null;
     } catch (_) {
@@ -408,7 +485,6 @@ class PushNotificationService {
         enableVibration: true,
         playSound: sound,
         silent: !sound,
-        sound: const RawResourceAndroidNotificationSound('notification'),
         ticker: title,
         actions: isCall
             ? <AndroidNotificationAction>[
@@ -536,6 +612,7 @@ class PushNotificationService {
                 isSecret: isSecret,
                 preview: options.preview,
                 strings: strings,
+                data: data,
               );
     if (_shouldIgnorePush(title, body, isCall: event.isCall)) return;
     if (kIsWeb) return; // The FCM worker owns background web notifications.

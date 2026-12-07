@@ -208,7 +208,6 @@ class _E2eeSettingsScreenState extends ConsumerState<E2eeSettingsScreen> {
     final TextTheme textTheme = Theme.of(context).textTheme;
 
     final AppLocalizations l10n = context.l10n;
-    final bool isRu = l10n.localeName.startsWith('ru');
 
     return SettingsShell(
       title: l10n.e2eeScreenTitle,
@@ -221,15 +220,15 @@ class _E2eeSettingsScreenState extends ConsumerState<E2eeSettingsScreen> {
             value: _loading
                 ? '…'
                 : _hasKey
-                ? (isRu ? 'Активен' : 'Ready')
-                : (isRu ? 'Не создан' : 'Not set'),
+                ? l10n.e2eeStatusReady
+                : l10n.e2eeStatusNotSet,
             accent: !_loading && _hasKey,
             warning: !_loading && !_hasKey && _error == null,
             onTap: !_loading && !_hasKey ? _generateKey : null,
           ),
           SettingsBentoMetric(
             icon: Icons.enhanced_encryption_rounded,
-            label: isRu ? 'Протокол' : 'Protocol',
+            label: l10n.e2eeProtocolLabel,
             value: 'Double Ratchet',
             subtitle: 'X25519 + Ed25519',
           ),
@@ -253,7 +252,6 @@ class _E2eeSettingsScreenState extends ConsumerState<E2eeSettingsScreen> {
         // above the sections.
         SettingsSection(
           title: context.l10n.e2eeDeviceKey,
-          accentIcon: Icons.vpn_key_rounded,
           children: [
             if (_loading)
               const SettingsSkeleton(rows: 2)
@@ -302,9 +300,9 @@ class _E2eeSettingsScreenState extends ConsumerState<E2eeSettingsScreen> {
         if (_hasKey)
           SettingsSection(
             title: context.l10n.settingsDangerZone,
-            accentIcon: Icons.delete_sweep_rounded,
             accentColor: scheme.errorContainer,
             accentForeground: scheme.onErrorContainer,
+            titleColor: scheme.error,
             children: [
               SettingsListItem(
                 icon: Icons.delete_sweep_rounded,

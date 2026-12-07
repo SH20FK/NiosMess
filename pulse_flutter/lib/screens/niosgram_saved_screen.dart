@@ -6,6 +6,7 @@ import 'package:pulse_flutter/core/theme/expressive_tokens.dart';
 import 'package:pulse_flutter/core/utils/app_toast.dart';
 import 'package:pulse_flutter/models/api/post_model.dart';
 import 'package:pulse_flutter/providers/niosgram_saved_provider.dart';
+import 'package:pulse_flutter/widgets/chat/custom_emoji_text.dart';
 import 'package:pulse_flutter/widgets/pulse_avatar.dart';
 import 'package:pulse_flutter/widgets/pulse_loading_indicator.dart';
 
@@ -42,7 +43,12 @@ class NiosgramSavedScreen extends ConsumerWidget {
               ),
             ),
             data: (posts) => ListView.builder(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              padding: EdgeInsets.fromLTRB(
+                16,
+                8,
+                16,
+                16 + MediaQuery.viewPaddingOf(context).bottom,
+              ),
               itemCount: posts.isEmpty ? 2 : posts.length + 1,
               itemBuilder: (context, index) {
                 if (index == 0) {
@@ -143,7 +149,7 @@ class NiosgramSavedScreen extends ConsumerWidget {
                           fontWeight: FontWeight.w700,
                         ),
                       ),
-                      subtitle: Text(
+                      subtitle: CustomEmojiText(
                         post.content.isEmpty
                             ? context.l10n.auditPostMedia
                             : post.content,

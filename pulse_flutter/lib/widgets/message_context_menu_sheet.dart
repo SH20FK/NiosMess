@@ -11,6 +11,7 @@ import 'package:pulse_flutter/core/theme/expressive_tokens.dart';
 import 'package:pulse_flutter/core/utils/datetime_helpers.dart';
 import 'package:pulse_flutter/core/utils/haptic_service.dart';
 import 'package:pulse_flutter/models/api/message_model.dart';
+import 'package:pulse_flutter/providers/backend_chat_provider.dart';
 import 'package:pulse_flutter/widgets/common/touch_container.dart';
 import 'package:pulse_flutter/widgets/motion/m3_press_scale.dart';
 import 'package:pulse_flutter/widgets/motion/m3_staggered_list.dart';
@@ -39,7 +40,7 @@ class MessageActionResult {
 
 /// Unified Material 3 Expressive message context actions modal.
 /// Single surface, flat action list, real media/sticker thumbnails, and zero flower-clip noise.
-class MessageContextMenuSheet extends StatelessWidget {
+class MessageContextMenuSheet extends ConsumerWidget {
   const MessageContextMenuSheet({
     required this.message,
     required this.isMine,
@@ -55,6 +56,7 @@ class MessageContextMenuSheet extends StatelessWidget {
     this.onDelete,
     this.onReport,
     this.isSecret = false,
+    this.isSaved = false,
     super.key,
   });
 
@@ -72,6 +74,7 @@ class MessageContextMenuSheet extends StatelessWidget {
   final VoidCallback? onDelete;
   final VoidCallback? onReport;
   final bool isSecret;
+  final bool isSaved;
 
   static const List<_QuickReaction> _quickReactions = <_QuickReaction>[
     _QuickReaction(emoji: '👍'),
@@ -83,11 +86,14 @@ class MessageContextMenuSheet extends StatelessWidget {
   ];
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
+    final bool inSavedChat =
+        isSaved || (ref.watch(chatByIdProvider(message.chatId))?.isSaved == true);
     final List<_MessageActionSpec> allActions = _collectStandardActions(
       context,
       scheme,
+      inSavedChat: inSavedChat,
     );
 
     // Promote up to 4 active primary actions without subtitles into a compact
@@ -128,22 +134,7 @@ class MessageContextMenuSheet extends StatelessWidget {
 
           // 3. M3E Tonal Bento Quick Actions Strip (Reply / Copy / Forward / Save)
           if (quickActions.length >= 2) ...<Widget>[
-            IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: <Widget>[
-                  for (int i = 0; i < quickActions.length; i++) ...<Widget>[
-                    if (i > 0) const SizedBox(width: 8),
-                    Expanded(
-                      child: _MessageQuickTile(
-                        spec: quickActions[i],
-                        accent: i == 0,
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
+            _QuickActionsBentoStrip(quickActions: quickActions),
             if (listActions.isNotEmpty) const SizedBox(height: 10),
           ] else ...<Widget>[
             // Too few quick actions -> keep unified vertical list cleanly.
@@ -191,8 +182,9 @@ class MessageContextMenuSheet extends StatelessWidget {
 
   List<_MessageActionSpec> _collectStandardActions(
     BuildContext context,
-    ColorScheme scheme,
-  ) {
+    ColorScheme scheme, {
+    required bool inSavedChat,
+  }) {
     final List<_MessageActionSpec> list = <_MessageActionSpec>[];
 
     // Reply
@@ -293,20 +285,22 @@ class MessageContextMenuSheet extends StatelessWidget {
         !message.isDeleted &&
         message.id > 0 &&
         (!message.isE2ee || message.isDecrypted)) {
-      list.add(
-        _MessageActionSpec(
-          icon: Icons.bookmark_border,
-          leading: const ProductivityIcon('bookmark'),
-          title: context.l10n.chatSaveToSaved,
-          subtitle: message.hasMedia
-              ? context.l10n.chatSaveToSavedMediaHint
-              : null,
-          isQuickCandidate: true,
-          onTap: () => Navigator.of(
-            context,
-          ).pop(const MessageActionResult(MessageActionType.saveToSaved)),
-        ),
-      );
+      if (!inSavedChat) {
+        list.add(
+          _MessageActionSpec(
+            icon: Icons.bookmark_border,
+            leading: const ProductivityIcon('bookmark'),
+            title: context.l10n.chatSaveToSaved,
+            subtitle: message.hasMedia
+                ? context.l10n.chatSaveToSavedMediaHint
+                : null,
+            isQuickCandidate: true,
+            onTap: () => Navigator.of(
+              context,
+            ).pop(const MessageActionResult(MessageActionType.saveToSaved)),
+          ),
+        );
+      }
       list.add(
         _MessageActionSpec(
           icon: Icons.notifications_none,
@@ -428,6 +422,79 @@ class _MessageActionSpec {
   final VoidCallback onTap;
 }
 
+class _QuickActionsBentoStrip extends StatelessWidget {
+  const _QuickActionsBentoStrip({required this.quickActions});
+
+  final List<_MessageActionSpec> quickActions;
+
+  @override
+  Widget build(BuildContext context) {
+    final double scaledFont = MediaQuery.textScalerOf(context).scale(12);
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) {
+        final bool useTwoByTwo =
+            quickActions.length > 2 &&
+            (constraints.maxWidth < 330 || scaledFont > 17);
+        if (!useTwoByTwo) {
+          return IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                for (int i = 0; i < quickActions.length; i++) ...<Widget>[
+                  if (i > 0) const SizedBox(width: 8),
+                  Expanded(
+                    child: _MessageQuickTile(
+                      spec: quickActions[i],
+                      accent: i == 0,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          );
+        }
+        final List<_MessageActionSpec> firstRow = quickActions.sublist(0, 2);
+        final List<_MessageActionSpec> secondRow = quickActions.sublist(2);
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  for (int i = 0; i < firstRow.length; i++) ...<Widget>[
+                    if (i > 0) const SizedBox(width: 8),
+                    Expanded(
+                      child: _MessageQuickTile(
+                        spec: firstRow[i],
+                        accent: i == 0,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(height: 8),
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  for (int i = 0; i < secondRow.length; i++) ...<Widget>[
+                    if (i > 0) const SizedBox(width: 8),
+                    Expanded(
+                      child: _MessageQuickTile(spec: secondRow[i]),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
 class _MessageQuickTile extends StatefulWidget {
   const _MessageQuickTile({required this.spec, this.accent = false});
 
@@ -532,7 +599,11 @@ class _MessagePreviewCard extends StatelessWidget {
             : context.l10n.chatPreviewSticker;
       } else if (message.msgType == 'voice' ||
           (message.mediaType ?? '').toLowerCase().startsWith('audio/')) {
-        previewText = context.l10n.chatPreviewVoice;
+        // Strip leading mic emoji so it doesn't duplicate the mic icon badge.
+        previewText = context.l10n.chatPreviewVoice.replaceFirst(
+          RegExp(r'^🎤\s*'),
+          '',
+        );
       } else if (message.msgType == 'circle' ||
           message.msgType == 'circle_video' ||
           message.msgType == 'video_note') {
@@ -565,18 +636,34 @@ class _MessagePreviewCard extends StatelessWidget {
         message.mediaUrl != null &&
         (message.msgType == 'image' ||
             (message.mediaType ?? '').startsWith('image/'))) {
-      thumbnail = ClipRRect(
-        borderRadius: BorderRadius.circular(8),
-        child: CachedNetworkImage(
-          imageUrl: message.mediaUrl!,
+      final String url = message.mediaUrl!;
+      final bool isEncryptedOrStream =
+          message.isE2ee || url.startsWith('nios-stream://');
+      if (isEncryptedOrStream) {
+        thumbnail = Container(
           width: 38,
           height: 38,
-          memCacheWidth: 96,
-          fit: BoxFit.cover,
-          errorWidget: (_, _, _) =>
-              Icon(Icons.image_rounded, size: 20, color: scheme.primary),
-        ),
-      );
+          decoration: BoxDecoration(
+            color: scheme.surfaceContainerHighest,
+            borderRadius: BorderRadius.circular(8),
+          ),
+          alignment: Alignment.center,
+          child: Icon(Icons.image_rounded, size: 20, color: scheme.primary),
+        );
+      } else {
+        thumbnail = ClipRRect(
+          borderRadius: BorderRadius.circular(8),
+          child: CachedNetworkImage(
+            imageUrl: url,
+            width: 38,
+            height: 38,
+            memCacheWidth: 96,
+            fit: BoxFit.cover,
+            errorWidget: (_, _, _) =>
+                Icon(Icons.image_rounded, size: 20, color: scheme.primary),
+          ),
+        );
+      }
     } else if (message.hasMedia) {
       final IconData iconData =
           message.msgType == 'voice' ||
@@ -672,76 +759,90 @@ class _ReactionsRow extends ConsumerWidget {
     return Material(
       color: scheme.surfaceContainerHigh,
       shape: const StadiumBorder(),
+      clipBehavior: Clip.antiAlias,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: <Widget>[
-            for (final (int index, _QuickReaction reaction)
-                in MessageContextMenuSheet._quickReactions.indexed)
-              _staggered(
-                index,
-                Semantics(
-                  button: true,
-                  label: context.l10n.chatReactionLabel(reaction.emoji),
-                  child: TouchContainer(
-                    onTap: () {
-                      TriSync.reaction(ref: ref, context: context);
-                      Navigator.of(context).pop(
-                        MessageActionResult(
-                          MessageActionType.react,
-                          emoji: reaction.emoji,
-                        ),
-                      );
-                      onReact?.call(reaction.emoji);
-                    },
-                    borderRadius: BorderRadius.circular(22),
-                    width: 44,
-                    height: 44,
-                    child: Center(
-                      child: Text(
-                        reaction.emoji,
-                        style: const TextStyle(fontSize: 22),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            _staggered(
-              MessageContextMenuSheet._quickReactions.length,
-              Semantics(
-                button: true,
-                label: context.l10n.chatChooseReaction,
-                child: Material(
-                  color: scheme.primaryContainer,
-                  shape: const CircleBorder(),
-                  clipBehavior: Clip.antiAlias,
-                  child: InkWell(
-                    onTap: () {
-                      TriSync.pop(ref: ref, context: context);
-                      Navigator.of(context).pop(
-                        const MessageActionResult(
-                          MessageActionType.showAllReactions,
-                        ),
-                      );
-                      onShowAllReactions?.call();
-                    },
-                    child: SizedBox(
-                      width: 40,
-                      height: 40,
-                      child: Center(
-                        child: Icon(
-                          Icons.add_rounded,
-                          size: 20,
-                          color: scheme.onPrimaryContainer,
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+        child: LayoutBuilder(
+          builder: (BuildContext context, BoxConstraints constraints) {
+            return SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minWidth: constraints.maxWidth),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: <Widget>[
+                    for (final (int index, _QuickReaction reaction)
+                        in MessageContextMenuSheet._quickReactions.indexed)
+                      _staggered(
+                        index,
+                        Semantics(
+                          button: true,
+                          label: context.l10n.chatReactionLabel(reaction.emoji),
+                          child: TouchContainer(
+                            onTap: () {
+                              TriSync.reaction(ref: ref, context: context);
+                              Navigator.of(context).pop(
+                                MessageActionResult(
+                                  MessageActionType.react,
+                                  emoji: reaction.emoji,
+                                ),
+                              );
+                              onReact?.call(reaction.emoji);
+                            },
+                            borderRadius: BorderRadius.circular(24),
+                            width: 48,
+                            height: 48,
+                            child: Center(
+                              child: MediaQuery.withClampedTextScaling(
+                                maxScaleFactor: 1.3,
+                                child: Text(
+                                  reaction.emoji,
+                                  style: const TextStyle(fontSize: 22),
+                                ),
+                              ),
+                            ),
+                          ),
                         ),
                       ),
+                    _staggered(
+                      MessageContextMenuSheet._quickReactions.length,
+                      Semantics(
+                        button: true,
+                        label: context.l10n.chatChooseReaction,
+                        child: Material(
+                          color: scheme.primaryContainer,
+                          shape: const CircleBorder(),
+                          clipBehavior: Clip.antiAlias,
+                          child: InkWell(
+                            onTap: () {
+                              TriSync.pop(ref: ref, context: context);
+                              Navigator.of(context).pop(
+                                const MessageActionResult(
+                                  MessageActionType.showAllReactions,
+                                ),
+                              );
+                              onShowAllReactions?.call();
+                            },
+                            child: SizedBox(
+                              width: 48,
+                              height: 48,
+                              child: Center(
+                                child: Icon(
+                                  Icons.add_rounded,
+                                  size: 20,
+                                  color: scheme.onPrimaryContainer,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
                     ),
-                  ),
+                  ],
                 ),
               ),
-            ),
-          ],
+            );
+          },
         ),
       ),
     );
@@ -832,9 +933,12 @@ class _ActionListTileState extends State<_ActionListTile> {
                     width: 34,
                     height: 34,
                     child: Center(
-                      child:
-                          widget.leading ??
-                          Icon(widget.icon, color: fg, size: 19),
+                      child: IconTheme(
+                        data: IconThemeData(color: fg, size: 19),
+                        child:
+                            widget.leading ??
+                            Icon(widget.icon, color: fg, size: 19),
+                      ),
                     ),
                   ),
                 ),

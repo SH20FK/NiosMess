@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_recent_chats_label">NiosMess: Последние чаты</string>
+    <string name="widget_recent_chats_description">Быстрый доступ к последним чатам и непрочитанным сообщениям с рабочего стола.</string>
+    <string name="widget_recent_chats_empty">Откройте NiosMess, чтобы увидеть чаты</string>
+
+    <string name="widget_quick_contacts_label">NiosMess: Быстрые контакты</string>
+    <string name="widget_quick_contacts_description">Переходите в любимые чаты в одно касание с рабочего стола.</string>
+    <string name="widget_quick_contacts_empty">Откройте NiosMess, чтобы увидеть контакты</string>
+
+    <string name="widget_new_message">Новое сообщение</string>
+    <string name="widget_secret_message">Секретное сообщение</string>
+
+    <!-- Static widget picker preview samples -->
+    <string name="widget_preview_chat_1_name">Алексей</string>
+    <string name="widget_preview_chat_1_preview">Увидимся в 19:00 у студии</string>
+    <string name="widget_preview_chat_2_name">Команда дизайна</string>
+    <string name="widget_preview_chat_2_preview">Новые макеты M3E готовы</string>
+    <string name="widget_preview_chat_3_name">Майя</string>
+    <string name="widget_preview_chat_3_preview">Голосовое сообщение · 0:18</string>
+    <string name="widget_preview_chat_4_name">Денис</string>
+</resources>

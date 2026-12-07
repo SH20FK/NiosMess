@@ -81,6 +81,7 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
     if (myUsername != null &&
         myUsername.trim().toLowerCase() == targetUser) {
       _profile = auth.profile;
+      _loading = _profile == null;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) context.go('/main/profile');
       });
@@ -106,8 +107,8 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
     if (existingChat != null) {
       _resolvedChatId = existingChat.id;
       _profile ??= ApiProfile(
-        id: existingChat.id,
-        username: existingChat.username!,
+        id: existingChat.partnerUserId ?? 0,
+        username: existingChat.username ?? widget.username,
         displayName: existingChat.name,
         bio: '',
         avatarUrl: existingChat.avatarUrl,
@@ -245,21 +246,20 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
     }
     if (targetChatId != null && targetChatId > 0) {
       await ref.read(chatMutedProvider(targetChatId).notifier).toggle();
+      if (!mounted) return;
       final bool nowMuted =
           ref.read(chatMutedProvider(targetChatId)).value ?? false;
-      if (mounted) {
-        setState(() {
-          _resolvedChatId = targetChatId;
-          _isMutedLocally = nowMuted;
-        });
-        HapticService.tap();
-        AppToast.showSuccess(
-          context,
-          nowMuted
-              ? context.l10n.profileMuteNotifications
-              : context.l10n.profileUnmuteNotifications,
-        );
-      }
+      setState(() {
+        _resolvedChatId = targetChatId;
+        _isMutedLocally = nowMuted;
+      });
+      HapticService.tap();
+      AppToast.showSuccess(
+        context,
+        nowMuted
+            ? context.l10n.profileMuteNotifications
+            : context.l10n.profileUnmuteNotifications,
+      );
     } else {
       setState(() => _isMutedLocally = !_isMutedLocally);
       HapticService.tap();
@@ -288,10 +288,11 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
   Widget build(BuildContext context) {
     final TextTheme textTheme = Theme.of(context).textTheme;
     final ColorScheme scheme = Theme.of(context).colorScheme;
-    final AuthState auth = ref.watch(authProvider);
-    final AppRadiiTheme radii = AppRadii.of(context);
+    final int? myUserId = ref.watch(
+      authProvider.select((AuthState s) => s.profile?.id ?? s.session?.userId),
+    );
 
-    if (_loading && _profile == null) {
+    if ((_loading && _profile == null) || (_profile == null && _error == null)) {
       return Scaffold(
         backgroundColor: scheme.surface,
         appBar: AppBar(
@@ -364,16 +365,19 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
     }
 
     final ApiProfile profile = _profile!;
-    final bool isMe = auth.profile?.id == profile.id;
+    final bool isMe =
+        myUserId != null && profile.id > 0 && myUserId == profile.id;
 
-    final List<ApiChatSummary> chats =
-        ref.watch(chatsProvider).value ?? const <ApiChatSummary>[];
-    final ApiChatSummary? matchingChat = findDirectChatWithUser(
-      chats,
-      profile.username,
+    final bool matchingChatOnline = ref.watch(
+      chatsProvider.select((AsyncValue<List<ApiChatSummary>> async) {
+        final List<ApiChatSummary> chats =
+            async.value ?? const <ApiChatSummary>[];
+        return findDirectChatWithUser(chats, profile.username)?.isOnline ??
+            false;
+      }),
     );
 
-    final bool isOnline = profile.isOnline || (matchingChat?.isOnline ?? false);
+    final bool isOnline = profile.isOnline || matchingChatOnline;
     final String statusText = _computeStatusText(profile, isOnline);
 
     return Scaffold(
@@ -393,6 +397,7 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
               isOnline: isOnline,
               isMe: isMe,
               topInset: MediaQuery.paddingOf(context).top,
+              textScale: MediaQuery.textScalerOf(context).scale(1.0),
               heroTag: _resolvedChatId != null
                   ? 'chat_avatar_$_resolvedChatId'
                   : (profile.username.isNotEmpty
@@ -431,9 +436,10 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
                       if (!isMe) ...[
                         Builder(
                           builder: (BuildContext ctx) {
-                            final bool isBlockedByMe = ref
-                                    .watch(privacyProvider)
-                                    .isUserBlocked(profile.id) ||
+                            final bool isBlockedByMe = (profile.id > 0 &&
+                                    ref
+                                        .watch(privacyProvider)
+                                        .isUserBlocked(profile.id)) ||
                                 profile.isBlockedByMe;
                             final bool isBlockedByUser =
                                 profile.isBlockedByUser;
@@ -445,7 +451,6 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
                                   profile,
                                   scheme,
                                   textTheme,
-                                  radii,
                                   isBlockedByMe: isBlockedByMe,
                                   isBlockedByUser: isBlockedByUser,
                                 ),
@@ -459,13 +464,22 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
                       // ── Primary & Secondary Actions Hierarchy ─────────
                       if (!isMe) ...[
                         _buildActionHierarchy(
-                            context, profile, scheme, textTheme, radii),
+                          context,
+                          profile,
+                          scheme,
+                          textTheme,
+                        ),
                         const SizedBox(height: 20),
                       ],
 
                       // ── About & Bio Section ──────────────────────────
-                      _buildAboutCard(context, profile, scheme, textTheme, radii,
-                          isMe: isMe),
+                      _buildAboutCard(
+                        context,
+                        profile,
+                        scheme,
+                        textTheme,
+                        isMe: isMe,
+                      ),
                       const SizedBox(height: 20),
 
                       // ── Shared Media Gallery Tabs ────────────────────
@@ -489,10 +503,8 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
     }
     if (profile.lastSeen != null) {
       final Duration diff = DateTime.now().difference(profile.lastSeen!);
-      final bool isRu =
-          Localizations.localeOf(context).languageCode == 'ru';
-      final String minUnit = isRu ? ' мин' : 'm';
-      final String hourUnit = isRu ? ' ч' : 'h';
+      final String minUnit = context.l10n.profileMinuteShort;
+      final String hourUnit = context.l10n.profileHourShort;
       if (diff.inMinutes < 60) {
         final int m = diff.inMinutes.clamp(1, 59);
         return '${context.l10n.profileLastSeen} $m$minUnit';
@@ -511,96 +523,113 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
     ApiProfile profile,
     ColorScheme scheme,
     TextTheme textTheme,
-    AppRadiiTheme radii,
   ) {
     final bool isMuted = _resolvedChatId != null
         ? (ref.watch(chatMutedProvider(_resolvedChatId!)).value ??
               _isMutedLocally)
         : _isMutedLocally;
-    final bool isRu = context.l10n.localeName.startsWith('ru');
     final bool isBot = BotDetector.isBot(profile.username);
+
+    final List<Widget> actionTiles = <Widget>[
+      _buildSecondaryActionButton(
+        icon: Icons.chat_bubble_rounded,
+        label: context.l10n.profileMessage,
+        backgroundColor: scheme.primaryContainer,
+        foregroundColor: scheme.onPrimaryContainer,
+        borderRadius: BorderRadius.circular(20),
+        loading: _messagePhase == ActionPhase.pending,
+        onTap: () => _handleMessageTap(profile),
+        textTheme: textTheme,
+      ),
+      if (!isBot) ...<Widget>[
+        _buildSecondaryActionButton(
+          icon: Icons.call_rounded,
+          label: context.l10n.profileCall,
+          backgroundColor: scheme.surfaceContainer,
+          foregroundColor: scheme.onSurface,
+          borderRadius: BorderRadius.circular(20),
+          onTap: () => _handleCallTap(profile, isVideo: false),
+          textTheme: textTheme,
+        ),
+        _buildSecondaryActionButton(
+          icon: Icons.videocam_rounded,
+          label: context.l10n.profileVideo,
+          backgroundColor: scheme.surfaceContainer,
+          foregroundColor: scheme.onSurface,
+          borderRadius: BorderRadius.circular(20),
+          onTap: () => _handleCallTap(profile, isVideo: true),
+          textTheme: textTheme,
+        ),
+      ],
+      _buildSecondaryActionButton(
+        icon: isMuted
+            ? Icons.notifications_off_rounded
+            : Icons.notifications_active_outlined,
+        label: isMuted
+            ? context.l10n.profileSoundMuted
+            : context.l10n.profileSoundOn,
+        backgroundColor: isMuted
+            ? scheme.secondaryContainer
+            : scheme.surfaceContainer,
+        foregroundColor: isMuted
+            ? scheme.onSecondaryContainer
+            : scheme.onSurface,
+        borderRadius: BorderRadius.circular(20),
+        onTap: () => _toggleMute(profile),
+        textTheme: textTheme,
+      ),
+    ];
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        // 4-Tile Bento Quick Action Row (Chat / Call / Video / Mute)
-        IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              Expanded(
-                child: _buildSecondaryActionButton(
-                  icon: Icons.chat_bubble_rounded,
-                  label: context.l10n.profileMessage,
-                  backgroundColor: scheme.primaryContainer,
-                  foregroundColor: scheme.onPrimaryContainer,
-                  borderRadius: BorderRadius.circular(20),
-                  loading: _messagePhase == ActionPhase.pending,
-                  onTap: () {
-                    HapticService.tap();
-                    _handleMessageTap(profile);
-                  },
-                  scheme: scheme,
-                  textTheme: textTheme,
-                ),
-              ),
-              if (!isBot) ...<Widget>[
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _buildSecondaryActionButton(
-                    icon: Icons.call_rounded,
-                    label: context.l10n.profileCall,
-                    backgroundColor: scheme.surfaceContainer,
-                    foregroundColor: scheme.onSurface,
-                    borderRadius: BorderRadius.circular(20),
-                    onTap: () {
-                      HapticService.tap();
-                      _handleCallTap(profile, isVideo: false);
-                    },
-                    scheme: scheme,
-                    textTheme: textTheme,
+        // 4-Tile Bento Quick Action Strip (adapts to 2x2 grid at 1.4x+ / narrow)
+        LayoutBuilder(
+          builder: (BuildContext context, BoxConstraints constraints) {
+            final double textScale = MediaQuery.textScalerOf(context).scale(1.0);
+            final bool useTwoByTwo =
+                actionTiles.length > 2 &&
+                (constraints.maxWidth < 340 || textScale >= 1.35);
+            if (useTwoByTwo) {
+              return Column(
+                children: <Widget>[
+                  IntrinsicHeight(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      spacing: 8,
+                      children: <Widget>[
+                        Expanded(child: actionTiles[0]),
+                        Expanded(child: actionTiles[1]),
+                      ],
+                    ),
                   ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _buildSecondaryActionButton(
-                    icon: Icons.videocam_rounded,
-                    label: context.l10n.profileVideo,
-                    backgroundColor: scheme.surfaceContainer,
-                    foregroundColor: scheme.onSurface,
-                    borderRadius: BorderRadius.circular(20),
-                    onTap: () {
-                      HapticService.tap();
-                      _handleCallTap(profile, isVideo: true);
-                    },
-                    scheme: scheme,
-                    textTheme: textTheme,
+                  const SizedBox(height: 8),
+                  IntrinsicHeight(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      spacing: 8,
+                      children: <Widget>[
+                        Expanded(child: actionTiles[2]),
+                        if (actionTiles.length > 3)
+                          Expanded(child: actionTiles[3])
+                        else
+                          const Expanded(child: SizedBox.shrink()),
+                      ],
+                    ),
                   ),
-                ),
-              ],
-              const SizedBox(width: 8),
-              Expanded(
-                child: _buildSecondaryActionButton(
-                  icon: isMuted
-                      ? Icons.notifications_off_rounded
-                      : Icons.notifications_active_outlined,
-                  label: isMuted
-                      ? (isRu ? 'Без звука' : 'Muted')
-                      : (isRu ? 'Звук' : 'Sound'),
-                  backgroundColor: isMuted
-                      ? scheme.secondaryContainer
-                      : scheme.surfaceContainer,
-                  foregroundColor: isMuted
-                      ? scheme.onSecondaryContainer
-                      : scheme.onSurface,
-                  borderRadius: BorderRadius.circular(20),
-                  onTap: () => _toggleMute(profile),
-                  scheme: scheme,
-                  textTheme: textTheme,
-                ),
+                ],
+              );
+            }
+            return IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 8,
+                children: actionTiles
+                    .map((Widget tile) => Expanded(child: tile))
+                    .toList(growable: false),
               ),
-            ],
-          ),
+            );
+          },
         ),
         if (!isBot) ...<Widget>[
           const SizedBox(height: 10),
@@ -679,7 +708,6 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
     required Color foregroundColor,
     required BorderRadius borderRadius,
     required VoidCallback onTap,
-    required ColorScheme scheme,
     required TextTheme textTheme,
     bool loading = false,
   }) {
@@ -700,8 +728,7 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
     BuildContext context,
     ApiProfile profile,
     ColorScheme scheme,
-    TextTheme textTheme,
-    AppRadiiTheme radii, {
+    TextTheme textTheme, {
     bool isMe = false,
   }) {
     final String currentLocale = Localizations.localeOf(context).languageCode;
@@ -710,6 +737,10 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
         .toList(growable: false);
     final bool hasWorkingHours =
         profile.workingHours != null && profile.workingHours!.isNotEmpty;
+    final String? formattedBirthday = _formatBirthday(
+      profile.birthday,
+      localeCode: currentLocale,
+    );
 
     final List<
       ({
@@ -722,18 +753,21 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
       })
     >
     infoEntries = [
-      (
-        icon: Icons.alternate_email_rounded,
-        badgeBg: scheme.secondaryContainer,
-        badgeFg: scheme.onSecondaryContainer,
-        label: context.l10n.profileUsernameLabel,
-        value: '@${profile.username}',
-        onTap: () {
-          Clipboard.setData(ClipboardData(text: '@${profile.username}'));
-          HapticService.confirm();
-          AppToast.showInfo(context, context.l10n.profileUsernameCopied);
-        },
-      ),
+      if (profile.username.trim().isNotEmpty)
+        (
+          icon: Icons.alternate_email_rounded,
+          badgeBg: scheme.secondaryContainer,
+          badgeFg: scheme.onSecondaryContainer,
+          label: context.l10n.profileUsernameLabel,
+          value: '@${profile.username.trim()}',
+          onTap: () {
+            Clipboard.setData(
+              ClipboardData(text: '@${profile.username.trim()}'),
+            );
+            HapticService.confirm();
+            AppToast.showInfo(context, context.l10n.profileUsernameCopied);
+          },
+        ),
       if (profile.createdAt != null)
         (
           icon: Icons.calendar_today_rounded,
@@ -759,13 +793,13 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
             AppToast.showInfo(context, context.l10n.profilePhoneCopied);
           },
         ),
-      if (profile.birthday != null && profile.birthday!.isNotEmpty)
+      if (formattedBirthday != null)
         (
           icon: Icons.cake_rounded,
           badgeBg: scheme.tertiaryContainer,
           badgeFg: scheme.onTertiaryContainer,
           label: context.l10n.profileBirthday,
-          value: profile.birthday!,
+          value: formattedBirthday,
           onTap: null,
         ),
     ];
@@ -825,49 +859,53 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
           if (i < infoEntries.length - 1) const SizedBox(height: 2),
         ],
 
-        if (hasWorkingHours || infoBadges.isNotEmpty) ...<Widget>[
+        if (hasWorkingHours) ...<Widget>[
+          const SizedBox(height: 8),
+          WorkingHoursWidget(
+            workingHours: profile.workingHours,
+            isEditable: isMe,
+          ),
+        ],
+
+        if (infoBadges.isNotEmpty) ...<Widget>[
           const SizedBox(height: 12),
-          DecoratedBox(
-            decoration: ShapeDecoration(
-              color: scheme.surfaceContainerLow,
-              shape: AppRadii.superellipse(22),
-            ),
+          Material(
+            color: scheme.surfaceContainerLow,
+            shape: AppRadii.superellipse(22),
+            clipBehavior: Clip.antiAlias,
             child: Padding(
               padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  if (hasWorkingHours)
-                    WorkingHoursWidget(
-                      workingHours: profile.workingHours,
-                      isEditable: isMe,
-                    ),
-                  if (hasWorkingHours && infoBadges.isNotEmpty)
-                    const SizedBox(height: 14),
-                  if (infoBadges.isNotEmpty)
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      children: infoBadges
-                          .map(
-                            (ApiBadge badge) => BadgeChip(
-                              id: badge.id,
-                              name: badge.name,
-                              icon: badge.icon,
-                              color: badge.color,
-                              showName: true,
-                              mode: BadgeDisplayMode.infoLabel,
-                            ),
-                          )
-                          .toList(growable: false),
-                    ),
-                ],
+              child: Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: infoBadges
+                    .map(
+                      (ApiBadge badge) => BadgeChip(
+                        id: badge.id,
+                        name: badge.name,
+                        icon: badge.icon,
+                        color: badge.color,
+                        showName: true,
+                        mode: BadgeDisplayMode.infoLabel,
+                      ),
+                    )
+                    .toList(growable: false),
               ),
             ),
           ),
         ],
       ],
     );
+  }
+
+  String? _formatBirthday(String? raw, {required String localeCode}) {
+    final String trimmed = (raw ?? '').trim();
+    if (trimmed.isEmpty) return null;
+    final DateTime? parsed = DateTime.tryParse(trimmed);
+    if (parsed != null) {
+      return formatProfileCalendarDate(parsed, localeCode: localeCode);
+    }
+    return trimmed;
   }
 
   Widget _buildInfoRow({
@@ -944,85 +982,96 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
     BuildContext context,
     ApiProfile profile,
     ColorScheme scheme,
-    TextTheme textTheme,
-    AppRadiiTheme radii, {
+    TextTheme textTheme, {
     required bool isBlockedByMe,
     required bool isBlockedByUser,
   }) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: ShapeDecoration(
-        color: scheme.errorContainer,
-        shape: RoundedSuperellipseBorder(
-          borderRadius: BorderRadius.circular(18),
-        ),
+    return Material(
+      color: scheme.errorContainer,
+      shape: RoundedSuperellipseBorder(
+        borderRadius: BorderRadius.circular(18),
       ),
-      child: Row(
-        children: <Widget>[
-          Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color: scheme.error,
-              shape: BoxShape.circle,
-            ),
-            child: Icon(
-              Icons.block_rounded,
-              color: scheme.onError,
-              size: 18,
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                Text(
-                  isBlockedByMe
-                      ? context.l10n.profileBlockedByMeTitle
-                      : context.l10n.profileBlockedByUserTitle,
-                  style: textTheme.titleSmall?.copyWith(
-                    color: scheme.onErrorContainer,
-                    fontWeight: FontWeight.w700,
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: scheme.error,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    Icons.block_rounded,
+                    color: scheme.onError,
+                    size: 18,
                   ),
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  isBlockedByMe
-                      ? context.l10n.profileBlockedByMeDesc
-                      : context.l10n.profileBlockedByUserDesc,
-                  style: textTheme.bodySmall?.copyWith(
-                    color: scheme.onErrorContainer,
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        isBlockedByMe
+                            ? context.l10n.profileBlockedByMeTitle
+                            : context.l10n.profileBlockedByUserTitle,
+                        style: textTheme.titleSmall?.copyWith(
+                          color: scheme.onErrorContainer,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        isBlockedByMe
+                            ? context.l10n.profileBlockedByMeDesc
+                            : context.l10n.profileBlockedByUserDesc,
+                        style: textTheme.bodySmall?.copyWith(
+                          color: scheme.onErrorContainer,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],
             ),
-          ),
-          if (isBlockedByMe) ...[
-            const SizedBox(width: 8),
-            FilledButton.tonal(
-              style: FilledButton.styleFrom(
-                padding: const EdgeInsets.symmetric(
-                    horizontal: 12, vertical: 6),
-                visualDensity: VisualDensity.compact,
+            if (isBlockedByMe && profile.id > 0) ...<Widget>[
+              const SizedBox(height: 10),
+              Align(
+                alignment: Alignment.centerRight,
+                child: FilledButton.tonal(
+                  style: FilledButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 8,
+                    ),
+                  ),
+                  onPressed: () => _showUnblockDialog(profile),
+                  child: Text(context.l10n.unblockAction),
+                ),
               ),
-              onPressed: () => _showUnblockDialog(profile),
-              child: Text(context.l10n.unblockAction),
-            ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
 
   // ── "⋮" Actions Menu ───────────────────────────────────────────────
   void _showMoreActionsMenu(ApiProfile profile) {
+    final bool hasRealUserId = profile.id > 0;
+    final bool isBot = BotDetector.isBot(profile.username);
     final bool isBlocked =
-        ref.read(privacyProvider).isUserBlocked(profile.id) ||
-            profile.isBlockedByMe;
+        (hasRealUserId && ref.read(privacyProvider).isUserBlocked(profile.id)) ||
+        profile.isBlockedByMe;
     final bool isSupport =
         BotDetector.isSupport(profile.username, userId: profile.id);
     final bool isFavorite =
-        ref.read(favoriteContactsProvider).contains(profile.id);
+        hasRealUserId && ref.read(favoriteContactsProvider).contains(profile.id);
 
     final List<ApiChatSummary> chats =
         ref.read(chatsProvider).value ?? const <ApiChatSummary>[];
@@ -1049,17 +1098,18 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
           })
         >
         standardActions = [
-          (
-            icon: Icons.lock_rounded,
-            badgeBg: sheetScheme.primaryContainer,
-            badgeFg: sheetScheme.onPrimaryContainer,
-            textFg: sheetScheme.onSurface,
-            label: context.l10n.profileSecretChat,
-            onTap: () {
-              Navigator.of(ctx).pop();
-              _handleSecretChatTap(profile);
-            },
-          ),
+          if (!isBot)
+            (
+              icon: Icons.lock_rounded,
+              badgeBg: sheetScheme.primaryContainer,
+              badgeFg: sheetScheme.onPrimaryContainer,
+              textFg: sheetScheme.onSurface,
+              label: context.l10n.profileSecretChat,
+              onTap: () {
+                Navigator.of(ctx).pop();
+                _handleSecretChatTap(profile);
+              },
+            ),
           (
             icon: isMuted
                 ? Icons.notifications_active_rounded
@@ -1070,72 +1120,34 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
             label: isMuted
                 ? context.l10n.profileUnmuteNotifications
                 : context.l10n.profileMuteNotifications,
-            onTap: () async {
-              Navigator.of(ctx).pop();
-              int? targetChatId = _resolvedChatId;
-              if (targetChatId == null || targetChatId <= 0) {
-                final List<ApiChatSummary> chats =
-                    ref.read(chatsProvider).value ?? const <ApiChatSummary>[];
-                targetChatId = findDirectChatWithUser(
-                  chats,
-                  profile.username,
-                )?.id;
-              }
-              if (targetChatId != null && targetChatId > 0) {
-                await ref
-                    .read(chatMutedProvider(targetChatId).notifier)
-                    .toggle();
-                final bool nowMuted =
-                    ref.read(chatMutedProvider(targetChatId)).value ?? false;
-                if (mounted) {
-                  setState(() {
-                    _resolvedChatId = targetChatId;
-                    _isMutedLocally = nowMuted;
-                  });
-                  HapticService.tap();
-                  AppToast.showSuccess(
-                    context,
-                    nowMuted
-                        ? context.l10n.profileMuteNotifications
-                        : context.l10n.profileUnmuteNotifications,
-                  );
-                }
-              } else {
-                setState(() {
-                  _isMutedLocally = !_isMutedLocally;
-                });
-                HapticService.tap();
-                AppToast.showSuccess(
-                  context,
-                  _isMutedLocally
-                      ? context.l10n.profileMuteNotifications
-                      : context.l10n.profileUnmuteNotifications,
-                );
-              }
-            },
-          ),
-          (
-            icon: isFavorite ? Icons.star_rounded : Icons.star_border_rounded,
-            badgeBg: sheetScheme.secondaryContainer,
-            badgeFg: sheetScheme.onSecondaryContainer,
-            textFg: sheetScheme.onSurface,
-            label: isFavorite
-                ? context.l10n.profileRemoveFromFavorites
-                : context.l10n.profileAddToFavorites,
             onTap: () {
               Navigator.of(ctx).pop();
-              ref
-                  .read(favoriteContactsProvider.notifier)
-                  .toggleFavorite(profile.id);
-              HapticService.confirm();
-              AppToast.showSuccess(
-                context,
-                isFavorite
-                    ? context.l10n.profileRemoveFromFavorites
-                    : context.l10n.profileAddToFavorites,
-              );
+              _toggleMute(profile);
             },
           ),
+          if (hasRealUserId)
+            (
+              icon: isFavorite ? Icons.star_rounded : Icons.star_border_rounded,
+              badgeBg: sheetScheme.secondaryContainer,
+              badgeFg: sheetScheme.onSecondaryContainer,
+              textFg: sheetScheme.onSurface,
+              label: isFavorite
+                  ? context.l10n.profileRemoveFromFavorites
+                  : context.l10n.profileAddToFavorites,
+              onTap: () {
+                Navigator.of(ctx).pop();
+                ref
+                    .read(favoriteContactsProvider.notifier)
+                    .toggleFavorite(profile.id);
+                HapticService.confirm();
+                AppToast.showSuccess(
+                  context,
+                  isFavorite
+                      ? context.l10n.profileRemoveFromFavorites
+                      : context.l10n.profileAddToFavorites,
+                );
+              },
+            ),
           (
             icon: Icons.group_rounded,
             badgeBg: sheetScheme.surfaceContainerHighest,
@@ -1172,7 +1184,7 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
           })
         >
         moderationActions = [
-          if (!isSupport) ...[
+          if (!isSupport && hasRealUserId) ...[
             if (isBlocked)
               (
                 icon: Icons.lock_open_rounded,
@@ -1229,10 +1241,7 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
             shape: RoundedSuperellipseBorder(borderRadius: borderRadius),
             clipBehavior: Clip.antiAlias,
             child: InkWell(
-              onTap: () {
-                HapticService.tap();
-                onTap();
-              },
+              onTap: onTap,
               child: Padding(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 14,
@@ -1324,9 +1333,6 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
   }
 
   void _showCommonGroupsDialog(ApiProfile profile) {
-    // Truthfully display empty state when no verified mutual groups exist (ППРФ-2)
-    const List<ApiChatSummary> commonGroups = <ApiChatSummary>[];
-
     AppModal.showSheet<void>(
       context: context,
       builder: (BuildContext ctx) {
@@ -1345,29 +1351,15 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
                   ),
                 ),
                 const SizedBox(height: 12),
-                if (commonGroups.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 24),
-                    child: Center(
-                      child: Text(
-                        context.l10n.profileNoCommonGroups,
-                        style: dialogTheme.bodyMedium,
-                      ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 24),
+                  child: Center(
+                    child: Text(
+                      context.l10n.profileNoCommonGroups,
+                      style: dialogTheme.bodyMedium,
                     ),
-                  )
-                else
-                  ...commonGroups.take(6).map(
-                        (ApiChatSummary g) => ListTile(
-                          leading: const Icon(Icons.group_rounded),
-                          title: Text(g.name),
-                          subtitle: Text(
-                              context.l10n.chatMemberCount(g.membersCount)),
-                          onTap: () {
-                            Navigator.of(ctx).pop();
-                            context.push('/chat/${g.id}');
-                          },
-                        ),
-                      ),
+                  ),
+                ),
               ],
             ),
           ),

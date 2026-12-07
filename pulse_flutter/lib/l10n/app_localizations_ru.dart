@@ -3696,6 +3696,15 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String contactsMembersCount(int count) {
+    final int absCount = count.abs();
+    final int mod10 = absCount % 10;
+    final int mod100 = absCount % 100;
+    if (mod10 == 1 && mod100 != 11) {
+      return '$count участник';
+    }
+    if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) {
+      return '$count участника';
+    }
     return '$count участников';
   }
 
@@ -5463,4 +5472,254 @@ class AppLocalizationsRu extends AppLocalizations {
   String get callDevicesSubtitle => 'Микрофон и звук';
   @override
   String get callToolsSectionTitle => 'Инструменты звонка';
+  @override
+  String get mediaActionRotate => 'Повернуть';
+  @override
+  String get videoSpeed2x => 'Скорость 2×';
+  @override
+  String videoSeekSeconds(String sign, int seconds) => '$sign$seconds с';
+  @override
+  String get videoRotateScreenTooltip => 'Повернуть экран';
+  @override
+  String get feedVideoBadge => 'ВИДЕО';
+  @override
+  String get settingsStorageEnvironment => 'Среда';
+  @override
+  String get settingsStorageWebCache => 'Веб-кэш';
+  @override
+  String get settingsGraphicsLite => 'Эконом';
+  @override
+  String get settingsGraphicsFull => 'Максимум';
+  @override
+  String get settingsDeviceHz => 'Гц';
+  @override
+  String get settingsDisplayRefreshTitle => 'Частота экрана';
+  @override
+  String get settingsDisplayRefreshSubtitle =>
+      'Нажмите, чтобы заново запросить максимальную герцовку';
+  @override
+  String settingsDisplayRefreshToast(int activeHz, int maxHz) =>
+      'Экран: $activeHz Гц (макс. $maxHz Гц)';
+  @override
+  String appearanceShapeUiPill(int radius) => 'Интерфейс $radius dp';
+  @override
+  String appearanceShapeChatPill(int radius) => 'Чат $radius dp';
+  @override
+  String get notificationsSystemPushLabel => 'Системные пуши';
+  @override
+  String get notificationsPushBlocked => 'Запрещены';
+  @override
+  String get notificationsPushActive => 'Активны';
+  @override
+  String get notificationsSoundMuted => 'Без звука';
+  @override
+  String get notificationsHapticsOn => 'Виброотклик вкл.';
+  @override
+  String get notificationsHapticsOff => 'Виброотклик выкл.';
+  @override
+  String get securityDeviceGuardLabel => 'Защита входа';
+  @override
+  String get securityGuardLockOn => 'Блок вкл.';
+  @override
+  String get securityGuardScreenHidden => 'Экран скрыт';
+  @override
+  String get securityGuardStandard => 'Базовая';
+  @override
+  String get securityScreenshotAlertsOn => 'Детектор скринов вкл.';
+  @override
+  String get securityScreenshotAlertsOff => 'Детектор скринов выкл.';
+  @override
+  String get securityKeysAndSessions => 'Ключи и сессии';
+  @override
+  String get securityEncryptionChatsSection => 'Секретные чаты и шифрование';
+  @override
+  String get securityScreenOsPrivacySection => 'Защита экрана и системы';
+  @override
+  String get securityRecentsBlurTitle => 'Скрывать в «Недавних»';
+  @override
+  String get securityRecentsBlurSubtitle =>
+      'Закрывает превью чатов при сворачивании, не блокируя скриншоты внутри';
+  @override
+  String get securityScreenshotAlertsTitle => 'Детектор скриншотов (Android 14+)';
+  @override
+  String get securityScreenshotAlertsSubtitle =>
+      'Определяет системные скриншоты без доступа к галерее';
+  @override
+  String get securityHomeWidgetsTitle => 'Виджеты и ярлыки чатов';
+  @override
+  String get securityHomeWidgetsSubtitle =>
+      'Показывать недавние чаты в виджетах Material You и меню «Поделиться»';
+  @override
+  String get sessionsActiveLabel => 'Активные сессии';
+  @override
+  String sessionsOtherCount(int count) => 'Других: $count';
+  @override
+  String get e2eeStatusReady => 'Активен';
+  @override
+  String get e2eeStatusNotSet => 'Не создан';
+  @override
+  String get e2eeProtocolLabel => 'Протокол';
+  @override
+  String get niosIdMobileOnlyError =>
+      'Управление NiosID и Authenticator доступно только в мобильном приложении Android/iOS.';
+  @override
+  String get niosIdSignInRequired => 'Требуется авторизация';
+  @override
+  String get niosIdRecoveryCodesTitle => 'Резервные коды NiosID';
+  @override
+  String get niosIdRecoveryCodesHint =>
+      'Сохраните эти 8 одноразовых кодов. Они понадобятся при потере телефона и больше не будут показаны.';
+  @override
+  String get niosIdCodesCopied => 'Коды скопированы';
+  @override
+  String get niosIdCopyAction => 'Скопировать';
+  @override
+  String get niosIdSavedConfirm => 'Сохранил';
+  @override
+  String get niosIdChangePasswordTitle => 'Смена пароля NiosID';
+  @override
+  String get niosIdCurrentPasswordLabel => 'Текущий пароль';
+  @override
+  String get niosIdNewPasswordLabel => 'Новый пароль (от 10 симв., A-Z, 0-9)';
+  @override
+  String get niosIdUpdatePasswordAction => 'Сменить';
+  @override
+  String get niosIdPasswordUpdated => 'Пароль NiosID обновлён';
+  @override
+  String get niosIdSessionWarmupLabel => 'Карантин сессии · 14 дней';
+  @override
+  String get niosIdSessionWarmupDesc =>
+      'Управление NiosID и привязка Authenticator открываются через 14 дней после входа с нового устройства.';
+  @override
+  String niosIdSessionWarmupRemaining(int days, int hours) =>
+      'Осталось примерно: $days дн. $hours ч.';
+  @override
+  String get niosIdTotpHint =>
+      'Фирменный одноразовый код NiosID. Стандартный Google Authenticator несовместим.';
+  @override
+  String get niosIdCodeCopied => 'Код скопирован';
+  @override
+  String niosIdSecondsLeft(int seconds) => '$secondsс';
+  @override
+  String get niosIdEnableAuthDevice => 'Включить NiosAuth на этом устройстве';
+  @override
+  String get niosIdRotateAuthDevice => 'Перевыпустить ключ на этом устройстве';
+  @override
+  String niosIdAuthDevicesCount(int count) => 'Устройства Authenticator ($count)';
+  @override
+  String get niosIdRemoveAuthDeviceTitle => 'Отвязать устройство?';
+  @override
+  String get niosIdAccountSection => 'Аккаунт NiosID';
+  @override
+  String get niosIdChangePasswordItem => 'Сменить пароль NiosID';
+  @override
+  String niosIdActiveSessionsCount(int count) => 'Активные сессии NiosID ($count)';
+  @override
+  String get niosIdSessionFallbackName => 'Сессия NiosID';
+  @override
+  String get niosIdRevokeSessionTooltip => 'Завершить сессию';
+  @override
+  String get niosIdRevokeSessionTitle => 'Завершить сессию?';
+  @override
+  String get niosIdRevokeAction => 'Завершить';
+  @override
+  String get niosIdRevokeAllSessionsItem => 'Завершить все сессии NiosID';
+  @override
+  String get niosIdRevokeAllSessionsTitle => 'Завершить все сессии NiosID?';
+  @override
+  String get niosIdRevokeAllSessionsSubtitle =>
+      'Потребуется повторный вход на остальных устройствах.';
+  @override
+  String get niosIdRevokeAllAction => 'Завершить все';
+  @override
+  String niosIdConnectedAppsCount(int count) => 'Подключённые приложения ($count)';
+  @override
+  String get niosIdDisconnectAppTitle => 'Отключить приложение?';
+  @override
+  String get niosIdDisconnectAction => 'Отключить';
+  @override
+  String get niosIdSecurityLogSection => 'Журнал безопасности';
+  @override
+  String get profileMinuteShort => ' мин';
+  @override
+  String get profileHourShort => ' ч';
+  @override
+  String get profileSoundMuted => 'Без звука';
+  @override
+  String get profileSoundOn => 'Звук';
+  @override
+  String get groupProfilePrivateInviteLink => 'Приватная ссылка';
+  @override
+  String get groupProfileTopicThreads => 'Обсуждения по темам';
+  @override
+  String get groupProfileManageSubtitle => 'Права, роли и настройки';
+  @override
+  String get contactsFavoritesTitle => 'Избранные';
+  @override
+  String get contactsEmptyMessage =>
+      'Пока нет контактов. Найдите людей через поиск выше или кнопку «Добавить».';
+  @override
+  String get contactsAllTitle => 'Все контакты';
+  @override
+  String get appearanceShapeAndCorners => 'Форма и скругление';
+  @override
+  String get settingsChatsDoubleTapLabel => 'Двойной тап';
+  @override
+  String get settingsChatsDensityCompact => 'Компактный';
+  @override
+  String get settingsChatsDensityStandard => 'Обычный';
+  @override
+  String get settingsChatsEnterSends => 'Enter отправляет';
+  @override
+  String get settingsChatsEnterNewLine => 'Enter — перенос';
+  @override
+  String get legalDocCopied => 'Текст документа скопирован';
+  @override
+  String get legalCloseSearch => 'Закрыть поиск';
+  @override
+  String get legalSearchInDoc => 'Поиск в документе';
+  @override
+  String get legalCopyText => 'Скопировать текст';
+  @override
+  String get legalSearchHint => 'Поиск по документу...';
+  @override
+  String get legalLoadFailed => 'Не удалось загрузить документ';
+  @override
+  String get legalOfficialDoc => 'Официальный документ NiosMess';
+  @override
+  String legalReadingTime(int minutes) => '~$minutes мин. чтения';
+  @override
+  String legalSectionsCount(int count) => '$count разделов';
+  @override
+  String legalCopyEmail(String email) => 'Скопировать: $email';
+  @override
+  String legalEmailCopied(String email) => 'Email скопирован: $email';
+  @override
+  String get legalGotItClose => 'Понятно, закрыть';
+  @override
+  String get supportTicketNotFound => 'Тикет не найден';
+  @override
+  String supportCloseTicketTitle(int id) => 'Закрыть тикет #$id?';
+  @override
+  String get supportCloseTicketDesc =>
+      'После закрытия в этот тикет больше нельзя будет отправлять сообщения.';
+  @override
+  String supportTicketClosedToast(int id) => 'Тикет #$id закрыт';
+  @override
+  String supportTicketTitle(int id) => 'Тикет #$id';
+  @override
+  String get supportCloseTicketAction => 'Закрыть тикет';
+  @override
+  String get supportTicketUnavailable => 'Тикет недоступен';
+  @override
+  String supportSenderTeam(String appName) => 'Поддержка $appName';
+  @override
+  String get supportSenderYou => 'Вы';
+  @override
+  String get supportTicketClosedBanner =>
+      'Тикет закрыт. Если появился новый вопрос, создайте новое обращение.';
+  @override
+  String get supportReplyHint => 'Дополнить обращение...';
+  @override
+  String get inboxBackToAttachments => 'К вложениям';
 }

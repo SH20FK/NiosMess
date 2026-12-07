@@ -65,7 +65,6 @@ class _DeviceDetails extends StatelessWidget {
         _DeviceHero(info: info),
         SettingsSection(
           title: l.settingsDeviceMemory,
-          accentIcon: Icons.memory_rounded,
           children: <Widget>[
             SystemResourceMeter(
               icon: Icons.memory_rounded,
@@ -97,7 +96,7 @@ class _DeviceDetails extends StatelessWidget {
           accentIcon: Icons.tune_rounded,
           children: <Widget>[
             _CopyableSpec(
-              icon: Icons.memory_rounded,
+              icon: Icons.developer_board_rounded,
               title: l.settingsDeviceProcessor,
               value: info.socName.isEmpty
                   ? l.settingsDeviceUnknown

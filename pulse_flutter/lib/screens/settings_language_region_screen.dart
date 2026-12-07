@@ -65,16 +65,15 @@ class SettingsLanguageRegionScreen extends ConsumerWidget {
         SettingsSection(
           title: context.l10n.languageRegionAppLanguage,
           subtitle: context.l10n.settingsLanguageBannerDesc,
-          accentIcon: Icons.translate_rounded,
           children: [
             Padding(
               padding: const EdgeInsets.all(AppSpacing.lg),
               child: SettingsChoiceButtons<String?>(
+                showSelectedIcon: false,
                 segments: [
                   ButtonSegment<String?>(
                     value: null,
                     label: Text(context.l10n.commonAutomatic),
-                    icon: const Icon(Icons.language_rounded),
                   ),
                   ButtonSegment<String?>(
                     value: 'ru',
@@ -96,7 +95,6 @@ class SettingsLanguageRegionScreen extends ConsumerWidget {
         SettingsSection(
           title: context.l10n.languageRegionTimeZone,
           subtitle: context.l10n.settingsLanguageTzDesc,
-          accentIcon: Icons.public_rounded,
           children: [
             Padding(
               padding: const EdgeInsets.all(AppSpacing.lg),
@@ -158,7 +156,6 @@ class SettingsLanguageRegionScreen extends ConsumerWidget {
         SettingsSection(
           title: context.l10n.languageRegionCurrentTime,
           subtitle: context.l10n.settingsLanguageTimePreview,
-          accentIcon: Icons.watch_later_rounded,
           children: [
             _LocalTimePreview(
               key: ValueKey('${settings.timeZoneMode}-${settings.timeZoneId}'),
@@ -330,15 +327,25 @@ class _TimeZonePickerState extends State<_TimeZonePicker> {
                         itemCount: items.length,
                         itemBuilder: (context, index) {
                           final option = items[index];
+                          final bool isSelected =
+                              option.id == widget.selectedId;
                           return SettingsListItem(
-                            icon: Icons.public_rounded,
+                            type: SettingsListItemType.action,
+                            icon: isSelected
+                                ? Icons.radio_button_checked_rounded
+                                : Icons.radio_button_off_rounded,
                             title: option.label,
                             subtitle:
                                 '${option.id} · ${option.currentOffsetLabel()}',
-                            isSelected: option.id == widget.selectedId,
-                            trailing: option.id == widget.selectedId
-                                ? const Icon(Icons.check_rounded)
-                                : null,
+                            isSelected: isSelected,
+                            trailing: isSelected
+                                ? Icon(
+                                    Icons.check_rounded,
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .primary,
+                                  )
+                                : const SizedBox.shrink(),
                             onTap: () => Navigator.of(context).pop(option.id),
                           );
                         },

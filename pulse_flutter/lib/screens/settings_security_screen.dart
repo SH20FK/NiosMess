@@ -6,6 +6,7 @@ import 'package:pulse_flutter/core/localization/l10n.dart';
 import 'package:pulse_flutter/features/security/application/app_lock_controller.dart';
 import 'package:pulse_flutter/features/settings/domain/settings_control.dart';
 import 'package:pulse_flutter/features/settings/presentation/settings_row.dart';
+import 'package:pulse_flutter/providers/device_hardware_provider.dart';
 import 'package:pulse_flutter/providers/settings_navigation_provider.dart';
 import 'package:pulse_flutter/providers/ui_settings_provider.dart';
 import 'package:pulse_flutter/widgets/settings/account_security_section.dart';
@@ -24,7 +25,6 @@ class SettingsSecurityScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     final AppLocalizations l = context.l10n;
-    final bool isRu = l.localeName.startsWith('ru');
     final bool isAndroid =
         !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
     final ({bool recentsBlur, bool screenshotAlerts, bool homeWidgets}) guard =
@@ -40,6 +40,11 @@ class SettingsSecurityScreen extends ConsumerWidget {
     final bool appLockEnabled = ref.watch(
       appLockProvider.select((s) => s.isEnabled),
     );
+    final String? androidOsVersion = isAndroid
+        ? ref.watch(deviceHardwareProvider).asData?.value.osVersion
+        : null;
+    final bool supportsScreenshotAlerts =
+        isAndroid && _isAndroid14OrHigher(androidOsVersion);
     final bool strongGuard =
         appLockEnabled || (isAndroid && guard.recentsBlur);
 
@@ -66,16 +71,16 @@ class SettingsSecurityScreen extends ConsumerWidget {
             icon: strongGuard
                 ? Icons.verified_user_rounded
                 : Icons.shield_outlined,
-            label: isRu ? 'Защита входа' : 'Device Guard',
+            label: l.securityDeviceGuardLabel,
             value: appLockEnabled
-                ? (isRu ? 'Блок вкл.' : 'Lock On')
+                ? l.securityGuardLockOn
                 : (isAndroid && guard.recentsBlur
-                    ? (isRu ? 'Экран скрыт' : 'Screen Hidden')
-                    : (isRu ? 'Базовая' : 'Standard')),
-            subtitle: isAndroid
+                    ? l.securityGuardScreenHidden
+                    : l.securityGuardStandard),
+            subtitle: supportsScreenshotAlerts
                 ? (guard.screenshotAlerts
-                    ? (isRu ? 'Детектор скринов вкл.' : 'Screenshot alerts on')
-                    : (isRu ? 'Детектор скринов выкл.' : 'Screenshot alerts off'))
+                    ? l.securityScreenshotAlertsOn
+                    : l.securityScreenshotAlertsOff)
                 : null,
             accent: strongGuard,
           ),
@@ -83,7 +88,7 @@ class SettingsSecurityScreen extends ConsumerWidget {
             icon: Icons.enhanced_encryption_rounded,
             label: l.settingsSecretChatsTitle,
             value: 'E2EE',
-            subtitle: isRu ? 'Ключи и сессии' : 'Keys & sessions',
+            subtitle: l.securityKeysAndSessions,
             onTap: openSecretChats,
           ),
         ],
@@ -92,8 +97,7 @@ class SettingsSecurityScreen extends ConsumerWidget {
         // App lock, its timeout and the Nios ID page.
         const AccountSecuritySection(),
         SettingsSection(
-          title: isRu ? 'Секретные чаты и шифрование' : 'Encryption & Chats',
-          accentIcon: Icons.enhanced_encryption_rounded,
+          title: l.securityEncryptionChatsSection,
           children: <Widget>[
             SettingsRow(
               leading: Icon(
@@ -109,18 +113,14 @@ class SettingsSecurityScreen extends ConsumerWidget {
         ),
         if (isAndroid)
           SettingsSection(
-            title: isRu ? 'Защита экрана и системы' : 'Screen & OS Privacy',
+            title: l.securityScreenOsPrivacySection,
             accentIcon: Icons.visibility_off_outlined,
             children: <Widget>[
               SettingsRow(
                 anchor: 'security.recentsBlur',
                 leading: const Icon(Icons.blur_on_rounded),
-                title: isRu
-                    ? 'Скрывать в «Недавних»'
-                    : 'Hide in Recents switcher',
-                subtitle: isRu
-                    ? 'Закрывает превью чатов при сворачивании, не блокируя скриншоты внутри'
-                    : 'Blanks the app preview in Recents without blocking in-app screenshots',
+                title: l.securityRecentsBlurTitle,
+                subtitle: l.securityRecentsBlurSubtitle,
                 control: ToggleControl(
                   value: guard.recentsBlur,
                   onChanged: ref
@@ -131,12 +131,8 @@ class SettingsSecurityScreen extends ConsumerWidget {
               SettingsRow(
                 anchor: 'security.screenshotAlerts',
                 leading: const Icon(Icons.screenshot_outlined),
-                title: isRu
-                    ? 'Детектор скриншотов (Android 14+)'
-                    : 'Screenshot detection (Android 14+)',
-                subtitle: isRu
-                    ? 'Определяет системные скриншоты без доступа к галерее'
-                    : 'Detects screen captures via system callback without gallery access',
+                title: l.securityScreenshotAlertsTitle,
+                subtitle: l.securityScreenshotAlertsSubtitle,
                 control: ToggleControl(
                   value: guard.screenshotAlerts,
                   onChanged: ref
@@ -147,12 +143,8 @@ class SettingsSecurityScreen extends ConsumerWidget {
               SettingsRow(
                 anchor: 'security.homeWidgets',
                 leading: const Icon(Icons.widgets_outlined),
-                title: isRu
-                    ? 'Виджеты и ярлыки чатов'
-                    : 'Home widgets & chat shortcuts',
-                subtitle: isRu
-                    ? 'Показывать недавние чаты в виджетах Material You и меню «Поделиться»'
-                    : 'Publish recent chats to Material You widgets and Android Direct Share',
+                title: l.securityHomeWidgetsTitle,
+                subtitle: l.securityHomeWidgetsSubtitle,
                 control: ToggleControl(
                   value: guard.homeWidgets,
                   onChanged: ref
@@ -164,5 +156,21 @@ class SettingsSecurityScreen extends ConsumerWidget {
           ),
       ],
     );
+  }
+
+  static bool _isAndroid14OrHigher(String? osVersion) {
+    if (osVersion == null || osVersion.trim().isEmpty) return false;
+    final RegExpMatch? apiMatch = RegExp(r'API\s*(\d+)').firstMatch(osVersion);
+    if (apiMatch != null) {
+      final int? api = int.tryParse(apiMatch.group(1)!);
+      if (api != null) return api >= 34;
+    }
+    final RegExpMatch? majorMatch =
+        RegExp(r'^(\d+)').firstMatch(osVersion.trim());
+    if (majorMatch != null) {
+      final int? major = int.tryParse(majorMatch.group(1)!);
+      if (major != null) return major >= 14;
+    }
+    return false;
   }
 }

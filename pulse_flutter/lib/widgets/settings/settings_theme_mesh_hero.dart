@@ -1,15 +1,18 @@
 import 'dart:math' as math;
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pulse_flutter/core/motion/m3_motion.dart';
 import 'package:pulse_flutter/core/theme/expressive_tokens.dart';
+import 'package:pulse_flutter/providers/ui_settings_provider.dart';
 
 /// Living Material 3 Expressive animated mesh gradient hero for Appearance
 /// settings. Colors itself directly from the active [ColorScheme] (`primary`,
 /// `secondary`, `tertiary`, `primaryContainer`, `surfaceContainerHigh`) and
-/// drifts smoothly at 60-120 FPS using pure radial shaders (zero per-frame
-/// blur rasterization). Freezes cleanly when [context.reduceMotion] is true.
-class SettingsThemeMeshHero extends StatefulWidget {
+/// drifts smoothly at 60-120 FPS using pure radial shaders. Freezes cleanly
+/// when [context.reduceMotion], weak-device optimization, or inactive ticker
+/// mode is active.
+class SettingsThemeMeshHero extends ConsumerStatefulWidget {
   const SettingsThemeMeshHero({
     required this.modeLabel,
     required this.styleLabel,
@@ -22,12 +25,19 @@ class SettingsThemeMeshHero extends StatefulWidget {
   final bool isDynamic;
 
   @override
-  State<SettingsThemeMeshHero> createState() => _SettingsThemeMeshHeroState();
+  ConsumerState<SettingsThemeMeshHero> createState() =>
+      _SettingsThemeMeshHeroState();
 }
 
-class _SettingsThemeMeshHeroState extends State<SettingsThemeMeshHero>
+class _SettingsThemeMeshHeroState extends ConsumerState<SettingsThemeMeshHero>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
+  ProviderSubscription<bool>? _weakDeviceSub;
+  bool _reduceMotion = false;
+  bool _tickerEnabled = true;
+  bool _weakDevice = false;
+
+  bool get _shouldAnimate => !_reduceMotion && _tickerEnabled && !_weakDevice;
 
   @override
   void initState() {
@@ -35,22 +45,49 @@ class _SettingsThemeMeshHeroState extends State<SettingsThemeMeshHero>
     _controller = AnimationController(
       vsync: this,
       duration: const Duration(seconds: 14),
+      value: 0.18,
+    );
+    _controller.addStatusListener(_handleStatus);
+    _weakDevice = ref.read(
+      uiSettingsProvider.select((UiSettingsState s) => s.optimizeForWeakDevices),
+    );
+    _weakDeviceSub = ref.listenManual<bool>(
+      uiSettingsProvider.select((UiSettingsState s) => s.optimizeForWeakDevices),
+      (_, bool next) {
+        _weakDevice = next;
+        _syncAnimation();
+      },
     );
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final bool reduceMotion = context.reduceMotion;
-    if (reduceMotion) {
+    _reduceMotion = context.reduceMotion;
+    _tickerEnabled = TickerMode.valuesOf(context).enabled;
+    _syncAnimation();
+  }
+
+  void _handleStatus(AnimationStatus status) {
+    if (status == AnimationStatus.completed && mounted && _shouldAnimate) {
+      _controller.forward(from: 0.0);
+    }
+  }
+
+  void _syncAnimation() {
+    if (!_shouldAnimate) {
       if (_controller.isAnimating) _controller.stop();
     } else if (!_controller.isAnimating) {
-      _controller.repeat();
+      _controller.forward(
+        from: _controller.value >= 1.0 ? 0.0 : _controller.value,
+      );
     }
   }
 
   @override
   void dispose() {
+    _weakDeviceSub?.close();
+    _controller.removeStatusListener(_handleStatus);
     _controller.dispose();
     super.dispose();
   }
@@ -59,7 +96,7 @@ class _SettingsThemeMeshHeroState extends State<SettingsThemeMeshHero>
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     final TextTheme text = Theme.of(context).textTheme;
-    final bool reduceMotion = context.reduceMotion;
+    final bool frozen = !_shouldAnimate;
 
     final double radius = (AppRadii.of(context).xl + 4).clamp(24.0, 32.0);
     final bool isDark = scheme.brightness == Brightness.dark;
@@ -68,22 +105,21 @@ class _SettingsThemeMeshHeroState extends State<SettingsThemeMeshHero>
 
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(radius),
+      child: ClipPath.shape(
+        shape: AppRadii.superellipse(radius),
         child: SizedBox(
           height: 158,
           child: Stack(
             fit: StackFit.expand,
             children: <Widget>[
-              // Living 60-120 FPS mesh canvas (isolated in RepaintBoundary)
+              // Living 60-120 FPS mesh canvas (isolated in RepaintBoundary;
+              // driven directly by repaint listenable without widget rebuilds).
               RepaintBoundary(
-                child: AnimatedBuilder(
-                  animation: _controller,
-                  builder: (BuildContext context, _) => CustomPaint(
-                    painter: _ThemeMeshPainter(
-                      phase: reduceMotion ? 0.18 : _controller.value,
-                      scheme: scheme,
-                    ),
+                child: CustomPaint(
+                  painter: _ThemeMeshPainter(
+                    animation: _controller,
+                    frozen: frozen,
+                    scheme: scheme,
                   ),
                 ),
               ),
@@ -229,9 +265,14 @@ class _HarmonyDot extends StatelessWidget {
 }
 
 class _ThemeMeshPainter extends CustomPainter {
-  const _ThemeMeshPainter({required this.phase, required this.scheme});
+  const _ThemeMeshPainter({
+    required this.animation,
+    required this.frozen,
+    required this.scheme,
+  }) : super(repaint: animation);
 
-  final double phase;
+  final Animation<double> animation;
+  final bool frozen;
   final ColorScheme scheme;
 
   @override
@@ -252,6 +293,7 @@ class _ThemeMeshPainter extends CustomPainter {
       ).createShader(bounds);
     canvas.drawRect(bounds, basePaint);
 
+    final double phase = frozen ? 0.18 : animation.value;
     final double t = phase * math.pi * 2;
     final double diag = math.max(size.width, size.height);
 
@@ -276,7 +318,7 @@ class _ThemeMeshPainter extends CustomPainter {
       canvas.drawCircle(center, radius, paint);
     }
 
-    // 4 smoothly orbiting theme orbs using pure radial shaders (no blur pass)
+    // 4 smoothly orbiting theme orbs using pure radial shaders
     drawOrb(
       cx: 0.24 + 0.16 * math.cos(t),
       cy: 0.30 + 0.18 * math.sin(t * 1.0),
@@ -309,5 +351,7 @@ class _ThemeMeshPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _ThemeMeshPainter oldDelegate) =>
-      oldDelegate.phase != phase || oldDelegate.scheme != scheme;
+      oldDelegate.frozen != frozen ||
+      oldDelegate.scheme != scheme ||
+      oldDelegate.animation != animation;
 }

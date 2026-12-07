@@ -270,9 +270,8 @@ class _AccountProfileSectionState extends ConsumerState<AccountProfileSection> {
           onTap: () => MyQrCodeSheet.show(context),
         ),
         if (username.isNotEmpty)
-          SettingsListItem(
+          SettingsListItem.nav(
             key: const ValueKey<String>('settings-account-share'),
-            type: SettingsListItemType.action,
             icon: Icons.share_outlined,
             title: l.settingsV2Share,
             onTap: () => _shareProfile(username),

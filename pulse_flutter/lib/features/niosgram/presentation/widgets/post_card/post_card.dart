@@ -838,12 +838,13 @@ Widget _feedImage(BuildContext context, String url) {
   return Image(
     image: ResizeImage(
       provider,
-      width: 600,
-      height: 800,
+      width: 900,
+      height: 900,
       policy: ResizeImagePolicy.fit,
     ),
-    fit: BoxFit.contain,
+    fit: BoxFit.cover,
     width: double.infinity,
+    height: double.infinity,
     frameBuilder: (context, child, frame, _) =>
         frame == null ? _MediaPlaceholderShimmer(scheme: scheme) : child,
     errorBuilder: (_, _, _) => _MediaErrorPlaceholder(scheme: scheme),

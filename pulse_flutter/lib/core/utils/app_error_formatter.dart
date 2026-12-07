@@ -343,6 +343,15 @@ class AppErrorFormatter {
         technicalDetails: technical,
       );
     }
+    if (lower.contains('does not accept calls') ||
+        lower.contains('calls_restricted') ||
+        lower.contains('restricted incoming calls')) {
+      return AppFormattedError(
+        title: l10n?.chatCallsRestrictedByUser ??
+            'Пользователь ограничил возможность звонков',
+        technicalDetails: technical,
+      );
+    }
     if (lower.contains('message_not_found')) {
       return AppFormattedError(
         title: l10n?.errorFileNotFound ?? 'Сообщение не найдено',

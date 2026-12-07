@@ -6,10 +6,8 @@ import 'package:material_color_utilities/material_color_utilities.dart'
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:pulse_flutter/core/motion/m3_spring_constants.dart';
-import 'package:pulse_flutter/core/utils/haptic_service.dart';
 import 'package:pulse_flutter/widgets/profile/my_qr_code_sheet.dart';
 import 'package:pulse_flutter/widgets/settings/settings_profile_card.dart';
-import 'package:pulse_flutter/widgets/motion/m3_entrance.dart';
 import 'package:pulse_flutter/widgets/motion/m3_spring_switcher.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -380,9 +378,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               .firstOrNull;
           return Scaffold(
             appBar: AppBar(
-              leading: IconButton(
-                icon: const Icon(Icons.arrow_back_rounded),
-                tooltip: context.l10n.commonBack,
+              leading: SettingsBackButton(
                 onPressed: () => context.go('/main/settings'),
               ),
               title: Text(

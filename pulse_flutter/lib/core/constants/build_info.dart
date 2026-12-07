@@ -6,10 +6,10 @@ class BuildInfo {
   const BuildInfo._();
 
   /// Semantic version (e.g. "3.63.0").
-  static const String version = '4.14.2';
+  static const String version = '4.15.0';
 
   /// Build number (e.g. "147").
-  static const String buildNumber = '4381';
+  static const String buildNumber = '4382';
 
   /// Version with 'v' prefix (e.g. "v3.63.1").
   static const String versionWithPrefix = 'v$version';

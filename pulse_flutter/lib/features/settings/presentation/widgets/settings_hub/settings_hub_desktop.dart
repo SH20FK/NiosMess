@@ -116,7 +116,7 @@ extension _SettingsHubDesktop on _ProfileScreenState {
       alignment: AlignmentDirectional.centerStart,
       child: Tooltip(
         message: context.l10n.commonBack,
-        child: TextButton.icon(
+        child: FilledButton.tonalIcon(
           key: const ValueKey<String>('settings-subpage-back'),
           onPressed: _closeSubpage,
           icon: const Icon(Icons.arrow_back_rounded, size: 18),

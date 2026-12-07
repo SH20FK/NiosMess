@@ -30,20 +30,26 @@ class GroupProfileScreen extends ConsumerWidget {
     final TextTheme textTheme = Theme.of(context).textTheme;
     final ApiChatSummary? chat = ref.watch(chatByIdProvider(chatId));
 
+    final Color canopyColor = Color.alphaBlend(
+      scheme.primary.withValues(alpha: 0.055),
+      scheme.surfaceContainerLow,
+    );
+
     return Scaffold(
       backgroundColor: scheme.surfaceContainerLowest,
-      extendBodyBehindAppBar: true,
       appBar: AppBar(
         title: const Text(''),
         scrolledUnderElevation: 0,
-        backgroundColor: Colors.transparent,
+        backgroundColor: chat != null
+            ? canopyColor
+            : scheme.surfaceContainerLowest,
         elevation: 0,
         systemOverlayStyle: scheme.brightness == Brightness.dark
             ? SystemUiOverlayStyle.light
             : SystemUiOverlayStyle.dark,
-        leadingWidth: 64,
+        leadingWidth: 72,
         leading: Padding(
-          padding: const EdgeInsets.only(left: 16),
+          padding: const EdgeInsets.only(left: 12),
           child: Center(
             child: IconButton.filledTonal(
               icon: const Icon(Icons.arrow_back_rounded, size: 22),
@@ -57,7 +63,8 @@ class GroupProfileScreen extends ConsumerWidget {
                 }
               },
               style: IconButton.styleFrom(
-                fixedSize: const Size(42, 42),
+                minimumSize: const Size(48, 48),
+                fixedSize: const Size(48, 48),
                 backgroundColor: scheme.surfaceContainerHigh.withValues(
                   alpha: 0.9,
                 ),
@@ -66,30 +73,6 @@ class GroupProfileScreen extends ConsumerWidget {
             ),
           ),
         ),
-        actions: <Widget>[
-          if (chat != null &&
-              (chat.chatType == 'group' || chat.chatType == 'channel'))
-            Padding(
-              padding: const EdgeInsets.only(right: 16),
-              child: Center(
-                child: IconButton.filledTonal(
-                  icon: const Icon(Icons.tune_rounded, size: 20),
-                  tooltip: context.l10n.chatManage,
-                  onPressed: () {
-                    HapticService.tap();
-                    context.push('/chat/${chat.topicParentId ?? chatId}/manage');
-                  },
-                  style: IconButton.styleFrom(
-                    fixedSize: const Size(42, 42),
-                    backgroundColor: scheme.primaryContainer.withValues(
-                      alpha: 0.92,
-                    ),
-                    foregroundColor: scheme.onPrimaryContainer,
-                  ),
-                ),
-              ),
-            ),
-        ],
       ),
       body: chat == null
           ? PulseScaffoldBody(
@@ -138,7 +121,6 @@ class GroupProfileScreen extends ConsumerWidget {
       scheme.primary.withValues(alpha: 0.055),
       scheme.surfaceContainerLow,
     );
-    final double topInset = MediaQuery.viewPaddingOf(context).top;
 
     return Material(
       color: canopyColor,
@@ -149,17 +131,21 @@ class GroupProfileScreen extends ConsumerWidget {
       ),
       clipBehavior: Clip.antiAlias,
       child: Stack(
+        alignment: Alignment.center,
         children: <Widget>[
           Positioned.fill(child: ProfileAmbientMesh(scheme: scheme)),
-          Padding(
-            padding: EdgeInsets.fromLTRB(
-              AppConstants.screenHorizontalPadding,
-              topInset + 56,
-              AppConstants.screenHorizontalPadding,
-              24,
-            ),
-            child: Column(
-          children: <Widget>[
+          SizedBox(
+            width: double.infinity,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppConstants.screenHorizontalPadding,
+                8,
+                AppConstants.screenHorizontalPadding,
+                24,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: <Widget>[
             DecoratedBox(
               decoration: BoxDecoration(
                 color: scheme.surface,
@@ -265,8 +251,9 @@ class GroupProfileScreen extends ConsumerWidget {
                 },
               ),
             ],
-          ],
-        ),
+                ],
+              ),
+            ),
           ),
         ],
       ),
@@ -278,44 +265,60 @@ class GroupProfileScreen extends ConsumerWidget {
     ColorScheme scheme,
     ApiChatSummary chat,
   ) {
+    final Widget membersButton = _ExpressiveDockButton(
+      icon: Icons.people_rounded,
+      label: context.l10n.chatMembers,
+      isPrimary: true,
+      onPressed: () =>
+          context.push('/chat/${chat.topicParentId ?? chatId}/members'),
+    );
+    final Widget shareButton = _ExpressiveDockButton(
+      icon: Icons.share_rounded,
+      label: context.l10n.groupProfileShare,
+      isPrimary: false,
+      onPressed: () {
+        final String rawLink =
+            chat.privateInviteUrl ??
+            chat.inviteLink ??
+            chat.shareLink ??
+            AppConstants.chatShareUrl(chatId);
+        final String canonical = AppUrlLauncher.formatCanonicalInviteUrl(
+          rawLink,
+        );
+        Clipboard.setData(
+          ClipboardData(text: canonical.isNotEmpty ? canonical : rawLink),
+        );
+        AppToast.showInfo(context, context.l10n.groupProfileLinkCopied);
+      },
+    );
+
     return Padding(
       padding: const EdgeInsets.symmetric(
         horizontal: AppConstants.screenHorizontalPadding,
       ),
-      child: Row(
-        children: <Widget>[
-          Expanded(
-            child: _ExpressiveDockButton(
-              icon: Icons.people_rounded,
-              label: context.l10n.chatMembers,
-              isPrimary: true,
-              onPressed: () =>
-                  context.push('/chat/${chat.topicParentId ?? chatId}/members'),
-            ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: _ExpressiveDockButton(
-              icon: Icons.share_rounded,
-              label: context.l10n.groupProfileShare,
-              isPrimary: false,
-              onPressed: () {
-                final String rawLink =
-                    chat.privateInviteUrl ??
-                    chat.inviteLink ??
-                    chat.shareLink ??
-                    AppConstants.chatShareUrl(chatId);
-                final String canonical = AppUrlLauncher.formatCanonicalInviteUrl(
-                  rawLink,
-                );
-                Clipboard.setData(
-                  ClipboardData(text: canonical.isNotEmpty ? canonical : rawLink),
-                );
-                AppToast.showInfo(context, context.l10n.groupProfileLinkCopied);
-              },
-            ),
-          ),
-        ],
+      child: LayoutBuilder(
+        builder: (BuildContext context, BoxConstraints constraints) {
+          final double textScale = MediaQuery.textScalerOf(context).scale(1.0);
+          final bool stackVertically =
+              constraints.maxWidth < 340 || textScale >= 1.45;
+          if (stackVertically) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                membersButton,
+                const SizedBox(height: 10),
+                shareButton,
+              ],
+            );
+          }
+          return Row(
+            children: <Widget>[
+              Expanded(child: membersButton),
+              const SizedBox(width: 10),
+              Expanded(child: shareButton),
+            ],
+          );
+        },
       ),
     );
   }
@@ -382,7 +385,7 @@ class GroupProfileScreen extends ConsumerWidget {
           icon: Icons.lock_outline_rounded,
           iconContainerColor: scheme.tertiaryContainer,
           iconColor: scheme.onTertiaryContainer,
-          label: 'Приватная ссылка',
+          label: context.l10n.groupProfilePrivateInviteLink,
           value: inviteLink,
           valueStyle: textTheme.bodyMedium?.copyWith(
             color: scheme.primary,
@@ -407,9 +410,7 @@ class GroupProfileScreen extends ConsumerWidget {
           iconContainerColor: scheme.tertiaryContainer,
           iconColor: scheme.onTertiaryContainer,
           label: context.l10n.inboxTopicsTitle,
-          value: context.l10n.localeName == 'ru'
-              ? 'Обсуждения по темам'
-              : 'Topic threads',
+          value: context.l10n.groupProfileTopicThreads,
           trailingIcon: Icons.chevron_right_rounded,
           onTap: () {
             HapticService.tap();
@@ -427,9 +428,7 @@ class GroupProfileScreen extends ConsumerWidget {
           iconContainerColor: scheme.secondaryContainer,
           iconColor: scheme.onSecondaryContainer,
           label: context.l10n.chatManage,
-          value: context.l10n.localeName == 'ru'
-              ? 'Права, роли и настройки'
-              : 'Permissions, roles and settings',
+          value: context.l10n.groupProfileManageSubtitle,
           trailingIcon: Icons.chevron_right_rounded,
           onTap: () {
             HapticService.tap();
@@ -706,8 +705,7 @@ class _MemberPreview extends ConsumerWidget {
     final bool hasOverflow = members.length > previewCount;
     const double avatarSize = 36; // 16px radius + 2px cutout ring on each side
     const double step = 24;
-    final int totalItems = previewCount + (hasOverflow ? 1 : 0);
-    final double stackWidth = (totalItems - 1) * step + avatarSize;
+    final double stackWidth = (previewCount - 1) * step + avatarSize;
 
     final List<Widget> stackChildren = <Widget>[
       for (int index = 0; index < previewCount; index++)
@@ -733,39 +731,6 @@ class _MemberPreview extends ConsumerWidget {
             ),
           ),
         ),
-      if (hasOverflow)
-        Positioned(
-          left: previewCount * step,
-          top: 0,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: ringColor,
-              shape: BoxShape.circle,
-            ),
-            child: Padding(
-              padding: const EdgeInsets.all(2),
-              child: Container(
-                width: 32,
-                height: 32,
-                decoration: BoxDecoration(
-                  color: scheme.secondaryContainer,
-                  shape: BoxShape.circle,
-                ),
-                alignment: Alignment.center,
-                child: Text(
-                  '+${members.length - previewCount}',
-                  style: AppTypography.tabular(
-                    (Theme.of(context).textTheme.labelSmall ?? const TextStyle())
-                        .copyWith(
-                          fontWeight: FontWeight.w700,
-                          color: scheme.onSecondaryContainer,
-                        ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
     ];
 
     return Semantics(
@@ -787,6 +752,41 @@ class _MemberPreview extends ConsumerWidget {
                   height: avatarSize,
                   child: Stack(clipBehavior: Clip.none, children: stackChildren),
                 ),
+                if (hasOverflow) ...<Widget>[
+                  const SizedBox(width: 6),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      minWidth: 32,
+                      minHeight: 32,
+                    ),
+                    child: DecoratedBox(
+                      decoration: ShapeDecoration(
+                        color: scheme.secondaryContainer,
+                        shape: const StadiumBorder(),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        child: Center(
+                          widthFactor: 1,
+                          child: Text(
+                            '+${members.length - previewCount}',
+                            style: AppTypography.tabular(
+                              (Theme.of(context).textTheme.labelSmall ??
+                                      const TextStyle())
+                                  .copyWith(
+                                    fontWeight: FontWeight.w700,
+                                    color: scheme.onSecondaryContainer,
+                                  ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
                 const SizedBox(width: 6),
                 Icon(
                   Icons.chevron_right_rounded,

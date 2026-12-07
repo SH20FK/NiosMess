@@ -12,7 +12,9 @@ import 'package:pulse_flutter/providers/auth_provider.dart';
 import 'package:pulse_flutter/providers/support_provider.dart';
 import 'package:pulse_flutter/providers/web_socket_provider.dart';
 import 'package:pulse_flutter/widgets/app_dialogs.dart';
-import 'package:pulse_flutter/widgets/pulse_loading_indicator.dart';
+import 'package:pulse_flutter/widgets/empty_state_widget.dart';
+import 'package:pulse_flutter/widgets/settings/settings_group_scope.dart';
+import 'package:pulse_flutter/widgets/settings_ui.dart';
 
 class SupportCenterScreen extends ConsumerStatefulWidget {
   const SupportCenterScreen({super.key});
@@ -55,6 +57,33 @@ class _SupportCenterScreenState extends ConsumerState<SupportCenterScreen> {
     final h = local.hour.toString().padLeft(2, '0');
     final min = local.minute.toString().padLeft(2, '0');
     return '$d.$m.${local.year} $h:$min';
+  }
+
+  InputDecoration _dialogFieldDecoration(
+    BuildContext context, {
+    String? labelText,
+    String? hintText,
+  }) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final BorderRadius radius = BorderRadius.circular(AppShape.field);
+    final OutlineInputBorder enabled = OutlineInputBorder(
+      borderRadius: radius,
+      borderSide: BorderSide(color: scheme.outlineVariant, width: 1.2),
+    );
+    final OutlineInputBorder focused = OutlineInputBorder(
+      borderRadius: radius,
+      borderSide: BorderSide(color: scheme.primary, width: 1.8),
+    );
+    return InputDecoration(
+      labelText: labelText,
+      hintText: hintText,
+      alignLabelWithHint: true,
+      filled: true,
+      fillColor: scheme.surfaceContainerLow,
+      border: enabled,
+      enabledBorder: enabled,
+      focusedBorder: focused,
+    );
   }
 
   Future<void> _openAppealDialog() async {
@@ -127,7 +156,8 @@ class _SupportCenterScreenState extends ConsumerState<SupportCenterScreen> {
                 minLines: 4,
                 maxLines: 7,
                 maxLength: 3000,
-                decoration: InputDecoration(
+                decoration: _dialogFieldDecoration(
+                  ctx,
                   labelText: ctx.l10n.supportAppealFieldLabel,
                   hintText: ctx.l10n.supportAppealFieldHint,
                 ),
@@ -235,8 +265,9 @@ class _SupportCenterScreenState extends ConsumerState<SupportCenterScreen> {
                 controller: subjectCtrl,
                 enabled: !submitting,
                 maxLength: 160,
-                decoration: InputDecoration(
-                  labelText: context.l10n.supportSubjectLabel,
+                decoration: _dialogFieldDecoration(
+                  ctx,
+                  labelText: ctx.l10n.supportSubjectLabel,
                 ),
               ),
               const SizedBox(height: AppSpacing.sm),
@@ -246,8 +277,9 @@ class _SupportCenterScreenState extends ConsumerState<SupportCenterScreen> {
                 minLines: 3,
                 maxLines: 6,
                 maxLength: 4000,
-                decoration: InputDecoration(
-                  labelText: context.l10n.supportBodyLabel,
+                decoration: _dialogFieldDecoration(
+                  ctx,
+                  labelText: ctx.l10n.supportBodyLabel,
                 ),
               ),
             ],
@@ -283,6 +315,7 @@ class _SupportCenterScreenState extends ConsumerState<SupportCenterScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l = context.l10n;
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
     final profile = ref.watch(authProvider).profile;
@@ -306,147 +339,131 @@ class _SupportCenterScreenState extends ConsumerState<SupportCenterScreen> {
         spamBlock?.reason ?? profile?.spamBlockReason;
     final int? appealTicketId = spamBlock?.appealTicketId;
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(context.l10n.supportCenterTitle),
-        actions: [
-          IconButton(
-            tooltip: context.l10n.supportChatWithBot,
-            icon: const Icon(Icons.chat_outlined),
-            onPressed: () => context.push('/chat/direct/support'),
-          ),
-          IconButton(
-            tooltip: context.l10n.supportRefresh,
-            icon: const Icon(Icons.refresh_rounded),
-            onPressed: () => unawaited(_reloadData()),
-          ),
-        ],
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _openNewTicketDialog,
-        icon: const Icon(Icons.add_rounded),
-        label: Text(context.l10n.supportNewTicket),
-      ),
-      body: loading
-          ? const Center(child: AppLoadingIndicator())
-          : RefreshIndicator(
-              onRefresh: () => _reloadData(silent: true),
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
-                children: [
-                  _buildSpamBlockCard(
-                    context,
-                    scheme,
-                    textTheme,
-                    isBlocked: effectiveBlocked,
-                    until: effectiveUntil,
-                    reason: effectiveReason,
-                    appealTicketId: appealTicketId,
-                  ),
-                  const SizedBox(height: 16),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          context.l10n.supportMyTickets(tickets.length),
-                          style: textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                      TextButton.icon(
-                        onPressed: () => context.push('/chat/direct/support'),
-                        icon: const Icon(Icons.smart_toy_outlined, size: 18),
-                        label: const Text('@Support'),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
-                    children: [
-                      FilterChip(
-                        label: Text(context.l10n.supportFilterAll),
-                        selected: _statusFilter == 'all',
-                        onSelected: (_) => setState(() => _statusFilter = 'all'),
-                      ),
-                      FilterChip(
-                        label: Text(context.l10n.supportFilterOpen),
-                        selected: _statusFilter == 'open',
-                        onSelected: (_) =>
-                            setState(() => _statusFilter = 'open'),
-                      ),
-                      FilterChip(
-                        label: Text(context.l10n.supportFilterClosed),
-                        selected: _statusFilter == 'closed',
-                        onSelected: (_) =>
-                            setState(() => _statusFilter = 'closed'),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  if (error != null)
-                    Container(
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        color: scheme.errorContainer.withValues(alpha: 0.45),
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: Text(
-                        context.l10n.supportLoadError(error),
-                        style: TextStyle(color: scheme.onErrorContainer),
-                      ),
-                    )
-                  else if (filteredTickets.isEmpty)
-                    Container(
-                      padding: const EdgeInsets.all(24),
-                      decoration: BoxDecoration(
-                        color: scheme.surfaceContainerHighest.withValues(
-                          alpha: 0.4,
-                        ),
-                        borderRadius: BorderRadius.circular(18),
-                      ),
-                      child: Column(
-                        children: [
-                          Icon(
-                            Icons.mark_chat_read_outlined,
-                            size: 36,
-                            color: scheme.onSurfaceVariant,
-                          ),
-                          const SizedBox(height: 10),
-                          Text(
-                            context.l10n.supportEmptyTitle,
-                            style: textTheme.titleSmall?.copyWith(
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            context.l10n.supportEmptyBody,
-                            textAlign: TextAlign.center,
-                            style: textTheme.bodySmall?.copyWith(
-                              color: scheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
-                      ),
-                    )
-                  else
-                    ...filteredTickets.map(
-                      (ticket) => _buildTicketTile(
-                        context,
-                        scheme,
-                        textTheme,
-                        ticket,
-                      ),
-                    ),
-                ],
-              ),
+    return SettingsShell(
+      title: l.supportCenterTitle,
+      onRefresh: () => _reloadData(silent: true),
+      actions: [
+        IconButton.filledTonal(
+          tooltip: l.supportChatWithBot,
+          icon: const Icon(Icons.chat_outlined),
+          onPressed: () {
+            HapticService.tap();
+            context.push('/chat/direct/support');
+          },
+        ),
+        const SizedBox(width: AppSpacing.xs),
+        IconButton.filledTonal(
+          tooltip: l.supportRefresh,
+          icon: const Icon(Icons.refresh_rounded),
+          onPressed: () {
+            HapticService.tap();
+            unawaited(_reloadData());
+          },
+        ),
+        const SizedBox(width: AppSpacing.xs),
+        IconButton.filledTonal(
+          tooltip: l.supportNewTicket,
+          icon: const Icon(Icons.add_rounded),
+          onPressed: _openNewTicketDialog,
+        ),
+        const SizedBox(width: AppSpacing.xs),
+      ],
+      hero: loading
+          ? null
+          : _buildSpamBlockHero(
+              context,
+              scheme,
+              textTheme,
+              isBlocked: effectiveBlocked,
+              until: effectiveUntil,
+              reason: effectiveReason,
+              appealTicketId: appealTicketId,
             ),
+      children: [
+        if (loading)
+          const SettingsSection(children: [SettingsSkeleton(rows: 4)])
+        else if (error != null)
+          SettingsErrorSection(
+            title: l.commonError,
+            message: l.supportLoadError(error),
+            onRetry: () => unawaited(_reloadData()),
+          )
+        else ...[
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    l.supportMyTickets(tickets.length),
+                    style: textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: scheme.onSurface,
+                    ),
+                  ),
+                ),
+                FilledButton.tonalIcon(
+                  onPressed: _openNewTicketDialog,
+                  icon: const Icon(Icons.add_rounded, size: 18),
+                  label: Text(l.supportNewTicket),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Wrap(
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.xs,
+            children: [
+              FilterChip(
+                label: Text(l.supportFilterAll),
+                selected: _statusFilter == 'all',
+                onSelected: (_) {
+                  HapticService.selection();
+                  setState(() => _statusFilter = 'all');
+                },
+              ),
+              FilterChip(
+                label: Text(l.supportFilterOpen),
+                selected: _statusFilter == 'open',
+                onSelected: (_) {
+                  HapticService.selection();
+                  setState(() => _statusFilter = 'open');
+                },
+              ),
+              FilterChip(
+                label: Text(l.supportFilterClosed),
+                selected: _statusFilter == 'closed',
+                onSelected: (_) {
+                  HapticService.selection();
+                  setState(() => _statusFilter = 'closed');
+                },
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          if (filteredTickets.isEmpty)
+            EmptyStateWidget(
+              icon: Icons.mark_chat_read_outlined,
+              title: l.supportEmptyTitle,
+              subtitle: l.supportEmptyBody,
+              actionLabel: l.supportNewTicket,
+              onAction: _openNewTicketDialog,
+            )
+          else
+            SettingsSection(
+              animateEntrance: false,
+              children: [
+                for (final ticket in filteredTickets)
+                  _buildTicketRow(context, scheme, textTheme, ticket),
+              ],
+            ),
+        ],
+      ],
     );
   }
 
-  Widget _buildSpamBlockCard(
+  Widget _buildSpamBlockHero(
     BuildContext context,
     ColorScheme scheme,
     TextTheme textTheme, {
@@ -455,106 +472,102 @@ class _SupportCenterScreenState extends ConsumerState<SupportCenterScreen> {
     required String? reason,
     required int? appealTicketId,
   }) {
-    final bgColor = isBlocked
-        ? scheme.errorContainer.withValues(alpha: 0.55)
-        : scheme.primaryContainer.withValues(alpha: 0.35);
-    final borderColor = isBlocked
-        ? scheme.error.withValues(alpha: 0.35)
-        : scheme.primary.withValues(alpha: 0.25);
-    final icon = isBlocked ? Icons.gpp_maybe_rounded : Icons.verified_user_rounded;
-    final iconColor = isBlocked ? scheme.error : scheme.primary;
+    final l = context.l10n;
+    final Color iconBg =
+        isBlocked ? scheme.errorContainer : scheme.primaryContainer;
+    final Color iconFg =
+        isBlocked ? scheme.onErrorContainer : scheme.onPrimaryContainer;
+    final IconData icon =
+        isBlocked ? Icons.gpp_maybe_rounded : Icons.verified_user_rounded;
 
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: bgColor,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: borderColor),
-      ),
+    return SettingsHeroCard(
+      color: isBlocked ? scheme.errorContainer.withValues(alpha: 0.35) : null,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(icon, color: iconColor, size: 26),
-              const SizedBox(width: 10),
+              DecoratedBox(
+                decoration: ShapeDecoration(
+                  color: iconBg,
+                  shape: AppRadii.superellipse(AppRadii.of(context).md),
+                ),
+                child: SizedBox.square(
+                  dimension: AppHeights.sm,
+                  child: Icon(icon, color: iconFg, size: 22),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.md),
               Expanded(
                 child: Text(
-                  isBlocked
-                      ? context.l10n.supportBlockedTitle
-                      : context.l10n.supportNotBlockedTitle,
+                  isBlocked ? l.supportBlockedTitle : l.supportNotBlockedTitle,
                   style: textTheme.titleSmall?.copyWith(
                     fontWeight: FontWeight.w700,
+                    color: scheme.onSurface,
                   ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: AppSpacing.md),
           if (!isBlocked)
             Text(
-              context.l10n.supportNotBlockedBody,
+              l.supportNotBlockedBody,
               style: textTheme.bodySmall?.copyWith(
                 color: scheme.onSurfaceVariant,
               ),
             )
           else ...[
             Text(
-              context.l10n.supportBlockReason(
-                reason ?? context.l10n.supportDefaultBlockReason,
-              ),
-              style: textTheme.bodyMedium,
+              l.supportBlockReason(reason ?? l.supportDefaultBlockReason),
+              style: textTheme.bodyMedium?.copyWith(color: scheme.onSurface),
             ),
             if (until != null) ...[
-              const SizedBox(height: 4),
+              const SizedBox(height: AppSpacing.xs),
               Text(
-                context.l10n.supportBlockUntil(_formatDate(until)),
+                l.supportBlockUntil(_formatDate(until)),
                 style: textTheme.bodySmall?.copyWith(
                   color: scheme.onSurfaceVariant,
                 ),
               ),
             ],
-            const SizedBox(height: 6),
+            const SizedBox(height: AppSpacing.sm),
             Text(
-              context.l10n.supportBlockedSupportNote,
+              l.supportBlockedSupportNote,
               style: textTheme.bodySmall?.copyWith(
                 color: scheme.onSurfaceVariant,
               ),
             ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                if (appealTicketId != null)
-                  FilledButton.tonalIcon(
-                    onPressed: () async {
-                      await context.push('/support/$appealTicketId');
-                      await _reloadData(silent: true);
-                    },
-                    icon: const Icon(Icons.forum_outlined, size: 18),
-                    label: Text(
-                      context.l10n.supportOpenAppeal(appealTicketId),
-                    ),
-                  )
-                else
-                  FilledButton.icon(
-                    onPressed: _openAppealDialog,
-                    icon: const Icon(Icons.gavel_rounded, size: 18),
-                    label: Text(context.l10n.supportSubmitAppeal),
-                  ),
-              ],
-            ),
+            const SizedBox(height: AppSpacing.md),
+            if (appealTicketId != null)
+              FilledButton.tonalIcon(
+                onPressed: () async {
+                  await context.push('/support/$appealTicketId');
+                  await _reloadData(silent: true);
+                },
+                icon: const Icon(Icons.forum_outlined, size: 18),
+                label: Text(l.supportOpenAppeal(appealTicketId)),
+              )
+            else
+              FilledButton.icon(
+                onPressed: _openAppealDialog,
+                icon: const Icon(Icons.gavel_rounded, size: 18),
+                label: Text(l.supportSubmitAppeal),
+              ),
           ],
         ],
       ),
     );
   }
 
-  Widget _buildTicketTile(
+  Widget _buildTicketRow(
     BuildContext context,
     ColorScheme scheme,
     TextTheme textTheme,
     SupportTicket ticket,
   ) {
+    final l = context.l10n;
+    final SettingsGroupScope? group = SettingsGroupScope.maybeOf(context);
     final preview = (ticket.lastPreview?.trim().isNotEmpty == true)
         ? ticket.lastPreview!.trim()
         : ticket.body.trim();
@@ -562,108 +575,108 @@ class _SupportCenterScreenState extends ConsumerState<SupportCenterScreen> {
       ticket.lastMessageAt ?? ticket.updatedAt ?? ticket.createdAt,
     );
 
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(18),
-        onTap: () async {
-          HapticService.tap();
-          await context.push('/support/${ticket.id}');
-          await _reloadData(silent: true);
-        },
-        child: Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: scheme.surfaceContainerLow,
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(
-              color: ticket.unreadByUser > 0
-                  ? scheme.primary.withValues(alpha: 0.45)
-                  : scheme.outlineVariant.withValues(alpha: 0.4),
-            ),
-          ),
+    return InkWell(
+      customBorder: group != null
+          ? RoundedSuperellipseBorder(borderRadius: group.borderRadius)
+          : null,
+      onTap: () async {
+        HapticService.tap();
+        await context.push('/support/${ticket.id}');
+        await _reloadData(silent: true);
+      },
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: AppHeights.xl),
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.lg),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
                 children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 3,
-                    ),
-                    decoration: BoxDecoration(
+                  DecoratedBox(
+                    decoration: ShapeDecoration(
                       color: ticket.isSpamAppeal
                           ? scheme.errorContainer
                           : scheme.secondaryContainer,
-                      borderRadius: BorderRadius.circular(8),
+                      shape: AppRadii.smSuperellipse(),
                     ),
-                    child: Text(
-                      '#${ticket.id} · ${_categoryLabel(ticket)}',
-                      style: textTheme.labelSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        color: ticket.isSpamAppeal
-                            ? scheme.onErrorContainer
-                            : scheme.onSecondaryContainer,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.sm,
+                        vertical: 3,
+                      ),
+                      child: Text(
+                        '#${ticket.id} · ${_categoryLabel(ticket)}',
+                        style: textTheme.labelSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                          color: ticket.isSpamAppeal
+                              ? scheme.onErrorContainer
+                              : scheme.onSecondaryContainer,
+                        ),
                       ),
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 3,
-                    ),
-                    decoration: BoxDecoration(
+                  const SizedBox(width: AppSpacing.sm),
+                  DecoratedBox(
+                    decoration: ShapeDecoration(
                       color: ticket.isClosed
                           ? scheme.surfaceContainerHighest
                           : scheme.primaryContainer,
-                      borderRadius: BorderRadius.circular(8),
+                      shape: const StadiumBorder(),
                     ),
-                    child: Text(
-                      ticket.isClosed
-                          ? context.l10n.supportStatusClosed
-                          : context.l10n.supportStatusOpen,
-                      style: textTheme.labelSmall?.copyWith(
-                        fontWeight: FontWeight.w600,
-                        color: ticket.isClosed
-                            ? scheme.onSurfaceVariant
-                            : scheme.onPrimaryContainer,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.sm,
+                        vertical: 3,
+                      ),
+                      child: Text(
+                        ticket.isClosed
+                            ? l.supportStatusClosed
+                            : l.supportStatusOpen,
+                        style: textTheme.labelSmall?.copyWith(
+                          fontWeight: FontWeight.w600,
+                          color: ticket.isClosed
+                              ? scheme.onSurfaceVariant
+                              : scheme.onPrimaryContainer,
+                        ),
                       ),
                     ),
                   ),
                   const Spacer(),
                   if (ticket.unreadByUser > 0)
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 7,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
+                    DecoratedBox(
+                      decoration: ShapeDecoration(
                         color: scheme.primary,
-                        borderRadius: BorderRadius.circular(999),
+                        shape: const StadiumBorder(),
                       ),
-                      child: Text(
-                        '+${ticket.unreadByUser}',
-                        style: textTheme.labelSmall?.copyWith(
-                          color: scheme.onPrimary,
-                          fontWeight: FontWeight.w700,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.sm,
+                          vertical: 2,
+                        ),
+                        child: Text(
+                          '+${ticket.unreadByUser}',
+                          style: textTheme.labelSmall?.copyWith(
+                            color: scheme.onPrimary,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                       ),
                     ),
                 ],
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: AppSpacing.sm),
               Text(
                 ticket.subject,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: textTheme.titleSmall?.copyWith(
                   fontWeight: FontWeight.w700,
+                  color: scheme.onSurface,
                 ),
               ),
               if (preview.isNotEmpty) ...[
-                const SizedBox(height: 4),
+                const SizedBox(height: AppSpacing.xs),
                 Text(
                   preview,
                   maxLines: 2,
@@ -673,7 +686,7 @@ class _SupportCenterScreenState extends ConsumerState<SupportCenterScreen> {
                   ),
                 ),
               ],
-              const SizedBox(height: 8),
+              const SizedBox(height: AppSpacing.sm),
               Row(
                 children: [
                   Icon(
@@ -681,7 +694,7 @@ class _SupportCenterScreenState extends ConsumerState<SupportCenterScreen> {
                     size: 14,
                     color: scheme.onSurfaceVariant,
                   ),
-                  const SizedBox(width: 4),
+                  const SizedBox(width: AppSpacing.xs),
                   Text(
                     '${ticket.messageCount}',
                     style: textTheme.labelSmall?.copyWith(

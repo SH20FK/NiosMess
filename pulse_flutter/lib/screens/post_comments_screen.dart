@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:pulse_flutter/widgets/app_refresh_indicator.dart';
 import 'package:pulse_flutter/widgets/chat/custom_emoji_text.dart';
 import 'package:pulse_flutter/widgets/feed_poll_card.dart';
@@ -286,8 +287,18 @@ class _PostCommentsScreenState extends ConsumerState<PostCommentsScreen> {
         },
         child: child!,
       ),
-      child: Scaffold(
-        appBar: AppBar(
+      child: AnnotatedRegion<SystemUiOverlayStyle>(
+        value: (Theme.of(context).brightness == Brightness.dark
+                ? SystemUiOverlayStyle.light
+                : SystemUiOverlayStyle.dark)
+            .copyWith(statusBarColor: Colors.transparent),
+        child: Scaffold(
+          appBar: AppBar(
+            systemOverlayStyle:
+                (Theme.of(context).brightness == Brightness.dark
+                        ? SystemUiOverlayStyle.light
+                        : SystemUiOverlayStyle.dark)
+                    .copyWith(statusBarColor: Colors.transparent),
           leading: IconButton(
             tooltip: context.l10n.commonBack,
             icon: const CommentIcon('back'),
@@ -307,295 +318,353 @@ class _PostCommentsScreenState extends ConsumerState<PostCommentsScreen> {
               ),
           ],
         ),
-        body: Column(
-          children: [
-            if (postData != null) _PinnedPostHeader(data: postData),
-            Expanded(
-              child: commentsAsync.when(
-                loading: () => const Center(child: AppLoadingIndicator()),
-                error: (error, _) => Center(
-                  child: TextButton(
-                    onPressed: () => _notifier.refresh(),
-                    child: Text(context.l10n.commonRetry),
-                  ),
-                ),
-                data: (comments) {
-                  final rows = buildCommentThread(
-                    comments,
-                    collapsed: _collapsed,
-                  );
-                  final byId = {
-                    for (final comment in comments) comment.id: comment,
-                  };
-                  final rowIndexes = <int, int>{
-                    for (var i = 0; i < rows.length; i++)
-                      rows[i].message.id: i,
-                  };
-                  return AppRefreshIndicator(
-                    onRefresh: () => _notifier.refresh(),
-                    child: ListView.builder(
-                      controller: _scroll,
-                      physics: const AlwaysScrollableScrollPhysics(),
-                      padding: const EdgeInsets.only(top: 8, bottom: 24),
-                      addRepaintBoundaries: false,
-                      findChildIndexCallback: (Key key) {
-                        if (key is ValueKey<int>) {
-                          return rowIndexes[key.value];
-                        }
-                        return null;
-                      },
-                      itemCount: rows.length + 1,
-                      itemBuilder: (context, index) {
-                        if (index == rows.length) {
-                          if (_notifier.hasMore) {
-                            return Center(
-                              child: TextButton(
-                                onPressed: () =>
-                                    _perform(() => _notifier.loadMore()),
-                                child: Text(context.l10n.auditCommentLoadMore),
+        body: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 760),
+            child: Column(
+              children: [
+                Expanded(
+                  child: commentsAsync.when(
+                    loading: () => postData == null
+                        ? const Center(child: AppLoadingIndicator())
+                        : ListView(
+                            padding: const EdgeInsets.only(top: 8, bottom: 24),
+                            children: [
+                              _PinnedPostHeader(data: postData),
+                              const Padding(
+                                padding: EdgeInsets.symmetric(vertical: 48),
+                                child: Center(child: AppLoadingIndicator()),
                               ),
-                            );
-                          }
-                          if (rows.isEmpty) {
-                            return Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 24,
-                                vertical: 44,
-                              ),
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: <Widget>[
-                                  DecoratedBox(
-                                    decoration: ShapeDecoration(
-                                      color: scheme.surfaceContainerHigh,
-                                      shape: AppRadii.superellipse(18),
-                                    ),
-                                    child: SizedBox.square(
-                                      dimension: 52,
-                                      child: Icon(
-                                        Icons.forum_outlined,
-                                        size: 24,
-                                        color: scheme.onSurfaceVariant,
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(height: 12),
-                                  Text(
-                                    context.l10n.commentsEmpty,
-                                    textAlign: TextAlign.center,
-                                    style: textTheme.bodyMedium?.copyWith(
-                                      color: scheme.onSurfaceVariant,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            );
-                          }
-                          return const SizedBox.shrink();
-                        }
-                        final row = rows[index];
-                        final comment = row.message;
-                        return RepaintBoundary(
-                          key: ValueKey<int>(comment.id),
-                          child: CommentItem(
-                            comment: comment,
-                          depth: row.depth,
-                          continueParentLine:
-                              index + 1 < rows.length &&
-                              rows[index + 1].depth >= row.depth,
-                          parent: byId[comment.replyToId],
-                          isMine: comment.senderId == auth.session?.userId,
-                          isPostAuthor: comment.senderId == postAuthorId,
-                          replyCount: row.descendants,
-                          collapsed: _collapsed.contains(comment.id),
-                          onToggleReplies: () => setState(() {
-                            if (!_collapsed.remove(comment.id)) {
-                              _collapsed.add(comment.id);
-                            }
-                          }),
-                          onReply: () {
-                            setState(() {
-                              _reply = comment;
-                              _editing = null;
-                            });
-                            _inputFocus.requestFocus();
-                          },
-                          onEdit: () {
-                            setState(() {
-                              _editing = comment;
-                              _reply = null;
-                            });
-                            _inputController.text = comment.content;
-                            _inputFocus.requestFocus();
-                          },
-                          onDelete: () => _delete(comment),
-                          qualityReported: _qualityReported.contains(
-                            comment.id,
+                            ],
                           ),
-                          onQualityReport:
-                              comment.systemEvent?['is_niosai_reply'] == true ||
-                                  comment.senderUsername == 'nios_ai'
-                              ? () => _reportQuality(comment)
-                              : null,
-                          onReact: (reaction) => _perform(
-                            () => _notifier.react(comment.id, reaction),
-                          ),
-                          onAuthorTap: () {
-                            if (comment.senderUsername.isNotEmpty) {
-                              context.push(
-                                '/profile/${comment.senderUsername}',
-                              );
-                            }
-                          },
-                          ),
-                        );
-                      },
-                    ),
-                  );
-                },
-              ),
-            ),
-            RepaintBoundary(
-              child: SafeArea(
-                top: false,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
-                  child: DecoratedBox(
-                    decoration: ShapeDecoration(
-                      color: scheme.surfaceContainerHigh,
-                      shape: AppRadii.superellipse(26),
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 6, 8, 6),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: <Widget>[
-                          if (_reply != null || _editing != null)
-                            Padding(
-                              padding: const EdgeInsets.only(bottom: 4),
-                              child: DecoratedBox(
-                                decoration: ShapeDecoration(
-                                  color: scheme.primaryContainer.withValues(
-                                    alpha: 0.65,
-                                  ),
-                                  shape: AppRadii.superellipse(14),
-                                ),
-                                child: Padding(
-                                  padding: const EdgeInsets.fromLTRB(
-                                    10,
-                                    4,
-                                    4,
-                                    4,
-                                  ),
-                                  child: Row(
-                                    children: <Widget>[
-                                      Icon(
-                                        _editing != null
-                                            ? Icons.edit_rounded
-                                            : Icons.reply_rounded,
-                                        size: 16,
-                                        color: scheme.onPrimaryContainer,
-                                      ),
-                                      const SizedBox(width: 8),
-                                      Expanded(
-                                        child: Text(
-                                          _editing != null
-                                              ? context.l10n.auditCommentEditing
-                                              : context.l10n.auditCommentReply(
-                                                  _reply!.senderDisplayName,
-                                                ),
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: textTheme.labelMedium
-                                              ?.copyWith(
-                                                color:
-                                                    scheme.onPrimaryContainer,
-                                                fontWeight: FontWeight.w700,
-                                              ),
-                                        ),
-                                      ),
-                                      IconButton(
-                                        tooltip: context.l10n.commonCancel,
-                                        visualDensity: VisualDensity.compact,
-                                        icon: const CommentIcon(
-                                          'close',
-                                          size: 16,
-                                        ),
-                                        onPressed: _busy
-                                            ? null
-                                            : () => setState(() {
-                                                if (_editing != null) {
-                                                  _inputController.clear();
-                                                }
-                                                _editing = null;
-                                                _reply = null;
-                                              }),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
+                    error: (error, _) => postData == null
+                        ? Center(
+                            child: TextButton(
+                              onPressed: () => _notifier.refresh(),
+                              child: Text(context.l10n.commonRetry),
                             ),
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.end,
-                            children: <Widget>[
-                              Expanded(
-                                child: TextField(
-                                  controller: _inputController,
-                                  focusNode: _inputFocus,
-                                  enabled: !_busy,
-                                  minLines: 1,
-                                  maxLines: 6,
-                                  inputFormatters: [
-                                    CustomEmojiLengthFormatter(10000),
-                                  ],
-                                  textCapitalization:
-                                      TextCapitalization.sentences,
-                                  decoration: InputDecoration(
-                                    hintText: context.l10n.auditCommentHint,
-                                    counterText: '',
-                                    border: InputBorder.none,
-                                    isDense: true,
-                                    contentPadding: const EdgeInsets.symmetric(
-                                      vertical: 10,
-                                    ),
-                                  ),
+                          )
+                        : ListView(
+                            padding: const EdgeInsets.only(top: 8, bottom: 24),
+                            children: [
+                              _PinnedPostHeader(data: postData),
+                              Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 48,
                                 ),
-                              ),
-                              CustomEmojiComposerButton(
-                                controller: _inputController,
-                              ),
-                              const SizedBox(width: 4),
-                              ListenableBuilder(
-                                listenable: _inputController,
-                                builder: (context, _) => IconButton.filled(
-                                  tooltip: _editing == null
-                                      ? context.l10n.auditCommentSend
-                                      : context.l10n.commonSave,
-                                  onPressed:
-                                      _busy ||
-                                          _inputController.text.trim().isEmpty
-                                      ? null
-                                      : _send,
-                                  icon: _busy
-                                      ? const AppLoadingIndicator(size: 20)
-                                      : CommentIcon(
-                                          'send',
-                                          color: scheme.onPrimary,
-                                        ),
+                                child: Center(
+                                  child: TextButton(
+                                    onPressed: () => _notifier.refresh(),
+                                    child: Text(context.l10n.commonRetry),
+                                  ),
                                 ),
                               ),
                             ],
                           ),
-                        ],
+                    data: (comments) {
+                      final rows = buildCommentThread(
+                        comments,
+                        collapsed: _collapsed,
+                      );
+                      final byId = {
+                        for (final comment in comments) comment.id: comment,
+                      };
+                      final int headerOffset = postData != null ? 1 : 0;
+                      final rowIndexes = <int, int>{
+                        for (var i = 0; i < rows.length; i++)
+                          rows[i].message.id: i + headerOffset,
+                      };
+                      return AppRefreshIndicator(
+                        onRefresh: () => _notifier.refresh(),
+                        child: ListView.builder(
+                          controller: _scroll,
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          padding: const EdgeInsets.only(top: 8, bottom: 24),
+                          addRepaintBoundaries: false,
+                          findChildIndexCallback: (Key key) {
+                            if (key is ValueKey<int>) {
+                              return rowIndexes[key.value];
+                            }
+                            return null;
+                          },
+                          itemCount: headerOffset + rows.length + 1,
+                          itemBuilder: (context, index) {
+                            if (postData != null && index == 0) {
+                              return _PinnedPostHeader(data: postData);
+                            }
+                            final int rowIndex = index - headerOffset;
+                            if (rowIndex == rows.length) {
+                              if (_notifier.hasMore) {
+                                return Center(
+                                  child: TextButton(
+                                    onPressed: () =>
+                                        _perform(() => _notifier.loadMore()),
+                                    child: Text(
+                                      context.l10n.auditCommentLoadMore,
+                                    ),
+                                  ),
+                                );
+                              }
+                              if (rows.isEmpty) {
+                                return Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 24,
+                                    vertical: 44,
+                                  ),
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: <Widget>[
+                                      DecoratedBox(
+                                        decoration: ShapeDecoration(
+                                          color: scheme.surfaceContainerHigh,
+                                          shape: AppRadii.superellipse(18),
+                                        ),
+                                        child: SizedBox.square(
+                                          dimension: 52,
+                                          child: Icon(
+                                            Icons.forum_outlined,
+                                            size: 24,
+                                            color: scheme.onSurfaceVariant,
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(height: 12),
+                                      Text(
+                                        context.l10n.commentsEmpty,
+                                        textAlign: TextAlign.center,
+                                        style: textTheme.bodyMedium?.copyWith(
+                                          color: scheme.onSurfaceVariant,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                );
+                              }
+                              return const SizedBox.shrink();
+                            }
+                            final row = rows[rowIndex];
+                            final comment = row.message;
+                            return RepaintBoundary(
+                              key: ValueKey<int>(comment.id),
+                              child: CommentItem(
+                                comment: comment,
+                                depth: row.depth,
+                                continueParentLine:
+                                    rowIndex + 1 < rows.length &&
+                                    rows[rowIndex + 1].depth >= row.depth,
+                                parent: byId[comment.replyToId],
+                                isMine:
+                                    comment.senderId == auth.session?.userId,
+                                isPostAuthor: comment.senderId == postAuthorId,
+                                replyCount: row.descendants,
+                                collapsed: _collapsed.contains(comment.id),
+                                onToggleReplies: () => setState(() {
+                                  if (!_collapsed.remove(comment.id)) {
+                                    _collapsed.add(comment.id);
+                                  }
+                                }),
+                                onReply: () {
+                                  setState(() {
+                                    _reply = comment;
+                                    _editing = null;
+                                  });
+                                  _inputFocus.requestFocus();
+                                },
+                                onEdit: () {
+                                  setState(() {
+                                    _editing = comment;
+                                    _reply = null;
+                                  });
+                                  _inputController.text = comment.content;
+                                  _inputFocus.requestFocus();
+                                },
+                                onDelete: () => _delete(comment),
+                                qualityReported: _qualityReported.contains(
+                                  comment.id,
+                                ),
+                                onQualityReport:
+                                    comment.systemEvent?['is_niosai_reply'] ==
+                                            true ||
+                                        comment.senderUsername == 'nios_ai'
+                                    ? () => _reportQuality(comment)
+                                    : null,
+                                onReact: (reaction) => _perform(
+                                  () => _notifier.react(comment.id, reaction),
+                                ),
+                                onAuthorTap: () {
+                                  if (comment.senderUsername.isNotEmpty) {
+                                    context.push(
+                                      '/profile/${comment.senderUsername}',
+                                    );
+                                  }
+                                },
+                              ),
+                            );
+                          },
+                        ),
+                      );
+                    },
+                  ),
+                ),
+                RepaintBoundary(
+                  child: SafeArea(
+                    top: false,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
+                      child: Material(
+                        color: scheme.surfaceContainerHigh,
+                        shape: AppRadii.superellipse(26),
+                        clipBehavior: Clip.antiAlias,
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 6, 8, 6),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: <Widget>[
+                              if (_reply != null || _editing != null)
+                                Padding(
+                                  padding: const EdgeInsets.only(bottom: 4),
+                                  child: Material(
+                                    color: scheme.primaryContainer.withValues(
+                                      alpha: 0.65,
+                                    ),
+                                    shape: AppRadii.superellipse(14),
+                                    clipBehavior: Clip.antiAlias,
+                                    child: Padding(
+                                      padding: const EdgeInsets.fromLTRB(
+                                        10,
+                                        4,
+                                        4,
+                                        4,
+                                      ),
+                                      child: Row(
+                                        children: <Widget>[
+                                          Icon(
+                                            _editing != null
+                                                ? Icons.edit_rounded
+                                                : Icons.reply_rounded,
+                                            size: 16,
+                                            color: scheme.onPrimaryContainer,
+                                          ),
+                                          const SizedBox(width: 8),
+                                          Expanded(
+                                            child: Text(
+                                              _editing != null
+                                                  ? context
+                                                        .l10n
+                                                        .auditCommentEditing
+                                                  : context.l10n
+                                                        .auditCommentReply(
+                                                          _reply!
+                                                              .senderDisplayName,
+                                                        ),
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: textTheme.labelMedium
+                                                  ?.copyWith(
+                                                    color: scheme
+                                                        .onPrimaryContainer,
+                                                    fontWeight: FontWeight.w700,
+                                                  ),
+                                            ),
+                                          ),
+                                          IconButton(
+                                            tooltip: context.l10n.commonCancel,
+                                            visualDensity:
+                                                VisualDensity.compact,
+                                            icon: const CommentIcon(
+                                              'close',
+                                              size: 16,
+                                            ),
+                                            onPressed: _busy
+                                                ? null
+                                                : () => setState(() {
+                                                    if (_editing != null) {
+                                                      _inputController.clear();
+                                                    }
+                                                    _editing = null;
+                                                    _reply = null;
+                                                  }),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              Row(
+                                crossAxisAlignment: CrossAxisAlignment.end,
+                                children: <Widget>[
+                                  Expanded(
+                                    child: TextField(
+                                      controller: _inputController,
+                                      focusNode: _inputFocus,
+                                      enabled: !_busy,
+                                      minLines: 1,
+                                      maxLines: 6,
+                                      inputFormatters: [
+                                        CustomEmojiLengthFormatter(10000),
+                                      ],
+                                      textCapitalization:
+                                          TextCapitalization.sentences,
+                                      decoration: InputDecoration(
+                                        hintText: context.l10n.auditCommentHint,
+                                        counterText: '',
+                                        border: InputBorder.none,
+                                        isDense: true,
+                                        contentPadding:
+                                            const EdgeInsets.symmetric(
+                                              vertical: 10,
+                                            ),
+                                      ),
+                                    ),
+                                  ),
+                                  CustomEmojiComposerButton(
+                                    controller: _inputController,
+                                  ),
+                                  const SizedBox(width: 4),
+                                  ListenableBuilder(
+                                    listenable: _inputController,
+                                    builder: (context, _) {
+                                      final bool canSend =
+                                          !_busy &&
+                                          _inputController.text
+                                              .trim()
+                                              .isNotEmpty;
+                                      return IconButton.filled(
+                                        tooltip: _editing == null
+                                            ? context.l10n.auditCommentSend
+                                            : context.l10n.commonSave,
+                                        onPressed: canSend ? _send : null,
+                                        icon: _busy
+                                            ? const AppLoadingIndicator(
+                                                size: 20,
+                                              )
+                                            : CommentIcon(
+                                                'send',
+                                                color: canSend
+                                                    ? scheme.onPrimary
+                                                    : scheme.onSurface
+                                                          .withValues(
+                                                            alpha: 0.38,
+                                                          ),
+                                              ),
+                                      );
+                                    },
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
                     ),
                   ),
                 ),
-              ),
+              ],
             ),
-          ],
+          ),
         ),
+      ),
       ),
     );
   }
@@ -687,24 +756,16 @@ class _PinnedPostHeader extends StatelessWidget {
                     const SizedBox(height: 8),
                     ExpansionTile(
                       tilePadding: EdgeInsets.zero,
+                      shape: const Border(),
+                      collapsedShape: const Border(),
                       title: CustomEmojiText(
                         data.poll!['title'] as String? ?? '',
                       ),
-                      subtitle: Text(
-                        data.poll!['kind'] == 'quiz'
-                            ? context.l10n.auditPostQuiz
-                            : context.l10n.auditPostPoll,
-                      ),
                       children: [
-                        ConstrainedBox(
-                          constraints: const BoxConstraints(maxHeight: 240),
-                          child: SingleChildScrollView(
-                            child: FeedPollCard(
-                              postId: data.postId,
-                              poll: data.poll!,
-                              showTitle: false,
-                            ),
-                          ),
+                        FeedPollCard(
+                          postId: data.postId,
+                          poll: data.poll!,
+                          showTitle: false,
                         ),
                       ],
                     ),

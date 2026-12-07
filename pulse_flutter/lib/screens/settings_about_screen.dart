@@ -3,7 +3,6 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:share_plus/share_plus.dart';
@@ -17,6 +16,7 @@ import 'package:pulse_flutter/core/services/app_url_launcher.dart';
 import 'package:pulse_flutter/core/utils/app_toast.dart';
 import 'package:pulse_flutter/core/utils/haptic_service.dart';
 import 'package:pulse_flutter/features/settings/presentation/settings_row.dart';
+import 'package:pulse_flutter/screens/settings_licenses_screen.dart';
 import 'package:pulse_flutter/services/update/app_update_service.dart';
 import 'package:pulse_flutter/widgets/about/morphing_brand_mark.dart';
 import 'package:pulse_flutter/widgets/alpha_test_dialog.dart';
@@ -264,11 +264,12 @@ class _SettingsAboutScreenState extends ConsumerState<SettingsAboutScreen> {
               title: l.aboutShareAction,
               onTap: _shareApp,
             ),
-            SettingsListItem.nav(
-              icon: Icons.science_outlined,
-              title: l.aboutAlphaTestAction,
-              onTap: () => AlphaTestDialog.show(context),
-            ),
+            if (BuildInfo.buildChannel.toLowerCase() != 'stable')
+              SettingsListItem.nav(
+                icon: Icons.science_outlined,
+                title: l.aboutAlphaTestAction,
+                onTap: () => AlphaTestDialog.show(context),
+              ),
             if (!kIsWeb)
               SettingsListItem.nav(
                 icon: Icons.memory_rounded,
@@ -433,7 +434,9 @@ class _SettingsAboutScreenState extends ConsumerState<SettingsAboutScreen> {
               if (release == null)
                 Text(l.aboutUpToDate)
               else
-                AboutChangelogExpander(changes: release.changes),
+                AboutChangelogExpander(
+                  changes: _sanitizeChangelogLines(release.changes),
+                ),
             ],
           ),
         ),
@@ -468,23 +471,19 @@ class _SettingsAboutScreenState extends ConsumerState<SettingsAboutScreen> {
           icon: Icons.receipt_long_outlined,
           title: l.aboutThirdPartyLicensesTitle,
           subtitle: l.aboutThirdPartyLicensesSubtitle,
-          onTap: () => showLicensePage(
-            context: context,
-            applicationName: l.appName,
-            applicationVersion: BuildInfo.fullVersion,
-            applicationIcon: Padding(
-              padding: const EdgeInsets.all(AppSpacing.md),
-              child: SvgPicture.asset(
-                'assets/svg/niosmess_logo_tintable.svg',
-                width: 52,
-                height: 52,
-              ),
+          onTap: () => Navigator.of(context).push<void>(
+            MaterialPageRoute<void>(
+              builder: (_) => const SettingsLicensesScreen(),
             ),
           ),
         ),
       ],
     );
   }
+
+  List<String> _sanitizeChangelogLines(List<String> lines) => lines
+      .map((String line) => line.replaceAll('`', '').replaceAll('**', ''))
+      .toList(growable: false);
 }
 
 /// The three tabs of the page as one equal-width group.
@@ -524,9 +523,9 @@ class _AboutTabBar extends StatelessWidget {
                   onTap: () => onSelected(index),
                   borderRadius: AppRadii.of(context).fullRadius,
                   child: AnimatedContainer(
-                    duration: context.motionDuration(M3Durations.spatialFast),
-                    curve: M3SpringCurves.spatialFast,
-                    constraints: const BoxConstraints(minHeight: 44),
+                    duration: context.motionDuration(M3Durations.effectsFast),
+                    curve: M3SpringCurves.effectsFast,
+                    constraints: const BoxConstraints(minHeight: 48),
                     padding: const EdgeInsets.symmetric(
                       horizontal: AppSpacing.xs,
                       vertical: AppSpacing.sm,

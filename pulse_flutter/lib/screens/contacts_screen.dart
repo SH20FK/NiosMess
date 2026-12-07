@@ -116,6 +116,8 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
     return result;
   }
 
+  int _favoriteKey(ApiChatSummary chat) => chat.partnerUserId ?? chat.id;
+
   Future<void> _openDirectChat(String username) async {
     final String normalized = username.trim();
     if (normalized.isEmpty) return;
@@ -125,10 +127,11 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
       final result = await ref
           .read(chatRepositoryProvider)
           .openDirectChatByUsername(normalized);
+      if (!mounted) return;
       if (result == null || result.chatId <= 0) {
         throw ApiException(
           statusCode: 0,
-          message: 'Could not open direct chat',
+          message: context.l10n.contactsCouldNotOpenChat,
         );
       }
       await ref.read(chatsProvider.notifier).refresh();
@@ -147,6 +150,9 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
     final TextTheme textTheme = Theme.of(context).textTheme;
     final bool hasUsername =
         chat.username != null && chat.username!.isNotEmpty;
+    final bool isBot = BotDetector.isBot(chat.username);
+    final int favKey = _favoriteKey(chat);
+    final bool haptics = ref.read(uiSettingsProvider).haptics;
 
     Widget buildSheetBentoTile({
       required IconData icon,
@@ -155,37 +161,34 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
       required Color fg,
       required VoidCallback onTap,
     }) {
-      return Expanded(
-        child: Material(
-          color: bg,
-          shape: AppRadii.superellipse(18),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: onTap,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 68),
-              child: Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: <Widget>[
-                    Icon(icon, size: 21, color: fg),
-                    const SizedBox(height: 5),
-                    Text(
-                      label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.center,
-                      style: textTheme.labelMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        height: 1.12,
-                        color: fg,
-                      ),
+      return Material(
+        color: bg,
+        shape: AppRadii.superellipse(18),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 68),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: <Widget>[
+                  Icon(icon, size: 21, color: fg),
+                  const SizedBox(height: 5),
+                  Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: textTheme.labelMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      height: 1.12,
+                      color: fg,
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
           ),
@@ -196,184 +199,232 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
     AppModal.showSheet<void>(
       context: context,
       builder: (BuildContext ctx) {
-        return Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              DecoratedBox(
-                decoration: ShapeDecoration(
-                  color: scheme.surfaceContainerLow,
-                  shape: AppRadii.superellipse(22),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
-                  child: Row(
-                    children: <Widget>[
-                      PulseAvatar(
-                        radius: 23,
-                        name: chat.name,
-                        avatarUrl: chat.avatarUrl,
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
-                          children: <Widget>[
-                            Text(
-                              chat.name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: textTheme.titleMedium?.copyWith(
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                            if (hasUsername)
+        final List<Widget> actionTiles = <Widget>[
+          buildSheetBentoTile(
+            icon: Icons.chat_bubble_rounded,
+            label: context.l10n.contactsChat,
+            bg: scheme.primaryContainer,
+            fg: scheme.onPrimaryContainer,
+            onTap: () {
+              if (haptics) HapticService.tap();
+              Navigator.of(ctx).pop();
+              context.push('/chat/${chat.id}');
+            },
+          ),
+          if (hasUsername && !isBot) ...<Widget>[
+            buildSheetBentoTile(
+              icon: Icons.call_rounded,
+              label: context.l10n.profileCall,
+              bg: scheme.surfaceContainerHigh,
+              fg: scheme.onSurface,
+              onTap: () {
+                if (haptics) HapticService.tap();
+                Navigator.of(ctx).pop();
+                context.push(
+                  '/call/dm/${chat.username}?isVideo=0',
+                  extra: OutgoingCallArgs(
+                    username: chat.username!,
+                    displayName: chat.name,
+                    avatarUrl: chat.avatarUrl,
+                    chatId: chat.id,
+                    isVideo: false,
+                  ),
+                );
+              },
+            ),
+            buildSheetBentoTile(
+              icon: Icons.videocam_rounded,
+              label: context.l10n.profileVideo,
+              bg: scheme.surfaceContainerHigh,
+              fg: scheme.onSurface,
+              onTap: () {
+                if (haptics) HapticService.tap();
+                Navigator.of(ctx).pop();
+                context.push(
+                  '/call/dm/${chat.username}?isVideo=1',
+                  extra: OutgoingCallArgs(
+                    username: chat.username!,
+                    displayName: chat.name,
+                    avatarUrl: chat.avatarUrl,
+                    chatId: chat.id,
+                    isVideo: true,
+                  ),
+                );
+              },
+            ),
+          ],
+          if (hasUsername)
+            buildSheetBentoTile(
+              icon: Icons.person_rounded,
+              label: context.l10n.profileTitle,
+              bg: scheme.surfaceContainerHigh,
+              fg: scheme.onSurface,
+              onTap: () {
+                if (haptics) HapticService.tap();
+                Navigator.of(ctx).pop();
+                openResponsiveProfile(
+                  context,
+                  username: chat.username!,
+                );
+              },
+            ),
+        ];
+
+        return SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                DecoratedBox(
+                  decoration: ShapeDecoration(
+                    color: scheme.surfaceContainerLow,
+                    shape: AppRadii.superellipse(22),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
+                    child: Row(
+                      children: <Widget>[
+                        PulseAvatar(
+                          radius: 23,
+                          name: chat.name,
+                          avatarUrl: chat.avatarUrl,
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: <Widget>[
                               Text(
-                                '@${chat.username}',
+                                chat.name,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: textTheme.bodySmall?.copyWith(
-                                  color: scheme.onSurfaceVariant,
+                                style: textTheme.titleMedium?.copyWith(
+                                  fontWeight: FontWeight.w700,
                                 ),
                               ),
-                          ],
+                              if (hasUsername)
+                                Text(
+                                  '@${chat.username}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: textTheme.bodySmall?.copyWith(
+                                    color: scheme.onSurfaceVariant,
+                                  ),
+                                ),
+                            ],
+                          ),
                         ),
-                      ),
-                      Consumer(
-                        builder: (BuildContext context, WidgetRef ref, _) {
-                          final bool isFav = ref.watch(
-                            favoriteContactsProvider.select(
-                              (Set<int> favs) => favs.contains(chat.id),
-                            ),
-                          );
-                          return IconButton.filledTonal(
-                            onPressed: () {
-                              if (ref.read(uiSettingsProvider).haptics) {
-                                HapticService.tap();
-                              }
-                              ref
-                                  .read(favoriteContactsProvider.notifier)
-                                  .toggleFavorite(chat.id);
-                            },
-                            style: IconButton.styleFrom(
-                              backgroundColor: isFav
-                                  ? scheme.primaryContainer
-                                  : scheme.surfaceContainerHigh,
-                              foregroundColor: isFav
-                                  ? scheme.onPrimaryContainer
-                                  : scheme.onSurfaceVariant,
-                            ),
-                            icon: Icon(
-                              isFav
-                                  ? Icons.star_rounded
-                                  : Icons.star_border_rounded,
-                            ),
-                            tooltip: isFav
-                                ? context.l10n.profileRemoveFromFavorites
-                                : context.l10n.profileAddToFavorites,
-                          );
-                        },
-                      ),
-                    ],
+                        Consumer(
+                          builder: (BuildContext context, WidgetRef ref, _) {
+                            final bool isFav = ref.watch(
+                              favoriteContactsProvider.select(
+                                (Set<int> favs) => favs.contains(favKey),
+                              ),
+                            );
+                            return IconButton.filledTonal(
+                              onPressed: () {
+                                if (ref.read(uiSettingsProvider).haptics) {
+                                  HapticService.tap();
+                                }
+                                ref
+                                    .read(favoriteContactsProvider.notifier)
+                                    .toggleFavorite(favKey);
+                              },
+                              style: IconButton.styleFrom(
+                                backgroundColor: isFav
+                                    ? scheme.primaryContainer
+                                    : scheme.surfaceContainerHigh,
+                                foregroundColor: isFav
+                                    ? scheme.onPrimaryContainer
+                                    : scheme.onSurfaceVariant,
+                              ),
+                              icon: Icon(
+                                isFav
+                                    ? Icons.star_rounded
+                                    : Icons.star_border_rounded,
+                              ),
+                              tooltip: isFav
+                                  ? context.l10n.profileRemoveFromFavorites
+                                  : context.l10n.profileAddToFavorites,
+                            );
+                          },
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(height: 10),
-              IntrinsicHeight(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: <Widget>[
-                    buildSheetBentoTile(
-                      icon: Icons.chat_bubble_rounded,
-                      label: context.l10n.contactsChat,
-                      bg: scheme.primaryContainer,
-                      fg: scheme.onPrimaryContainer,
-                      onTap: () {
-                        HapticService.tap();
-                        Navigator.of(ctx).pop();
-                        context.push('/chat/${chat.id}');
-                      },
+                const SizedBox(height: 10),
+                if (actionTiles.length == 1)
+                  FilledButton.tonalIcon(
+                    onPressed: () {
+                      if (haptics) HapticService.tap();
+                      Navigator.of(ctx).pop();
+                      context.push('/chat/${chat.id}');
+                    },
+                    icon: const Icon(Icons.chat_bubble_rounded, size: 20),
+                    label: Text(context.l10n.contactsChat),
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size.fromHeight(48),
+                      backgroundColor: scheme.primaryContainer,
+                      foregroundColor: scheme.onPrimaryContainer,
+                      shape: AppRadii.superellipse(18),
                     ),
-                    if (hasUsername) ...<Widget>[
-                      const SizedBox(width: 8),
-                      buildSheetBentoTile(
-                        icon: Icons.call_rounded,
-                        label: context.l10n.callsQuickPeople,
-                        bg: scheme.surfaceContainerHigh,
-                        fg: scheme.onSurface,
-                        onTap: () {
-                          HapticService.tap();
-                          Navigator.of(ctx).pop();
-                          if (BotDetector.isBot(chat.username)) {
-                            AppToast.showError(
-                              context,
-                              context.l10n.callsBotForbidden,
-                            );
-                            return;
-                          }
-                          context.push(
-                            '/call/dm/${chat.username}?isVideo=0',
-                            extra: OutgoingCallArgs(
-                              username: chat.username!,
-                              displayName: chat.name,
-                              avatarUrl: chat.avatarUrl,
-                              chatId: chat.id,
-                              isVideo: false,
+                  )
+                else
+                  LayoutBuilder(
+                    builder: (BuildContext _, BoxConstraints constraints) {
+                      final double textScale =
+                          MediaQuery.textScalerOf(ctx).scale(1.0);
+                      final bool useTwoByTwo =
+                          actionTiles.length > 2 &&
+                          (constraints.maxWidth < 340 || textScale >= 1.35);
+                      if (useTwoByTwo) {
+                        return Column(
+                          children: <Widget>[
+                            IntrinsicHeight(
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                spacing: 8,
+                                children: <Widget>[
+                                  Expanded(child: actionTiles[0]),
+                                  Expanded(child: actionTiles[1]),
+                                ],
+                              ),
                             ),
-                          );
-                        },
-                      ),
-                      const SizedBox(width: 8),
-                      buildSheetBentoTile(
-                        icon: Icons.videocam_rounded,
-                        label: context.l10n.callsFilterVideo,
-                        bg: scheme.surfaceContainerHigh,
-                        fg: scheme.onSurface,
-                        onTap: () {
-                          HapticService.tap();
-                          Navigator.of(ctx).pop();
-                          if (BotDetector.isBot(chat.username)) {
-                            AppToast.showError(
-                              context,
-                              context.l10n.callsBotForbidden,
-                            );
-                            return;
-                          }
-                          context.push(
-                            '/call/dm/${chat.username}?isVideo=1',
-                            extra: OutgoingCallArgs(
-                              username: chat.username!,
-                              displayName: chat.name,
-                              avatarUrl: chat.avatarUrl,
-                              chatId: chat.id,
-                              isVideo: true,
+                            const SizedBox(height: 8),
+                            IntrinsicHeight(
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                spacing: 8,
+                                children: <Widget>[
+                                  Expanded(child: actionTiles[2]),
+                                  if (actionTiles.length > 3)
+                                    Expanded(child: actionTiles[3])
+                                  else
+                                    const Expanded(child: SizedBox.shrink()),
+                                ],
+                              ),
                             ),
-                          );
-                        },
-                      ),
-                      const SizedBox(width: 8),
-                      buildSheetBentoTile(
-                        icon: Icons.person_rounded,
-                        label: context.l10n.profileTitle,
-                        bg: scheme.surfaceContainerHigh,
-                        fg: scheme.onSurface,
-                        onTap: () {
-                          HapticService.tap();
-                          Navigator.of(ctx).pop();
-                          openResponsiveProfile(
-                            context,
-                            username: chat.username!,
-                          );
-                        },
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-            ],
+                          ],
+                        );
+                      }
+                      return IntrinsicHeight(
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          spacing: 8,
+                          children: actionTiles
+                              .map((Widget tile) => Expanded(child: tile))
+                              .toList(growable: false),
+                        ),
+                      );
+                    },
+                  ),
+              ],
+            ),
           ),
         );
       },
@@ -403,10 +454,33 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
       _contactsCache.submit(direct);
     });
 
+    final bool canPop = Navigator.of(context).canPop();
+
     return Scaffold(
       backgroundColor: scheme.surfaceContainerLowest,
-      extendBodyBehindAppBar: true,
       appBar: AppBar(
+        leadingWidth: canPop ? 68 : null,
+        leading: canPop
+            ? Padding(
+                padding: const EdgeInsets.only(left: 12),
+                child: Center(
+                  child: IconButton.filledTonal(
+                    onPressed: () {
+                      if (haptics) HapticService.tap();
+                      context.pop();
+                    },
+                    tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+                    icon: const Icon(Icons.arrow_back_rounded, size: 22),
+                    style: IconButton.styleFrom(
+                      minimumSize: const Size(48, 48),
+                      fixedSize: const Size(48, 48),
+                      backgroundColor: scheme.surfaceContainerHigh,
+                      foregroundColor: scheme.onSurface,
+                    ),
+                  ),
+                ),
+              )
+            : null,
         title: Text(
           _selectedTab == _ContactsMainTab.contacts
               ? context.l10n.tabContacts
@@ -419,10 +493,11 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
         ),
         centerTitle: false,
         scrolledUnderElevation: 0,
-        backgroundColor: Colors.transparent,
+        backgroundColor: scheme.surfaceContainerLowest,
         actions: <Widget>[
           IconButton.filledTonal(
             style: IconButton.styleFrom(
+              minimumSize: const Size(48, 48),
               backgroundColor: scheme.primaryContainer,
               foregroundColor: scheme.onPrimaryContainer,
             ),
@@ -433,11 +508,12 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
               MyQrCodeSheet.show(context);
             },
             icon: const Icon(Icons.qr_code_2_rounded, size: 20),
-            tooltip: 'QR-код',
+            tooltip: context.l10n.profileShareQr,
           ),
           const SizedBox(width: 4),
           IconButton.filledTonal(
             style: IconButton.styleFrom(
+              minimumSize: const Size(48, 48),
               backgroundColor: scheme.surfaceContainerHigh,
               foregroundColor: scheme.onSurfaceVariant,
             ),
@@ -460,6 +536,7 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
         ],
       ),
       body: SafeArea(
+        top: false,
         bottom: false,
         // A wide window does not stretch contacts edge to edge.
         child: Align(
@@ -480,7 +557,11 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
                   segments: <ButtonSegment<_ContactsMainTab>>[
                     ButtonSegment<_ContactsMainTab>(
                       value: _ContactsMainTab.contacts,
-                      label: Text(context.l10n.tabContacts),
+                      label: Text(
+                        context.l10n.tabContacts,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                       icon: const Icon(Icons.people_alt_rounded, size: 18),
                     ),
                     ButtonSegment<_ContactsMainTab>(
@@ -488,7 +569,13 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
                       label: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: <Widget>[
-                          Text(context.l10n.tabCalls),
+                          Flexible(
+                            child: Text(
+                              context.l10n.tabCalls,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
                           if (missedCalls > 0) ...<Widget>[
                             const SizedBox(width: 6),
                             Container(
@@ -595,6 +682,7 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
 
     return AppRefreshIndicator(
       onRefresh: () async {
+        if (!mounted) return;
         if (_searchQuery.trim().isNotEmpty) {
           ref
               .read(debouncedSearchProvider.notifier)
@@ -653,65 +741,6 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
           if (_searchQuery.trim().isNotEmpty)
             ..._buildSearchResultsSlivers(compact, textTheme, scheme)
           else ...<Widget>[
-            // Quick Action Buttons Row
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppConstants.screenHorizontalPadding,
-                  vertical: 8,
-                ),
-                child: Row(
-                  children: <Widget>[
-                    _quickActionCard(
-                      icon: Icons.qr_code_2_rounded,
-                      label: 'QR-код',
-                      scheme: scheme,
-                      textTheme: textTheme,
-                      accent: true,
-                      onTap: () {
-                        if (ref.read(uiSettingsProvider).haptics) {
-                          HapticService.tap();
-                        }
-                        MyQrCodeSheet.show(context);
-                      },
-                    ),
-                    const SizedBox(width: 8),
-                    _quickActionCard(
-                      icon: Icons.person_add_alt_1_rounded,
-                      label: context.l10n.callsQuickAdd,
-                      scheme: scheme,
-                      textTheme: textTheme,
-                      onTap: () {
-                        if (ref.read(uiSettingsProvider).haptics) {
-                          HapticService.tap();
-                        }
-                        UserSearchPickerSheet.show(
-                          context,
-                          title: context.l10n.addToContacts,
-                          onUserSelected: (ApiSearchUser user) {
-                            _openDirectChat(user.username);
-                          },
-                        );
-                      },
-                    ),
-                    const SizedBox(width: 8),
-                    _quickActionCard(
-                      icon: Icons.call_outlined,
-                      label: context.l10n.tabCalls,
-                      scheme: scheme,
-                      textTheme: textTheme,
-                      onTap: () {
-                        if (ref.read(uiSettingsProvider).haptics) {
-                          HapticService.tap();
-                        }
-                        setState(() => _selectedTab = _ContactsMainTab.calls);
-                      },
-                    ),
-                  ],
-                ),
-              ),
-            ),
-
             // Online Presence Radar
             if (direct.isNotEmpty)
               SliverToBoxAdapter(
@@ -741,52 +770,6 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
     );
   }
 
-  Widget _quickActionCard({
-    required IconData icon,
-    required String label,
-    required ColorScheme scheme,
-    required TextTheme textTheme,
-    required VoidCallback onTap,
-    bool accent = false,
-  }) {
-    final Color bg = accent ? scheme.primaryContainer : scheme.surfaceContainer;
-    final Color fg = accent ? scheme.onPrimaryContainer : scheme.onSurface;
-    return Expanded(
-      child: Material(
-        color: bg,
-        shape: AppRadii.superellipse(20),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 68),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: <Widget>[
-                  Icon(icon, size: 22, color: accent ? fg : scheme.primary),
-                  const SizedBox(height: 6),
-                  Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: textTheme.labelMedium?.copyWith(
-                      color: fg,
-                      fontWeight: FontWeight.w700,
-                      height: 1.12,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
   List<Widget> _buildFavoritesSlivers(
     List<ApiChatSummary> direct,
     bool compact,
@@ -795,7 +778,7 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
   ) {
     final Set<int> favIds = ref.watch(favoriteContactsProvider);
     final List<ApiChatSummary> favChats = direct
-        .where((ApiChatSummary c) => favIds.contains(c.id))
+        .where((ApiChatSummary c) => favIds.contains(_favoriteKey(c)))
         .toList(growable: false);
 
     if (favChats.isEmpty) {
@@ -816,7 +799,7 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
               Icon(Icons.star_rounded, size: 18, color: scheme.primary),
               const SizedBox(width: 6),
               Text(
-                'Избранные',
+                context.l10n.contactsFavoritesTitle,
                 style: textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.w700,
                   letterSpacing: -0.2,
@@ -845,7 +828,6 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
             final ApiChatSummary chat = favChats[index];
             return _contactCard(
               chat: chat,
-              isFavorite: true,
               compact: compact,
               textTheme: textTheme,
               scheme: scheme,
@@ -881,7 +863,10 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
               iconColor: scheme.error,
               title: context.l10n.inboxRefreshFailed,
               actionLabel: context.l10n.commonRetry,
-              onAction: () => ref.read(chatsProvider.notifier).refresh(),
+              onAction: () {
+                if (!mounted) return;
+                ref.read(chatsProvider.notifier).refresh();
+              },
             ),
           ),
         ];
@@ -890,7 +875,7 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
         SliverFillRemaining(
           child: EmptyStateWidget(
             icon: Icons.people_outline_rounded,
-            title: context.l10n.contactsNoRecentFull,
+            title: context.l10n.contactsEmptyMessage,
           ),
         ),
       ];
@@ -898,7 +883,7 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
 
     final Map<String, List<ApiChatSummary>> grouped =
         _groupAlphabetically(direct);
-    final Set<int> favIds = ref.watch(favoriteContactsProvider);
+    final double textScale = MediaQuery.textScalerOf(context).scale(1.0);
     final List<Widget> slivers = <Widget>[];
 
     slivers.add(
@@ -913,7 +898,7 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
           child: Row(
             children: <Widget>[
               Text(
-                'Все контакты',
+                context.l10n.contactsAllTitle,
                 style: textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.w700,
                   letterSpacing: -0.2,
@@ -951,6 +936,7 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
             letter: entry.key,
             scheme: scheme,
             textTheme: textTheme,
+            textScale: textScale,
           ),
         ),
       );
@@ -966,10 +952,8 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
             separatorBuilder: (_, _) => SizedBox(height: compact ? 6 : 8),
             itemBuilder: (BuildContext context, int index) {
               final ApiChatSummary chat = entry.value[index];
-              final bool isFav = favIds.contains(chat.id);
               return _contactCard(
                 chat: chat,
-                isFavorite: isFav,
                 compact: compact,
                 textTheme: textTheme,
                 scheme: scheme,
@@ -985,7 +969,6 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
 
   Widget _contactCard({
     required ApiChatSummary chat,
-    required bool isFavorite,
     required bool compact,
     required TextTheme textTheme,
     required ColorScheme scheme,
@@ -1086,7 +1069,9 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
               ),
 
               // Action buttons: Voice call, Video call, Chat
-              if (chat.username != null && chat.username!.isNotEmpty) ...<Widget>[
+              if (chat.username != null &&
+                  chat.username!.isNotEmpty &&
+                  !BotDetector.isBot(chat.username)) ...<Widget>[
                 IconButton(
                   onPressed: () {
                     if (haptics) {
@@ -1304,11 +1289,17 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
           child: EmptyStateWidget(
             icon: Icons.error_outline_rounded,
             iconColor: scheme.error,
-            title: AppErrorFormatter.format(error).toString(),
+            title: AppErrorFormatter.format(
+              error,
+              l10n: context.l10n,
+            ).toString(),
             actionLabel: context.l10n.commonRetry,
-            onAction: () => ref
-                .read(debouncedSearchProvider.notifier)
-                .search(_searchQuery.trim()),
+            onAction: () {
+              if (!mounted) return;
+              ref
+                  .read(debouncedSearchProvider.notifier)
+                  .search(_searchQuery.trim());
+            },
           ),
         ),
       ],
@@ -1404,32 +1395,28 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: <Widget>[
-                    IconButton(
-                      onPressed: () {
-                        if (haptics) {
-                          HapticService.reaction();
-                        }
-                        if (BotDetector.isBot(user.username)) {
-                          AppToast.showError(
-                              context, context.l10n.callsBotForbidden);
-                          return;
-                        }
-                        context.push(
-                          '/call/dm/${user.username}?isVideo=0',
-                          extra: OutgoingCallArgs(
-                            username: user.username,
-                            displayName: user.displayName.isEmpty
-                                ? user.username
-                                : user.displayName,
-                            avatarUrl: user.avatarUrl,
-                            isVideo: false,
-                          ),
-                        );
-                      },
-                      icon: const Icon(Icons.phone_outlined, size: 20),
-                      tooltip: context.l10n.callsOutgoingShort,
-                      color: scheme.primary,
-                    ),
+                    if (!BotDetector.isBot(user.username))
+                      IconButton(
+                        onPressed: () {
+                          if (haptics) {
+                            HapticService.reaction();
+                          }
+                          context.push(
+                            '/call/dm/${user.username}?isVideo=0',
+                            extra: OutgoingCallArgs(
+                              username: user.username,
+                              displayName: user.displayName.isEmpty
+                                  ? user.username
+                                  : user.displayName,
+                              avatarUrl: user.avatarUrl,
+                              isVideo: false,
+                            ),
+                          );
+                        },
+                        icon: const Icon(Icons.phone_outlined, size: 20),
+                        tooltip: context.l10n.callsOutgoingShort,
+                        color: scheme.primary,
+                      ),
                     IconButton(
                       onPressed: () {
                         if (haptics) {
@@ -1449,6 +1436,22 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
         ),
       ),
     );
+  }
+
+  String _formatMembersCount(BuildContext context, int count) =>
+      context.l10n.contactsMembersCount(count);
+
+  String _formatMessageSearchPreview(String raw) {
+    final String trimmed = raw.trim();
+    final RegExpMatch? fwdMatch = RegExp(
+      r'^_fwd from [^:\n]+:\s*(.*)$',
+      dotAll: true,
+    ).firstMatch(trimmed);
+    if (fwdMatch != null) {
+      final String body = (fwdMatch.group(1) ?? '').trim();
+      return body.isNotEmpty ? '↪ $body' : '↪';
+    }
+    return trimmed;
   }
 
   Widget _chatTile(
@@ -1487,7 +1490,7 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
                     Text(chat.name, style: textTheme.titleSmall),
                     const SizedBox(height: 2),
                     Text(
-                      '@${chat.username ?? '-'} • ${context.l10n.contactsMembersCount(chat.membersCount)}',
+                      '@${chat.username ?? '-'} • ${_formatMembersCount(context, chat.membersCount)}',
                       style: textTheme.bodySmall?.copyWith(
                         color: scheme.onSurfaceVariant,
                       ),
@@ -1525,7 +1528,7 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
               ),
               const SizedBox(height: 3),
               Text(
-                message.content,
+                _formatMessageSearchPreview(message.content),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: textTheme.bodyMedium,
@@ -1577,17 +1580,21 @@ class _StickyAlphabetHeaderDelegate extends SliverPersistentHeaderDelegate {
     required this.letter,
     required this.scheme,
     required this.textTheme,
+    this.textScale = 1.0,
   });
 
   final String letter;
   final ColorScheme scheme;
   final TextTheme textTheme;
+  final double textScale;
+
+  double get _height => 40.0 + ((textScale - 1.0).clamp(0.0, 1.2) * 18.0);
 
   @override
-  double get minExtent => 40;
+  double get minExtent => _height;
 
   @override
-  double get maxExtent => 40;
+  double get maxExtent => _height;
 
   @override
   Widget build(
@@ -1596,7 +1603,7 @@ class _StickyAlphabetHeaderDelegate extends SliverPersistentHeaderDelegate {
     bool overlapsContent,
   ) {
     return Container(
-      color: scheme.surface,
+      color: scheme.surfaceContainerLowest,
       alignment: Alignment.centerLeft,
       padding: const EdgeInsets.symmetric(
         horizontal: AppConstants.screenHorizontalPadding,
@@ -1604,19 +1611,25 @@ class _StickyAlphabetHeaderDelegate extends SliverPersistentHeaderDelegate {
       ),
       child: Row(
         children: <Widget>[
-          Container(
-            width: 28,
-            height: 28,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: scheme.surfaceContainerHigh,
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Text(
-              letter,
-              style: textTheme.labelLarge?.copyWith(
-                fontWeight: FontWeight.w800,
-                color: scheme.primary,
+          ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: scheme.surfaceContainerHigh,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                child: Center(
+                  widthFactor: 1,
+                  child: Text(
+                    letter,
+                    style: textTheme.labelLarge?.copyWith(
+                      fontWeight: FontWeight.w800,
+                      color: scheme.primary,
+                    ),
+                  ),
+                ),
               ),
             ),
           ),
@@ -1634,6 +1647,8 @@ class _StickyAlphabetHeaderDelegate extends SliverPersistentHeaderDelegate {
 
   @override
   bool shouldRebuild(covariant _StickyAlphabetHeaderDelegate oldDelegate) {
-    return oldDelegate.letter != letter || oldDelegate.scheme != scheme;
+    return oldDelegate.letter != letter ||
+        oldDelegate.scheme != scheme ||
+        oldDelegate.textScale != textScale;
   }
 }

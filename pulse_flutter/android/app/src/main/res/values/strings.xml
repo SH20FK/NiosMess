@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_recent_chats_label">NiosMess: Recent chats</string>
+    <string name="widget_recent_chats_description">Quickly open your latest chats and see unread messages right from the home screen.</string>
+    <string name="widget_recent_chats_empty">Open NiosMess to see your chats</string>
+
+    <string name="widget_quick_contacts_label">NiosMess: Quick contacts</string>
+    <string name="widget_quick_contacts_description">Jump straight into your top conversations with a single tap.</string>
+    <string name="widget_quick_contacts_empty">Open NiosMess to pin contacts</string>
+
+    <string name="widget_new_message">New message</string>
+    <string name="widget_secret_message">Secret message</string>
+
+    <!-- Static widget picker preview samples -->
+    <string name="widget_preview_chat_1_name">Alex</string>
+    <string name="widget_preview_chat_1_preview">See you at 7 near the studio</string>
+    <string name="widget_preview_chat_2_name">Design Team</string>
+    <string name="widget_preview_chat_2_preview">New M3E mockups are ready</string>
+    <string name="widget_preview_chat_3_name">Maya</string>
+    <string name="widget_preview_chat_3_preview">Voice message · 0:18</string>
+    <string name="widget_preview_chat_4_name">Denis</string>
+</resources>

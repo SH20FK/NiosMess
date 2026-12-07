@@ -326,8 +326,9 @@ class _ChatManageScreenState extends ConsumerState<ChatManageScreen> {
                                 _metaPill(
                                   context,
                                   icon: Icons.people_alt_rounded,
-                                  label:
-                                      '${chat?.membersCount ?? 0} ${context.l10n.chatMembers.toLowerCase()}',
+                                  label: context.l10n.contactsMembersCount(
+                                    chat?.membersCount ?? 0,
+                                  ),
                                 ),
                               ],
                             ),
@@ -337,29 +338,57 @@ class _ChatManageScreenState extends ConsumerState<ChatManageScreen> {
                     ],
                   ),
                   const SizedBox(height: 14),
-                  Row(
-                    children: <Widget>[
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          onPressed: _uploadingAvatar ? null : _uploadAvatar,
-                          icon: const Icon(Icons.image_rounded),
-                          label: Text(
-                            _uploadingAvatar
-                                ? context.l10n.groupManageUploading
-                                : context.l10n.groupManageChangeAvatar,
-                          ),
+                  Builder(
+                    builder: (BuildContext context) {
+                      final ButtonStyle compactStyle = OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 10,
                         ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          onPressed: () =>
-                              context.push('/chat/${widget.chatId}/members'),
-                          icon: const Icon(Icons.group_rounded),
-                          label: Text(context.l10n.chatMembers),
+                      );
+                      final Widget avatarBtn = OutlinedButton.icon(
+                        style: compactStyle,
+                        onPressed: _uploadingAvatar ? null : _uploadAvatar,
+                        icon: const Icon(Icons.image_rounded, size: 18),
+                        label: Text(
+                          _uploadingAvatar
+                              ? context.l10n.groupManageUploading
+                              : context.l10n.groupManageChangeAvatar,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
-                      ),
-                    ],
+                      );
+                      final Widget membersBtn = OutlinedButton.icon(
+                        style: compactStyle,
+                        onPressed: () =>
+                            context.push('/chat/${widget.chatId}/members'),
+                        icon: const Icon(Icons.group_rounded, size: 18),
+                        label: Text(
+                          context.l10n.chatMembers,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      );
+                      final bool largeText =
+                          MediaQuery.textScalerOf(context).scale(1) > 1.35;
+                      if (largeText) {
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: <Widget>[
+                            avatarBtn,
+                            const SizedBox(height: 8),
+                            membersBtn,
+                          ],
+                        );
+                      }
+                      return Row(
+                        children: <Widget>[
+                          Expanded(flex: 13, child: avatarBtn),
+                          const SizedBox(width: 8),
+                          Expanded(flex: 10, child: membersBtn),
+                        ],
+                      );
+                    },
                   ),
                 ],
               ),

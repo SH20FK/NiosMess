@@ -77,6 +77,7 @@ class _SettingsNotificationsScreenState
     final settings = ref.watch(
       uiSettingsProvider.select(
         (UiSettingsState s) => (
+          notifications: s.notifications,
           soundEffects: s.soundEffects,
           soundVolume: s.soundVolume,
           haptics: s.haptics,
@@ -84,9 +85,10 @@ class _SettingsNotificationsScreenState
       ),
     );
     final AppLocalizations l10n = context.l10n;
-    final bool isRu = l10n.localeName.startsWith('ru');
     final bool? pushGranted = ref.watch(pushPermissionProvider).asData?.value;
     final bool hasHapticsCap = ref.watch(clientCapabilitiesProvider).haptics;
+    final bool pushBlocked = settings.notifications && pushGranted == false;
+    final bool pushActive = settings.notifications && pushGranted == true;
 
     return SettingsShell(
       title: l10n.settingsV2Notifications,
@@ -94,17 +96,17 @@ class _SettingsNotificationsScreenState
       hero: SettingsBentoHero(
         metrics: <SettingsBentoMetric>[
           SettingsBentoMetric(
-            icon: pushGranted == false
+            icon: !settings.notifications || pushBlocked
                 ? Icons.notifications_off_rounded
                 : Icons.notifications_active_rounded,
-            label: isRu ? 'Системные пуши' : 'System Push',
-            value: pushGranted == false
-                ? (isRu ? 'Запрещены' : 'Blocked')
-                : pushGranted == true
-                ? (isRu ? 'Активны' : 'Active')
-                : (isRu ? 'Включены' : 'Enabled'),
-            accent: pushGranted == true,
-            warning: pushGranted == false,
+            label: l10n.settingsV2Notifications,
+            value: !settings.notifications
+                ? l10n.commonDisabled
+                : pushBlocked
+                ? l10n.notificationsPushBlocked
+                : l10n.commonEnabled,
+            accent: pushActive,
+            warning: pushBlocked,
           ),
           SettingsBentoMetric(
             icon: settings.soundEffects
@@ -113,11 +115,11 @@ class _SettingsNotificationsScreenState
             label: l10n.settingsVolume,
             value: settings.soundEffects
                 ? '${(settings.soundVolume * 100).round()}%'
-                : (isRu ? 'Без звука' : 'Muted'),
+                : l10n.notificationsSoundMuted,
             subtitle: hasHapticsCap
                 ? (settings.haptics
-                    ? (isRu ? 'Виброотклик вкл.' : 'Haptics on')
-                    : (isRu ? 'Виброотклик выкл.' : 'Haptics off'))
+                    ? l10n.notificationsHapticsOn
+                    : l10n.notificationsHapticsOff)
                 : null,
           ),
         ],
@@ -136,7 +138,6 @@ class _SettingsNotificationsScreenState
           id: 'sound_volume',
           child: SettingsSection(
             title: context.l10n.settingsPreferencesSoundHaptics,
-            accentIcon: Icons.volume_up_rounded,
             children: [
               SettingsListItem.toggle(
                 icon: Icons.volume_up_rounded,

@@ -160,7 +160,7 @@ class ChatActionsModal {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
             for (int i = 0; i < quickDescriptors.length; i++) ...<Widget>[
-              if (i > 0) const SizedBox(width: 8),
+              if (i > 0) const SizedBox(width: 6),
               Expanded(
                 child: _ChatQuickActionTile(
                   key: ValueKey<ChatActionResult>(quickDescriptors[i].result),
@@ -383,7 +383,7 @@ class _ChatQuickActionTile extends StatelessWidget {
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 68),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 mainAxisSize: MainAxisSize.min,
@@ -399,6 +399,7 @@ class _ChatQuickActionTile extends StatelessWidget {
                       color: fg,
                       fontWeight: FontWeight.w600,
                       height: 1.12,
+                      letterSpacing: 0.1,
                     ),
                   ),
                 ],

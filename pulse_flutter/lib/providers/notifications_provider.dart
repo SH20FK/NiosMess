@@ -304,6 +304,7 @@ class NotificationsNotifier extends Notifier<NotificationsState> {
         event = event.read();
         present = false;
       }
+      final bool isSecret = data['is_secret']?.toString() == 'true';
       if (!prefs.preview && event.chatId != null) {
         event = NotificationEvent.fromJson({
           ...event.toJson(),
@@ -314,6 +315,22 @@ class NotificationsNotifier extends Notifier<NotificationsState> {
           ...event.toJson(),
           'body': activityBody,
         });
+      } else if (!isSecret) {
+        final String? decryptedBody =
+            await PushNotificationService.decryptOrdinaryPreviewForNotification(
+              data,
+              accountId: account,
+              isSecret: false,
+              preview: prefs.preview,
+              strings: strings,
+            );
+        if (!ref.mounted || _account != account) return;
+        if (decryptedBody != null && decryptedBody.isNotEmpty) {
+          event = NotificationEvent.fromJson({
+            ...event.toJson(),
+            'body': decryptedBody,
+          });
+        }
       }
       _setEvents(
         mergeNotification(

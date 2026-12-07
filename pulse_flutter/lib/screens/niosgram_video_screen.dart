@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pulse_flutter/core/localization/l10n.dart';
@@ -33,6 +34,7 @@ class _NiosgramVideoScreenState extends ConsumerState<NiosgramVideoScreen> {
   int _generation = 0;
 
   bool _isHolding2x = false;
+  bool _isScrubbing = false;
   double _savedSpeed = 1.0;
 
   Timer? _seekBadgeTimer;
@@ -54,6 +56,22 @@ class _NiosgramVideoScreenState extends ConsumerState<NiosgramVideoScreen> {
       },
     );
     unawaited(_initialize());
+  }
+
+  @override
+  void didUpdateWidget(covariant NiosgramVideoScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.url != widget.url) {
+      _generation++;
+      final VideoPlayerController? oldController = _controller;
+      _controller = null;
+      if (oldController != null) unawaited(oldController.dispose());
+      _failed = false;
+      _isHolding2x = false;
+      _isScrubbing = false;
+      _seekAccumulatedSec = 0;
+      unawaited(_initialize());
+    }
   }
 
   Future<void> _initialize() async {
@@ -158,18 +176,27 @@ class _NiosgramVideoScreenState extends ConsumerState<NiosgramVideoScreen> {
       seedColor: parentTheme.colorScheme.primary,
       brightness: Brightness.dark,
     );
-    final ThemeData cinemaTheme = parentTheme.copyWith(
+    final ThemeData cinemaTheme = ThemeData(
+      useMaterial3: true,
       brightness: Brightness.dark,
       colorScheme: scheme,
+      fontFamily: parentTheme.textTheme.bodyMedium?.fontFamily,
     );
     final TextTheme text = cinemaTheme.textTheme;
-    final bool isRu = context.l10n.localeName.startsWith('ru');
     final VideoPlayerController? controller = _controller;
+    final double safeAspectRatio =
+        controller != null &&
+            controller.value.isInitialized &&
+            controller.value.aspectRatio.isFinite &&
+            controller.value.aspectRatio > 0
+        ? controller.value.aspectRatio
+        : (16 / 9);
 
     return Theme(
       data: cinemaTheme,
       child: NiosDismissible(
         ref: ref,
+        enabled: !_isHolding2x && !_isScrubbing,
         direction: NiosDismissDirection.vertical,
         onDismissStart: () => _controller?.pause(),
         onDismissed: () {
@@ -182,15 +209,23 @@ class _NiosgramVideoScreenState extends ConsumerState<NiosgramVideoScreen> {
             0.0,
             1.0,
           );
-          return Scaffold(
-            backgroundColor: scheme.scrim.withValues(alpha: 0.96 * scrimAlpha),
-            appBar: AppBar(
-              backgroundColor: Colors.transparent,
-              scrolledUnderElevation: 0,
-              foregroundColor: scheme.onSurface,
-              title: Text(context.l10n.niosgramVideoTitle),
+          final SystemUiOverlayStyle lightOverlay =
+              SystemUiOverlayStyle.light.copyWith(
+            statusBarColor: Colors.transparent,
+          );
+          return AnnotatedRegion<SystemUiOverlayStyle>(
+            value: lightOverlay,
+            child: Scaffold(
+              backgroundColor: scheme.scrim.withValues(alpha: 0.96 * scrimAlpha),
+              appBar: AppBar(
+                backgroundColor: Colors.transparent,
+                scrolledUnderElevation: 0,
+                foregroundColor: scheme.onSurface,
+                systemOverlayStyle: lightOverlay,
+                title: Text(context.l10n.niosgramVideoTitle),
+              ),
+              body: transformedBody,
             ),
-            body: transformedBody,
           );
         },
         child: Center(
@@ -258,118 +293,137 @@ class _NiosgramVideoScreenState extends ConsumerState<NiosgramVideoScreen> {
                 )
               : controller == null || !controller.value.isInitialized
               ? const AppLoadingIndicator(size: 36)
-              : LayoutBuilder(
-                  builder: (BuildContext _, BoxConstraints constraints) =>
-                      ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 960),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
+              : ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 960),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      Flexible(
+                        child: Stack(
+                          alignment: Alignment.center,
                           children: <Widget>[
-                            Flexible(
-                              child: Stack(
-                                alignment: Alignment.center,
-                                children: <Widget>[
-                                  GestureDetector(
-                                    onDoubleTapDown: (TapDownDetails d) {
-                                      final double ratio =
-                                          constraints.maxWidth <= 0
-                                          ? 0.5
-                                          : d.localPosition.dx /
-                                                constraints.maxWidth;
-                                      if (ratio < 0.4) {
-                                        _seekRelative(-10);
-                                      } else if (ratio > 0.6) {
-                                        _seekRelative(10);
-                                      }
-                                    },
-                                    onDoubleTap: () {},
-                                    onLongPressStart: (_) => _startHold2x(),
-                                    onLongPressEnd: (_) => _endHold2x(),
-                                    onLongPressCancel: _endHold2x,
-                                    child: AspectRatio(
-                                      aspectRatio: controller.value.aspectRatio,
-                                      child: VideoPlayer(controller),
-                                    ),
-                                  ),
-                                  if (_isHolding2x)
-                                    Positioned(
-                                      top: 12,
-                                      child: DecoratedBox(
-                                        decoration: ShapeDecoration(
-                                          color: scheme.primaryContainer,
-                                          shape: const StadiumBorder(),
-                                        ),
-                                        child: Padding(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 14,
-                                            vertical: 6,
-                                          ),
-                                          child: Text(
-                                            isRu ? 'Скорость 2×' : '2× speed',
-                                            style: text.labelMedium?.copyWith(
-                                              color: scheme.onPrimaryContainer,
-                                              fontWeight: FontWeight.w700,
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  if (_seekAccumulatedSec > 0)
-                                    Align(
-                                      alignment: _seekForward
-                                          ? const Alignment(0.55, 0)
-                                          : const Alignment(-0.55, 0),
-                                      child: AnimatedOpacity(
-                                        duration: context.reduceMotion
-                                            ? Duration.zero
-                                            : M3Durations.short2,
-                                        opacity: 1.0,
-                                        child: DecoratedBox(
-                                          decoration: ShapeDecoration(
-                                            color: scheme
-                                                .surfaceContainerHighest
-                                                .withValues(alpha: 0.88),
-                                            shape: RoundedSuperellipseBorder(
-                                              borderRadius:
-                                                  BorderRadius.circular(20),
-                                            ),
-                                          ),
-                                          child: Padding(
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: 16,
-                                              vertical: 10,
-                                            ),
-                                            child: Text(
-                                              '${_seekForward ? '+' : '-'}$_seekAccumulatedSec ${isRu ? 'с' : 's'}',
-                                              style: text.labelLarge?.copyWith(
-                                                color: scheme.onSurface,
-                                                fontWeight: FontWeight.w700,
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                ],
+                            AspectRatio(
+                              aspectRatio: safeAspectRatio,
+                              child: LayoutBuilder(
+                                builder: (
+                                  BuildContext _,
+                                  BoxConstraints videoConstraints,
+                                ) => GestureDetector(
+                                  behavior: HitTestBehavior.opaque,
+                                  onDoubleTapDown: (TapDownDetails d) {
+                                    final double boxWidth =
+                                        videoConstraints.maxWidth;
+                                    final double ratio = boxWidth <= 0
+                                        ? 0.5
+                                        : d.localPosition.dx / boxWidth;
+                                    if (ratio < 0.4) {
+                                      _seekRelative(-10);
+                                    } else if (ratio > 0.6) {
+                                      _seekRelative(10);
+                                    }
+                                  },
+                                  onDoubleTap: () {},
+                                  onLongPressStart: (_) => _startHold2x(),
+                                  onLongPressEnd: (_) => _endHold2x(),
+                                  onLongPressCancel: _endHold2x,
+                                  child: VideoPlayer(controller),
+                                ),
                               ),
                             ),
-                            SafeArea(
-                              top: false,
-                              child: Padding(
-                                padding: const EdgeInsets.fromLTRB(
-                                  12,
-                                  12,
-                                  12,
-                                  12,
+                            if (_isHolding2x)
+                              Positioned(
+                                top: 12,
+                                child: IgnorePointer(
+                                  child: DecoratedBox(
+                                    decoration: ShapeDecoration(
+                                      color: scheme.primaryContainer,
+                                      shape: const StadiumBorder(),
+                                    ),
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 14,
+                                        vertical: 6,
+                                      ),
+                                      child: Text(
+                                        context.l10n.videoSpeed2x,
+                                        style: text.labelMedium?.copyWith(
+                                          color: scheme.onPrimaryContainer,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
                                 ),
-                                child: M3VideoPlaybackBar(
-                                  controller: controller,
+                              ),
+                            Align(
+                              alignment: _seekForward
+                                  ? const Alignment(0.55, 0)
+                                  : const Alignment(-0.55, 0),
+                              child: IgnorePointer(
+                                child: AnimatedOpacity(
+                                  duration: context.reduceMotion
+                                      ? Duration.zero
+                                      : M3Durations.short2,
+                                  opacity: _seekAccumulatedSec > 0 ? 1.0 : 0.0,
+                                  child: DecoratedBox(
+                                    decoration: ShapeDecoration(
+                                      color: scheme.surfaceContainerHighest
+                                          .withValues(alpha: 0.88),
+                                      shape: RoundedSuperellipseBorder(
+                                        borderRadius: BorderRadius.circular(20),
+                                      ),
+                                    ),
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 16,
+                                        vertical: 10,
+                                      ),
+                                      child: Text(
+                                        context.l10n.videoSeekSeconds(
+                                          _seekForward ? '+' : '-',
+                                          _seekAccumulatedSec,
+                                        ),
+                                        style: text.labelLarge?.copyWith(
+                                          color: scheme.onSurface,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
                                 ),
                               ),
                             ),
                           ],
                         ),
                       ),
+                      SafeArea(
+                        top: false,
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+                          child: Listener(
+                            onPointerDown: (_) {
+                              if (!_isScrubbing) {
+                                setState(() => _isScrubbing = true);
+                              }
+                            },
+                            onPointerUp: (_) {
+                              if (_isScrubbing) {
+                                setState(() => _isScrubbing = false);
+                              }
+                            },
+                            onPointerCancel: (_) {
+                              if (_isScrubbing) {
+                                setState(() => _isScrubbing = false);
+                              }
+                            },
+                            child: M3VideoPlaybackBar(
+                              controller: controller,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
         ),
       ),

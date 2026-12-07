@@ -54,6 +54,7 @@ class MainActivity : FlutterFragmentActivity() {
     private val SECURITY_CHANNEL = "com.niosmess.pulse/security"
     private val SYSTEM_CHANNEL = "app.niosmess/system"
     private val DAEMON_CHANNEL = "app.niosmess/daemon"
+    private var daemonMethodChannel: MethodChannel? = null
     private var pendingDaemonRoute: String? = null
 
     private fun captureDaemonRoute(intent: Intent?) {
@@ -67,6 +68,25 @@ class MainActivity : FlutterFragmentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         captureDaemonRoute(intent)
+        val route = pendingDaemonRoute ?: return
+        val channel = daemonMethodChannel ?: return
+        Handler(Looper.getMainLooper()).post {
+            channel.invokeMethod(
+                "onPendingRoute",
+                route,
+                object : MethodChannel.Result {
+                    override fun success(result: Any?) {
+                        if (pendingDaemonRoute == route) {
+                            pendingDaemonRoute = null
+                        }
+                    }
+
+                    override fun error(errorCode: String, errorMessage: String?, errorDetails: Any?) {}
+
+                    override fun notImplemented() {}
+                },
+            )
+        }
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -438,7 +458,9 @@ class MainActivity : FlutterFragmentActivity() {
             }
         }
 
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, DAEMON_CHANNEL).setMethodCallHandler { call, result ->
+        val daemonChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, DAEMON_CHANNEL)
+        daemonMethodChannel = daemonChannel
+        daemonChannel.setMethodCallHandler { call, result ->
             when (call.method) {
                 "isRunningService" -> {
                     val running = NiosBackgroundDaemonService.isRunning ||

@@ -231,10 +231,12 @@ class ChatScreenLifecycle with WidgetsBindingObserver {
     if (chatId == null) return;
     try {
       await _ports.refreshMessages();
+      if (!_ports.isMounted()) return;
       final bool followingLatest = _ports.followingLatest();
       if ((_ports.isSecret() || followingLatest) &&
           PushNotificationService.isForeground) {
         await _ports.markMessagesRead();
+        if (!_ports.isMounted()) return;
         _ports.markChatAsRead();
       }
       if (_ports.isSecret() || chatId < 0) return;

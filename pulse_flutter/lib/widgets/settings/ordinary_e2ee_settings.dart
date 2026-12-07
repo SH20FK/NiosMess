@@ -407,14 +407,13 @@ class _OrdinaryE2eeSettingsState extends ConsumerState<OrdinaryE2eeSettings> {
     accentIcon: Icons.key_rounded,
     children: [
       _description(context.l10n.settingsE2eeRecoveryDescription),
-      SettingsListItem(
+      SettingsListItem.nav(
         icon: _recovery == null
             ? Icons.key_rounded
             : Icons.visibility_off_outlined,
         title: _recovery == null
             ? context.l10n.settingsE2eeShowRecovery
             : context.l10n.settingsE2eeHideRecovery,
-        type: SettingsListItemType.action,
         enabled: !_busy,
         onTap: () {
           if (_recovery != null) {
@@ -466,10 +465,9 @@ class _OrdinaryE2eeSettingsState extends ConsumerState<OrdinaryE2eeSettings> {
                 ),
               ),
       ),
-      SettingsListItem(
+      SettingsListItem.nav(
         icon: Icons.fingerprint_rounded,
         title: context.l10n.settingsE2eeOwnFingerprint,
-        type: SettingsListItemType.action,
         enabled: !_busy,
         onTap: () => _run(
           (s) => s.ownFingerprint(),

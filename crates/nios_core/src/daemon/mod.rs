@@ -299,10 +299,14 @@ fn json_bool(map: &serde_json::Map<String, Value>, keys: &[&str]) -> bool {
 }
 
 fn suppressed(reason: &str) -> DaemonNotificationDecision {
+    suppressed_with_id(reason, 0)
+}
+
+fn suppressed_with_id(reason: &str, notification_id: i32) -> DaemonNotificationDecision {
     DaemonNotificationDecision {
         show: false,
         channel_id: String::new(),
-        notification_id: 0,
+        notification_id,
         title: String::new(),
         body: String::new(),
         route: String::new(),
@@ -371,8 +375,19 @@ pub fn daemon_ingest_fcm_push(payload_json: &str) -> Result<DaemonNotificationDe
     }
 
     // Call end / cancel or silent read receipts do not show a notification.
-    if event_type == "read" || event_type == "call_ended" || event_type == "call_cancelled" {
-        return Ok(suppressed("silent_control"));
+    if event_type == "read" || event_type == "chat_read" {
+        let nid = chat_id
+            .filter(|&cid| cid > 0)
+            .map(stable_chat_notification_id)
+            .unwrap_or(0);
+        return Ok(suppressed_with_id("silent_control", nid));
+    }
+    if event_type == "call_ended" || event_type == "call_cancelled" {
+        let nid = room_id
+            .as_deref()
+            .map(stable_call_notification_id)
+            .unwrap_or(0);
+        return Ok(suppressed_with_id("silent_control", nid));
     }
 
     let is_ru = guard.locale.starts_with("ru");
@@ -645,6 +660,31 @@ mod tests {
         assert!(secret_decision.show);
         assert!(secret_decision.is_secret);
         assert_eq!(secret_decision.body, "Новое секретное сообщение");
+
+        let _ = daemon_configure_account(0, false, None).unwrap();
+    }
+
+    #[test]
+    fn chat_read_and_call_ended_are_silent_control_with_target_notification_id() {
+        let _serial = test_guard();
+        let _ = daemon_configure_account(702, true, Some("ru".to_owned())).unwrap();
+        let _ = daemon_detach_ui().unwrap();
+
+        let read_decision = daemon_ingest_fcm_push(
+            r#"{"type":"chat_read","target_user_id":702,"chat_id":"42"}"#,
+        )
+        .unwrap();
+        assert!(!read_decision.show);
+        assert_eq!(read_decision.suppressed_reason.as_deref(), Some("silent_control"));
+        assert_eq!(read_decision.notification_id, stable_chat_notification_id(42));
+
+        let ended_decision = daemon_ingest_fcm_push(
+            r#"{"type":"call_ended","target_user_id":702,"room_id":"room-9"}"#,
+        )
+        .unwrap();
+        assert!(!ended_decision.show);
+        assert_eq!(ended_decision.suppressed_reason.as_deref(), Some("silent_control"));
+        assert_eq!(ended_decision.notification_id, stable_call_notification_id("room-9"));
 
         let _ = daemon_configure_account(0, false, None).unwrap();
     }

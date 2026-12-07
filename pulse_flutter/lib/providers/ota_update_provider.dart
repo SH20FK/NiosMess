@@ -589,7 +589,6 @@ class OtaUpdateNotifier extends Notifier<OtaUpdateState> {
                   autoCancel: true,
                   ongoing: false,
                   playSound: true,
-                  sound: RawResourceAndroidNotificationSound('notification'),
                 ),
               ),
               payload: jsonEncode(<String, dynamic>{

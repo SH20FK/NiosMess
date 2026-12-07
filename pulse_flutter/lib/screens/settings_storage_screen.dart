@@ -29,6 +29,15 @@ class SettingsStorageScreen extends ConsumerStatefulWidget {
 
 class _SettingsStorageScreenState extends ConsumerState<SettingsStorageScreen> {
   bool _busy = false;
+  Future<DisplayRefreshInfo?>? _displayRefreshFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+      _displayRefreshFuture = SystemUtils.getDisplayRefreshInfo();
+    }
+  }
 
   Future<void> _refresh() async {
     if (!mounted || _busy) return;
@@ -175,25 +184,25 @@ class _SettingsStorageScreenState extends ConsumerState<SettingsStorageScreen> {
     final bool optimizeWeak = ref.watch(
       uiSettingsProvider.select((s) => s.optimizeForWeakDevices),
     );
-    final bool isRu = context.l10n.localeName.startsWith('ru');
+    final AppLocalizations l10n = context.l10n;
 
     return SettingsShell(
-      title: context.l10n.settingsV2Storage,
+      title: l10n.settingsV2Storage,
       isEmbedded: widget.isEmbedded,
       hero: SettingsBentoHero(
         metrics: <SettingsBentoMetric>[
           SettingsBentoMetric(
             icon: Icons.public_rounded,
-            label: isRu ? 'Среда' : 'Environment',
-            value: isRu ? 'Веб-кэш' : 'Web cache',
+            label: l10n.settingsStorageEnvironment,
+            value: l10n.settingsStorageWebCache,
             accent: true,
           ),
           SettingsBentoMetric(
             icon: Icons.speed_rounded,
-            label: context.l10n.settingsV2Graphics,
+            label: l10n.settingsV2Graphics,
             value: optimizeWeak
-                ? (isRu ? 'Эконом' : 'Lite')
-                : (isRu ? 'Максимум' : 'Full'),
+                ? l10n.settingsGraphicsLite
+                : l10n.settingsGraphicsFull,
           ),
         ],
       ),
@@ -270,7 +279,7 @@ class _SettingsStorageScreenState extends ConsumerState<SettingsStorageScreen> {
               leading: const Icon(Icons.cached_rounded),
               title: context.l10n.settingsStorageClearTemporary,
               subtitle: _format(cacheBytes),
-              control: const ActionControl(destructive: true),
+              control: ActionControl(destructive: cacheBytes > 0 && !_busy),
               enabled: cacheBytes > 0 && !_busy,
               disabledReason: cacheBytes > 0
                   ? null
@@ -281,7 +290,7 @@ class _SettingsStorageScreenState extends ConsumerState<SettingsStorageScreen> {
               leading: const Icon(Icons.edit_note_rounded),
               title: context.l10n.settingsStorageClearDrafts,
               subtitle: _format(draftBytes),
-              control: const ActionControl(destructive: true),
+              control: ActionControl(destructive: draftBytes > 0 && !_busy),
               enabled: draftBytes > 0 && !_busy,
               disabledReason: draftBytes > 0
                   ? null
@@ -382,17 +391,17 @@ class _SettingsStorageScreenState extends ConsumerState<SettingsStorageScreen> {
   Widget _performanceSection(BuildContext context) {
     final bool isAndroid =
         !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
-    final bool isRu = context.l10n.localeName.startsWith('ru');
+    final AppLocalizations l10n = context.l10n;
     return SettingsSection(
-      title: context.l10n.settingsV2Graphics,
+      title: l10n.settingsV2Graphics,
       accentIcon: Icons.speed_rounded,
       children: <Widget>[
         SettingsAnchor(
           id: 'motion.optimization',
           child: SettingsListItem.toggle(
             icon: Icons.speed_rounded,
-            title: context.l10n.appearanceOptimizeWeakDevices,
-            subtitle: context.l10n.settingsV2OptimizeHint,
+            title: l10n.appearanceOptimizeWeakDevices,
+            subtitle: l10n.settingsV2OptimizeHint,
             value: ref.watch(
               uiSettingsProvider.select((s) => s.optimizeForWeakDevices),
             ),
@@ -403,18 +412,17 @@ class _SettingsStorageScreenState extends ConsumerState<SettingsStorageScreen> {
         ),
         if (isAndroid)
           FutureBuilder<DisplayRefreshInfo?>(
-            future: SystemUtils.getDisplayRefreshInfo(),
+            future: _displayRefreshFuture,
             builder: (BuildContext ctx, AsyncSnapshot<DisplayRefreshInfo?> snap) {
               final DisplayRefreshInfo? info = snap.data;
+              final String hzUnit = l10n.settingsDeviceHz;
               final String value = info != null
-                  ? '${info.activeHz.round()} / ${info.maxHz.round()} Гц'
-                  : '120 Гц+';
+                  ? '${info.activeHz.round()} / ${info.maxHz.round()} $hzUnit'
+                  : '120 $hzUnit+';
               return SettingsListItem.value(
                 icon: Icons.refresh_rounded,
-                title: isRu ? 'Частота экрана' : 'Display refresh rate',
-                subtitle: isRu
-                    ? 'Нажмите, чтобы заново запросить максимальную герцовку'
-                    : 'Tap to re-request maximum display refresh mode',
+                title: l10n.settingsDisplayRefreshTitle,
+                subtitle: l10n.settingsDisplayRefreshSubtitle,
                 value: value,
                 onTap: () async {
                   final updated = await SystemUtils.enableHighRefreshRate();
@@ -422,11 +430,15 @@ class _SettingsStorageScreenState extends ConsumerState<SettingsStorageScreen> {
                   if (updated != null) {
                     AppToast.showSuccess(
                       ctx,
-                      isRu
-                          ? 'Экран: ${updated.activeHz.round()} Гц (макс. ${updated.maxHz.round()} Гц)'
-                          : 'Display: ${updated.activeHz.round()} Hz (max ${updated.maxHz.round()} Hz)',
+                      ctx.l10n.settingsDisplayRefreshToast(
+                        updated.activeHz.round(),
+                        updated.maxHz.round(),
+                      ),
                     );
-                    setState(() {});
+                    setState(() {
+                      _displayRefreshFuture =
+                          Future<DisplayRefreshInfo?>.value(updated);
+                    });
                   }
                 },
               );
@@ -576,7 +588,7 @@ class _StorageHero extends StatelessWidget {
                   sizeText: FileTypeDetector.formatFileSize(cacheBytes),
                 ),
                 _LegendItem(
-                  color: scheme.secondary,
+                  color: scheme.outline,
                   label: context.l10n.settingsStorageLegendDrafts,
                   sizeText: FileTypeDetector.formatFileSize(draftBytes),
                 ),
@@ -654,7 +666,7 @@ class _SegmentedProgressBar extends StatelessWidget {
                           1000,
                         ),
                         child: ColoredBox(
-                          color: scheme.secondary,
+                          color: scheme.outline,
                           child: const SizedBox.expand(),
                         ),
                       ),

@@ -3,7 +3,8 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show kIsWeb, listEquals;
-import 'package:flutter/services.dart' show SystemChrome, SystemUiMode;
+import 'package:flutter/services.dart'
+    show SystemChrome, SystemUiMode, SystemUiOverlayStyle;
 import 'package:flutter_file_dialog/flutter_file_dialog.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -16,6 +17,8 @@ import 'package:pulse_flutter/core/motion/m3_motion.dart';
 import 'package:pulse_flutter/core/motion/m3_spring_constants.dart';
 import 'package:pulse_flutter/core/motion/nios_dismissible.dart';
 import 'package:pulse_flutter/core/network/ws_media_fetcher.dart';
+import 'package:pulse_flutter/core/theme/app_surfaces.dart';
+import 'package:pulse_flutter/core/theme/app_typography.dart';
 import 'package:pulse_flutter/core/utils/app_error_formatter.dart';
 import 'package:pulse_flutter/core/utils/app_toast.dart';
 import 'package:pulse_flutter/core/utils/haptic_service.dart';
@@ -128,6 +131,36 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
   bool _isSaving = false;
   bool _isSharing = false;
   int _photoQuarterTurns = 0;
+
+  int? _cachedCinemaSeedArgb;
+  ThemeData? _cachedCinemaTheme;
+
+  ThemeData _resolveCinemaTheme(ThemeData parentTheme) {
+    if (parentTheme.brightness == Brightness.dark) {
+      return parentTheme;
+    }
+    final int seedArgb = parentTheme.colorScheme.primary.toARGB32();
+    if (_cachedCinemaTheme != null && _cachedCinemaSeedArgb == seedArgb) {
+      return _cachedCinemaTheme!;
+    }
+    final ColorScheme cinemaScheme = AppSurfaces.neutralize(
+      ColorScheme.fromSeed(
+        seedColor: parentTheme.colorScheme.primary,
+        brightness: Brightness.dark,
+      ),
+    );
+    final ThemeData theme = ThemeData(
+      useMaterial3: true,
+      brightness: Brightness.dark,
+      colorScheme: cinemaScheme,
+      scaffoldBackgroundColor: cinemaScheme.surface,
+      textTheme: AppTypography.build(cinemaScheme),
+      extensions: parentTheme.extensions.values,
+    );
+    _cachedCinemaSeedArgb = seedArgb;
+    _cachedCinemaTheme = theme;
+    return theme;
+  }
 
   bool get _isMobilePlatform =>
       !kIsWeb && (Platform.isAndroid || Platform.isIOS);
@@ -280,20 +313,24 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
     if (_isSaving) return;
     final MediaViewerItem current = _playlistItems[_currentIndex];
     HapticService.tap();
+    setState(() => _isSaving = true);
     if (kIsWeb) {
-      await saveM3File(
-        context: context,
-        fileName: _sanitizeFileName(
-          current.mediaName ?? current.title ?? 'download',
-        ),
-        fileSize: 0,
-        mediaUrl: current.url,
-        e2eeFileKey: current.e2eeFileKey,
-        wsClient: ref.read(webSocketClientProvider),
-      );
+      try {
+        await saveM3File(
+          context: context,
+          fileName: _sanitizeFileName(
+            current.mediaName ?? current.title ?? 'download',
+          ),
+          fileSize: 0,
+          mediaUrl: current.url,
+          e2eeFileKey: current.e2eeFileKey,
+          wsClient: ref.read(webSocketClientProvider),
+        );
+      } finally {
+        if (mounted) setState(() => _isSaving = false);
+      }
       return;
     }
-    setState(() => _isSaving = true);
     try {
       final String fileName = _sanitizeFileName(
         current.mediaName ?? current.title ?? 'download',
@@ -301,24 +338,27 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
       if (current.url.startsWith('nios-stream://')) {
         final Uint8List? key = _fileKey(current.e2eeFileKey);
         if (key == null) throw StateError('Secret file key missing');
+        bool saved = false;
         await WsMediaFetcher.withSecretStreamExport(
           filePath: current.url,
           e2eeFileKey: key,
           consume: (String path) async {
             if (Platform.isAndroid || Platform.isIOS) {
-              await FlutterFileDialog.saveFile(
+              final String? savedPath = await FlutterFileDialog.saveFile(
                 params: SaveFileDialogParams(
                   sourceFilePath: path,
                   fileName: fileName,
                 ),
               );
+              saved = savedPath != null;
             } else {
               final Directory dir = await getApplicationDocumentsDirectory();
               await File(path).copy('${dir.path}/$fileName');
+              saved = true;
             }
           },
         );
-        if (mounted) {
+        if (saved && mounted) {
           AppToast.showSuccess(context, context.l10n.mediaSavedTo(fileName));
         }
         return;
@@ -385,15 +425,8 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final ThemeData parentTheme = Theme.of(context);
-    final ColorScheme cinemaScheme = ColorScheme.fromSeed(
-      seedColor: parentTheme.colorScheme.primary,
-      brightness: Brightness.dark,
-    );
-    final ThemeData cinemaTheme = parentTheme.copyWith(
-      brightness: Brightness.dark,
-      colorScheme: cinemaScheme,
-    );
+    final ThemeData cinemaTheme = _resolveCinemaTheme(Theme.of(context));
+    final ColorScheme cinemaScheme = cinemaTheme.colorScheme;
 
     final MediaViewerItem currentItem = _playlistItems[_currentIndex];
     final bool isCurrentVideo = currentItem.mediaType == MediaType.video;
@@ -425,6 +458,11 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
         onPopInvokedWithResult: (bool didPop, Object? _) {
           if (didPop) {
             _pauseActiveVideo();
+            if (_isMobilePlatform) {
+              unawaited(
+                SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge),
+              );
+            }
             return;
           }
           _dismiss();
@@ -442,7 +480,11 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
             final double scrimAlpha = (1.0 - dragAbs * 1.15).clamp(0.0, 1.0);
             final bool chromeVisible = _showChrome && dragAbs < 0.02;
 
-            return Scaffold(
+            return AnnotatedRegion<SystemUiOverlayStyle>(
+              value: SystemUiOverlayStyle.light.copyWith(
+                statusBarColor: Colors.transparent,
+              ),
+              child: Scaffold(
               backgroundColor: cinemaScheme.scrim.withValues(
                 alpha: 0.96 * scrimAlpha,
               ),
@@ -519,6 +561,7 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
                     ),
                 ],
               ),
+            ),
             );
           },
           child: _buildPager(cinemaScheme, showFilmstrip: showFilmstrip),
@@ -592,7 +635,7 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
             isActive: index == _currentIndex,
             showChrome: _showChrome,
             isSaving: _isSaving,
-            extraBottomPadding: showFilmstrip ? 68 : 0,
+            extraBottomPadding: showFilmstrip ? 84 : 0,
             onChromeChanged: (bool visible) {
               if (index == _currentIndex) {
                 _setChromeVisible(visible);
@@ -653,10 +696,34 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
                   ),
                   const SizedBox(height: 8),
                   TextButton.icon(
-                    onPressed: () => launchUrl(
-                      Uri.parse(item.url),
-                      mode: LaunchMode.externalApplication,
-                    ),
+                    onPressed: () async {
+                      final Uri? uri = Uri.tryParse(item.url);
+                      if (uri == null || !uri.hasScheme) {
+                        if (mounted) {
+                          AppToast.showError(
+                            context,
+                            context.l10n.mediaViewerCannotPreview,
+                          );
+                        }
+                        return;
+                      }
+                      try {
+                        final bool opened = await launchUrl(
+                          uri,
+                          mode: LaunchMode.externalApplication,
+                        );
+                        if (!opened && mounted) {
+                          AppToast.showError(
+                            context,
+                            context.l10n.mediaViewerCannotPreview,
+                          );
+                        }
+                      } catch (e) {
+                        if (mounted) {
+                          AppToast.showError(context, e);
+                        }
+                      }
+                    },
                     icon: const Icon(Icons.open_in_browser_rounded),
                     label: Text(context.l10n.mediaViewerOpenExternal),
                   ),
@@ -694,17 +761,17 @@ class _TopCinemaBar extends StatelessWidget {
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
           colors: <Color>[
-            scheme.scrim.withValues(alpha: 0.82),
-            scheme.scrim.withValues(alpha: 0.36),
+            scheme.scrim.withValues(alpha: 0.90),
+            scheme.scrim.withValues(alpha: 0.64),
             scheme.scrim.withValues(alpha: 0.0),
           ],
-          stops: const <double>[0.0, 0.6, 1.0],
+          stops: const <double>[0.0, 0.72, 1.0],
         ),
       ),
       child: SafeArea(
         bottom: false,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 8, 16, 18),
+          padding: const EdgeInsets.fromLTRB(12, 8, 24, 22),
           child: Row(
             children: <Widget>[
               Material(
@@ -807,12 +874,11 @@ class _BottomCinemaDock extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
-    final bool isRu = context.l10n.localeName.startsWith('ru');
 
     final Widget content = SafeArea(
       top: false,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+        padding: const EdgeInsets.fromLTRB(12, 16, 12, 12),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
@@ -827,36 +893,38 @@ class _BottomCinemaDock extends StatelessWidget {
                     color: scheme.surfaceContainerHigh.withValues(alpha: 0.86),
                     shape: const StadiumBorder(),
                   ),
-                  child: SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
+                  child: Padding(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 6,
+                      horizontal: 6,
+                      vertical: 5,
                     ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: <Widget>[
-                        if (!kIsWeb)
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                          if (!kIsWeb)
+                            _DockActionButton(
+                              icon: Icons.share_rounded,
+                              label: context.l10n.aboutShareAction,
+                              loading: isSharing,
+                              onTap: onShare,
+                            ),
                           _DockActionButton(
-                            icon: Icons.share_rounded,
-                            label: isRu ? 'Поделиться' : 'Share',
-                            loading: isSharing,
-                            onTap: onShare,
+                            icon: Icons.download_rounded,
+                            label: context.l10n.mediaActionSave,
+                            loading: isSaving,
+                            primary: true,
+                            onTap: onDownload,
                           ),
-                        _DockActionButton(
-                          icon: Icons.download_rounded,
-                          label: isRu ? 'Сохранить' : 'Save',
-                          loading: isSaving,
-                          primary: true,
-                          onTap: onDownload,
-                        ),
-                        if (showRotate)
-                          _DockActionButton(
-                            icon: Icons.rotate_right_rounded,
-                            label: isRu ? 'Повернуть' : 'Rotate',
-                            onTap: onRotate,
-                          ),
-                      ],
+                          if (showRotate)
+                            _DockActionButton(
+                              icon: Icons.rotate_right_rounded,
+                              label: context.l10n.mediaActionRotate,
+                              onTap: onRotate,
+                            ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -908,31 +976,34 @@ class _DockActionButton extends StatelessWidget {
     final Color fg = primary ? scheme.onPrimaryContainer : scheme.onSurface;
 
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 2),
+      padding: const EdgeInsets.symmetric(horizontal: 3),
       child: Material(
         color: bg,
         shape: const StadiumBorder(),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: loading ? null : onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                if (loading)
-                  const AppLoadingIndicator(size: 16)
-                else
-                  Icon(icon, size: 18, color: fg),
-                const SizedBox(width: 6),
-                Text(
-                  label,
-                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                    color: fg,
-                    fontWeight: FontWeight.w700,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  if (loading)
+                    const AppLoadingIndicator(size: 16)
+                  else
+                    Icon(icon, size: 18, color: fg),
+                  const SizedBox(width: 6),
+                  Text(
+                    label,
+                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                      color: fg,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -1035,49 +1106,57 @@ class _FilmstripThumbState extends ConsumerState<_FilmstripThumb> {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     final bool reduceMotion = context.reduceMotion;
 
-    return GestureDetector(
-      onTap: widget.onTap,
-      child: AnimatedContainer(
-        duration: reduceMotion ? Duration.zero : M3Durations.short3,
-        curve: M3SpringCurves.spatialFast,
-        width: widget.selected ? 54 : 44,
-        height: 48,
-        padding: EdgeInsets.all(widget.selected ? 2 : 0),
-        decoration: ShapeDecoration(
-          shape: RoundedSuperellipseBorder(
-            borderRadius: BorderRadius.circular(12),
-            side: BorderSide(
-              color: widget.selected ? scheme.primary : Colors.transparent,
-              width: 2,
+    return Semantics(
+      button: true,
+      selected: widget.selected,
+      label:
+          widget.item.title ??
+          widget.item.mediaName ??
+          context.l10n.mediaViewerTitle,
+      child: GestureDetector(
+        onTap: widget.onTap,
+        child: AnimatedContainer(
+          duration: reduceMotion ? Duration.zero : M3Durations.spatialFast,
+          curve: M3SpringCurves.effectsFast,
+          width: widget.selected ? 54 : 48,
+          height: 48,
+          padding: EdgeInsets.all(widget.selected ? 2 : 0),
+          decoration: ShapeDecoration(
+            shape: RoundedSuperellipseBorder(
+              borderRadius: BorderRadius.circular(12),
+              side: BorderSide(
+                color: widget.selected ? scheme.primary : Colors.transparent,
+                width: 2,
+              ),
             ),
           ),
-        ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(10),
-          child: ColoredBox(
-            color: scheme.surfaceContainerHighest,
-            child: widget.item.mediaType == MediaType.video
-                ? Center(
-                    child: Icon(
-                      Icons.play_arrow_rounded,
-                      size: 22,
-                      color: scheme.onSurface,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(10),
+            child: ColoredBox(
+              color: scheme.surfaceContainerHighest,
+              child: widget.item.mediaType == MediaType.video
+                  ? Center(
+                      child: Icon(
+                        Icons.play_arrow_rounded,
+                        size: 22,
+                        color: scheme.onSurface,
+                      ),
+                    )
+                  : _bytes != null
+                  ? Image.memory(
+                      _bytes!,
+                      fit: BoxFit.cover,
+                      cacheWidth: 120,
+                      gaplessPlayback: true,
+                    )
+                  : Center(
+                      child: Icon(
+                        Icons.image_outlined,
+                        size: 18,
+                        color: scheme.onSurfaceVariant,
+                      ),
                     ),
-                  )
-                : _bytes != null
-                ? Image.memory(
-                    _bytes!,
-                    fit: BoxFit.cover,
-                    cacheWidth: 120,
-                    gaplessPlayback: true,
-                  )
-                : Center(
-                    child: Icon(
-                      Icons.image_outlined,
-                      size: 18,
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  ),
+            ),
           ),
         ),
       ),
@@ -1248,32 +1327,34 @@ class _FullScreenImageState extends ConsumerState<_FullScreenImage> {
       );
     }
 
-    return AnimatedRotation(
-      turns: widget.quarterTurns / 4,
-      duration: context.reduceMotion ? Duration.zero : M3Durations.medium1,
-      curve: M3SpringCurves.expressiveDecel,
-      child: PhotoView(
-        controller: _photoController,
-        scaleStateController: _scaleStateController,
-        imageProvider: MemoryImage(_bytes!),
-        minScale: PhotoViewComputedScale.contained,
-        initialScale: PhotoViewComputedScale.contained,
-        maxScale: PhotoViewComputedScale.covered * 3.5,
-        scaleStateCycle: (PhotoViewScaleState actual) =>
-            actual == PhotoViewScaleState.initial
-            ? PhotoViewScaleState.covering
-            : PhotoViewScaleState.initial,
-        scaleStateChangedCallback: (PhotoViewScaleState state) {
-          widget.onZoomChanged?.call(state != PhotoViewScaleState.initial);
-        },
-        backgroundDecoration: const BoxDecoration(color: Colors.transparent),
-        onTapUp: (_, _, _) => widget.onTap?.call(),
-        loadingBuilder: (_, _) =>
-            const Center(child: AppLoadingIndicator(size: 36)),
-        errorBuilder: (_, _, _) => Center(
-          child: Icon(
-            Icons.broken_image_rounded,
-            color: widget.scheme.onSurfaceVariant.withValues(alpha: 0.7),
+    return PhotoView.customChild(
+      controller: _photoController,
+      scaleStateController: _scaleStateController,
+      minScale: PhotoViewComputedScale.contained,
+      initialScale: PhotoViewComputedScale.contained,
+      maxScale: PhotoViewComputedScale.covered * 3.5,
+      scaleStateCycle: (PhotoViewScaleState actual) =>
+          actual == PhotoViewScaleState.initial
+          ? PhotoViewScaleState.covering
+          : PhotoViewScaleState.initial,
+      scaleStateChangedCallback: (PhotoViewScaleState state) {
+        widget.onZoomChanged?.call(state != PhotoViewScaleState.initial);
+      },
+      backgroundDecoration: const BoxDecoration(color: Colors.transparent),
+      onTapUp: (_, _, _) => widget.onTap?.call(),
+      child: Center(
+        child: RotatedBox(
+          quarterTurns: widget.quarterTurns,
+          child: Image.memory(
+            _bytes!,
+            fit: BoxFit.contain,
+            gaplessPlayback: true,
+            errorBuilder: (_, _, _) => Center(
+              child: Icon(
+                Icons.broken_image_rounded,
+                color: widget.scheme.onSurfaceVariant.withValues(alpha: 0.7),
+              ),
+            ),
           ),
         ),
       ),

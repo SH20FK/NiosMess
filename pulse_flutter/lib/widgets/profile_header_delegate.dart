@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:pulse_flutter/core/localization/l10n.dart';
 import 'package:pulse_flutter/core/theme/app_colors.dart';
 import 'package:pulse_flutter/core/theme/expressive_tokens.dart';
 import 'package:pulse_flutter/core/utils/haptic_service.dart';
@@ -21,6 +22,7 @@ class ProfileHeaderDelegate extends SliverPersistentHeaderDelegate {
     this.onMore,
     this.isMe = false,
     this.topInset = 0.0,
+    this.textScale = 1.0,
     this.heroTag,
   });
 
@@ -35,13 +37,15 @@ class ProfileHeaderDelegate extends SliverPersistentHeaderDelegate {
   final VoidCallback? onMore;
   final bool isMe;
   final double topInset;
+  final double textScale;
   final String? heroTag;
 
   @override
   double get minExtent => AppHeights.appBar + topInset;
 
   @override
-  double get maxExtent => 246.0 + topInset;
+  double get maxExtent =>
+      246.0 + ((textScale - 1.0).clamp(0.0, 1.2) * 76.0) + topInset;
 
   Widget _buildFadedLayer(double opacity, Widget child) {
     if (opacity <= 0.0) return const SizedBox.shrink();
@@ -62,6 +66,10 @@ class ProfileHeaderDelegate extends SliverPersistentHeaderDelegate {
 
     final double maxShrink = (maxExtent - minExtent).clamp(0.1, 1000.0);
     final double progress = (shrinkOffset / maxShrink).clamp(0.0, 1.0);
+
+    final Color onlineTextColor = scheme.brightness == Brightness.dark
+        ? AppColors.statusOnline
+        : const Color(0xFF15803D);
 
     // Smooth continuous crossfade without dead animation gap
     final double expandedOpacity = (1.0 - progress * 1.8).clamp(0.0, 1.0);
@@ -124,12 +132,16 @@ class ProfileHeaderDelegate extends SliverPersistentHeaderDelegate {
               Positioned.fill(
                 child: _buildFadedLayer(
                   expandedOpacity,
-                  Padding(
-                    padding: EdgeInsets.fromLTRB(20, topInset + 18, 20, 16),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: <Widget>[
+                  OverflowBox(
+                    minHeight: maxExtent,
+                    maxHeight: maxExtent,
+                    alignment: Alignment.topCenter,
+                    child: Padding(
+                      padding: EdgeInsets.fromLTRB(20, topInset + 18, 20, 16),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: <Widget>[
                         // Hero Avatar
                         Stack(
                           clipBehavior: Clip.none,
@@ -259,7 +271,7 @@ class ProfileHeaderDelegate extends SliverPersistentHeaderDelegate {
                                         statusText!,
                                         style: textTheme.labelMedium?.copyWith(
                                           color: isOnline
-                                              ? AppColors.statusOnline
+                                              ? onlineTextColor
                                               : scheme.onSurfaceVariant,
                                           fontWeight: isOnline
                                               ? FontWeight.w700
@@ -276,15 +288,16 @@ class ProfileHeaderDelegate extends SliverPersistentHeaderDelegate {
                     ),
                   ),
                 ),
+                ),
               ),
 
             // ── Collapsed Content (AppBar Title + Mini Avatar) ────────
             if (collapsedOpacity > 0.0)
               Positioned(
-                left: 68,
+                left: 72,
                 right: (isMe || onMore == null) && onQr == null
                     ? 16
-                    : (onQr != null && !isMe && onMore != null ? 116 : 68),
+                    : (onQr != null && !isMe && onMore != null ? 124 : 72),
                 top: topInset,
                 height: AppHeights.appBar,
                 child: _buildFadedLayer(
@@ -319,7 +332,7 @@ class ProfileHeaderDelegate extends SliverPersistentHeaderDelegate {
                                 overflow: TextOverflow.ellipsis,
                                 style: textTheme.bodySmall?.copyWith(
                                   color: isOnline
-                                      ? AppColors.statusOnline
+                                      ? onlineTextColor
                                       : scheme.onSurfaceVariant,
                                   fontSize: 11,
                                   fontWeight: isOnline
@@ -337,8 +350,8 @@ class ProfileHeaderDelegate extends SliverPersistentHeaderDelegate {
 
             // ── Back Button ───────────────────────────────────────────
             Positioned(
-              left: 16,
-              top: topInset + (AppHeights.appBar - 42) / 2,
+              left: 12,
+              top: topInset + (AppHeights.appBar - 48) / 2,
               child: IconButton.filledTonal(
                 onPressed: () {
                   HapticService.tap();
@@ -347,7 +360,8 @@ class ProfileHeaderDelegate extends SliverPersistentHeaderDelegate {
                 tooltip: MaterialLocalizations.of(context).backButtonTooltip,
                 icon: const Icon(Icons.arrow_back_rounded, size: 22),
                 style: IconButton.styleFrom(
-                  fixedSize: const Size(42, 42),
+                  minimumSize: const Size(48, 48),
+                  fixedSize: const Size(48, 48),
                   backgroundColor: scheme.surfaceContainerHigh.withValues(
                     alpha: 0.9,
                   ),
@@ -359,8 +373,8 @@ class ProfileHeaderDelegate extends SliverPersistentHeaderDelegate {
             // ── Trailing Actions (QR + More) ──────────────────────────
             if (onQr != null || (!isMe && onMore != null))
               Positioned(
-                right: 16,
-                top: topInset + (AppHeights.appBar - 42) / 2,
+                right: 12,
+                top: topInset + (AppHeights.appBar - 48) / 2,
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: <Widget>[
@@ -370,17 +384,18 @@ class ProfileHeaderDelegate extends SliverPersistentHeaderDelegate {
                           HapticService.tap();
                           onQr!();
                         },
-                        tooltip: 'QR',
+                        tooltip: context.l10n.profileShareQr,
                         icon: const Icon(Icons.qr_code_2_rounded, size: 20),
                         style: IconButton.styleFrom(
-                          fixedSize: const Size(42, 42),
+                          minimumSize: const Size(48, 48),
+                          fixedSize: const Size(48, 48),
                           backgroundColor: scheme.primaryContainer.withValues(
                             alpha: 0.92,
                           ),
                           foregroundColor: scheme.onPrimaryContainer,
                         ),
                       ),
-                      if (!isMe && onMore != null) const SizedBox(width: 8),
+                      if (!isMe && onMore != null) const SizedBox(width: 6),
                     ],
                     if (!isMe && onMore != null)
                       IconButton.filledTonal(
@@ -393,7 +408,8 @@ class ProfileHeaderDelegate extends SliverPersistentHeaderDelegate {
                         ).moreButtonTooltip,
                         icon: const Icon(Icons.more_vert_rounded, size: 22),
                         style: IconButton.styleFrom(
-                          fixedSize: const Size(42, 42),
+                          minimumSize: const Size(48, 48),
+                          fixedSize: const Size(48, 48),
                           backgroundColor: scheme.surfaceContainerHigh
                               .withValues(alpha: 0.9),
                           foregroundColor: scheme.onSurface,
@@ -418,6 +434,9 @@ class ProfileHeaderDelegate extends SliverPersistentHeaderDelegate {
         isOnline != oldDelegate.isOnline ||
         isMe != oldDelegate.isMe ||
         topInset != oldDelegate.topInset ||
-        heroTag != oldDelegate.heroTag;
+        textScale != oldDelegate.textScale ||
+        heroTag != oldDelegate.heroTag ||
+        onQr != oldDelegate.onQr ||
+        onMore != oldDelegate.onMore;
   }
 }

@@ -39,6 +39,9 @@ class SettingsListItem extends ConsumerWidget {
     this.dense = false,
     this.attention,
     this.attentionColor,
+    this.menuController,
+    this.menuChildren,
+    this.menuStyle,
     super.key,
   });
 
@@ -172,6 +175,13 @@ class SettingsListItem extends ConsumerWidget {
   /// Colour of the [attention] dot. The error colour when not given.
   final Color? attentionColor;
 
+  /// Optional menu controller and items anchored to the trailing value pill
+  /// (e.g. for [SettingsListItemType.choice] rows) so popups open right-aligned
+  /// under the pill rather than at the left edge of the row.
+  final MenuController? menuController;
+  final List<Widget>? menuChildren;
+  final MenuStyle? menuStyle;
+
   /// Shown in place of [subtitle] while the row is not [enabled], so a
   /// greyed-out row says what would bring it back.
   final String? disabledReason;
@@ -245,7 +255,14 @@ class SettingsListItem extends ConsumerWidget {
         ? null
         : toggle
         ? (onChanged == null ? null : () => change(!(boolValue ?? false)))
-        : onTap;
+        : onTap ??
+              (menuController != null &&
+                      menuChildren != null &&
+                      menuChildren!.isNotEmpty
+                  ? () => menuController!.isOpen
+                        ? menuController!.close()
+                        : menuController!.open()
+                  : null);
     Widget? action = pending
         ? const SizedBox(
             width: 52,
@@ -324,6 +341,37 @@ class SettingsListItem extends ConsumerWidget {
             action,
           ],
         ],
+      );
+    }
+    if (menuChildren != null && menuChildren!.isNotEmpty) {
+      action = MenuAnchor(
+        controller: menuController,
+        style:
+            menuStyle ??
+            MenuStyle(
+              backgroundColor: WidgetStatePropertyAll<Color>(
+                scheme.surfaceContainerHighest,
+              ),
+              surfaceTintColor: const WidgetStatePropertyAll<Color>(
+                Colors.transparent,
+              ),
+              elevation: const WidgetStatePropertyAll<double>(3),
+              side: WidgetStatePropertyAll<BorderSide>(
+                BorderSide(
+                  color: scheme.outlineVariant.withValues(alpha: 0.65),
+                ),
+              ),
+              shape: WidgetStatePropertyAll<OutlinedBorder>(
+                RoundedSuperellipseBorder(
+                  borderRadius: BorderRadius.circular(20),
+                ),
+              ),
+              padding: const WidgetStatePropertyAll<EdgeInsetsGeometry>(
+                EdgeInsets.symmetric(vertical: 6),
+              ),
+            ),
+        menuChildren: menuChildren!,
+        child: action ?? const SizedBox.shrink(),
       );
     }
     if (attention != null) {

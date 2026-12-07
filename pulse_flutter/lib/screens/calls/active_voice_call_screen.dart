@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:pulse_flutter/core/motion/m3_motion.dart';
 import 'package:pulse_flutter/core/theme/app_surfaces.dart';
+import 'package:pulse_flutter/core/theme/app_typography.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pulse_flutter/core/call_design_tokens.dart';
 import 'package:pulse_flutter/core/theme/app_colors.dart';
@@ -60,11 +61,12 @@ class _ActiveVoiceCallScreenState extends ConsumerState<ActiveVoiceCallScreen>
   }
 
   int _retryCount = 0;
+  bool _endedHandled = false;
 
   // Seed-derived scheme (CAM16) is expensive and this screen rebuilds on every
   // call tick, so it is memoized per seed color.
   Color? _cachedSeed;
-  ColorScheme? _cachedCallScheme;
+  ThemeData? _cachedCallTheme;
 
   void _listenToState() {
     final session = ref.read(callSessionProvider)?.session;
@@ -87,14 +89,7 @@ class _ActiveVoiceCallScreenState extends ConsumerState<ActiveVoiceCallScreen>
       }
       lastState = data.state;
       if (data.state == CallSessionState.ended) {
-        ref.read(appSoundProvider).playEvent(SoundEvent.callEnded);
-        if (data.fatalError != null) {
-          AppToast.showError(
-            context,
-            context.l10n.callFailureMessage(data.fatalError!),
-          );
-        }
-        _popOrGoHome();
+        _handleCallEnded(fatalError: data.fatalError);
       }
       // The screen rebuilds from callSessionProvider and the timer is a
       // ValueNotifier, so this setState only doubled the per-tick cost.
@@ -118,33 +113,70 @@ class _ActiveVoiceCallScreenState extends ConsumerState<ActiveVoiceCallScreen>
     }
   }
 
+  void _exitCallScreen() {
+    if (!mounted) return;
+    final Route<dynamic>? myRoute = ModalRoute.of(context);
+    final NavigatorState rootNav = Navigator.of(context, rootNavigator: true);
+    if (myRoute != null && !myRoute.isCurrent && rootNav.canPop()) {
+      rootNav.popUntil((Route<dynamic> r) => r == myRoute || r.isFirst);
+    }
+    if (mounted) _popOrGoHome();
+  }
+
+  void _handleCallEnded({String? fatalError}) {
+    if (_endedHandled) return;
+    _endedHandled = true;
+    ref.read(appSoundProvider).playEvent(SoundEvent.callEnded);
+    if (fatalError != null && mounted) {
+      AppToast.showError(
+        context,
+        context.l10n.callFailureMessage(fatalError),
+      );
+    }
+    _exitCallScreen();
+  }
+
   Future<void> _endCall() async {
-    HapticService.confirm();
+    if (_endedHandled) return;
+    _endedHandled = true;
     ref.read(appSoundProvider).playEvent(SoundEvent.callEnded);
     final manager = ref.read(callSessionProvider);
     await manager?.end();
-    if (mounted) _popOrGoHome();
+    if (mounted) _exitCallScreen();
   }
 
   @override
   Widget build(BuildContext context) {
     super.build(context);
     final session = ref.watch(callSessionProvider)?.session;
-    final ColorScheme appScheme = Theme.of(context).colorScheme;
-    if (_cachedCallScheme == null || _cachedSeed != appScheme.primary) {
+    final ThemeData parentTheme = Theme.of(context);
+    final ColorScheme appScheme = parentTheme.colorScheme;
+    if (_cachedCallTheme == null || _cachedSeed != appScheme.primary) {
       _cachedSeed = appScheme.primary;
-      _cachedCallScheme = AppSurfaces.neutralize(
+      final ColorScheme scheme = AppSurfaces.neutralize(
         ColorScheme.fromSeed(
           seedColor: appScheme.primary,
           brightness: Brightness.dark,
         ),
       );
+      _cachedCallTheme = ThemeData(
+        useMaterial3: true,
+        brightness: Brightness.dark,
+        colorScheme: scheme,
+        scaffoldBackgroundColor: CallTokens.darkSurface,
+        textTheme: AppTypography.build(scheme),
+        extensions: parentTheme.extensions.values,
+      );
     }
-    final ColorScheme callScheme = _cachedCallScheme!;
-    final textTheme = Theme.of(context).textTheme;
+    final ThemeData callTheme = _cachedCallTheme!;
+    final ColorScheme callScheme = callTheme.colorScheme;
+    final TextTheme textTheme = callTheme.textTheme;
 
     if (session == null) {
-      return const Scaffold(backgroundColor: CallTokens.darkSurface);
+      return Theme(
+        data: callTheme,
+        child: const Scaffold(backgroundColor: CallTokens.darkSurface),
+      );
     }
 
     final CallSessionData data = session.currentData;
@@ -160,7 +192,9 @@ class _ActiveVoiceCallScreenState extends ConsumerState<ActiveVoiceCallScreen>
     final double bottomInset = MediaQuery.paddingOf(context).bottom;
     final bool isSpeaking = participants.any((p) => p.isSpeaking);
 
-    return Scaffold(
+    return Theme(
+      data: callTheme,
+      child: Scaffold(
       backgroundColor: CallTokens.darkSurface,
       body: CallAmbientMesh(
         scheme: callScheme,
@@ -572,20 +606,14 @@ class _ActiveVoiceCallScreenState extends ConsumerState<ActiveVoiceCallScreen>
                 data: data,
                 scheme: callScheme,
                 onEnd: _endCall,
-                onToggleVideo: () {
-                  HapticService.tap();
-                  session.toggleVideo();
-                },
-                onMinimize: () {
-                  HapticService.tap();
-                  _popOrGoHome();
-                },
+                onToggleVideo: session.toggleVideo,
               ),
               SizedBox(height: bottomInset > 0 ? 0 : 8),
             ],
           ),
         ),
       ),
+    ),
     );
   }
 }

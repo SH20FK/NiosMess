@@ -189,45 +189,62 @@ class _M3RouteTabSwitcherState extends State<M3RouteTabSwitcher>
     super.dispose();
   }
 
+  static const AlwaysStoppedAnimation<double> _staticAnimation =
+      AlwaysStoppedAnimation<double>(1.0);
+
   @override
-  Widget build(BuildContext context) => AnimatedBuilder(
-    animation: _opacity,
-    builder: (context, _) => Stack(
+  Widget build(BuildContext context) {
+    final bool isAnimating = _phase != _Phase.idle;
+    return Stack(
       fit: StackFit.expand,
       children: [
         for (var i = 0; i < widget.children.length; i++)
-          Offstage(
-            key: ValueKey(i),
-            offstage: i != _visible,
-            child: TickerMode(
-              enabled: i == _visible,
-              child: ExcludeFocus(
-                excluding: i != widget.index || _phase != _Phase.idle,
-                child: ExcludeSemantics(
-                  excluding: i != widget.index || _phase != _Phase.idle,
-                  child: IgnorePointer(
-                    ignoring: i != widget.index || _phase != _Phase.idle,
-                    // The boundary belongs *inside* the opacity: the composite
-                    // layer can then fade the cached child instead of
-                    // re-rasterizing the whole page into a saveLayer per frame.
-                    child: Opacity(
-                      opacity: i == _visible ? _opacity.value : 1,
-                      child: RepaintBoundary(
-                        child: Transform.translate(
-                          offset: Offset(i == _visible ? _offset : 0, 0),
-                          child: Transform.scale(
-                            scale: i == _visible ? _scale : 1,
-                            child: widget.children[i],
-                          ),
-                        ),
-                      ),
+          _buildTabSlot(i, isAnimating: isAnimating),
+      ],
+    );
+  }
+
+  Widget _buildTabSlot(int i, {required bool isAnimating}) {
+    final bool isVisible = i == _visible;
+    final bool interactive = i == widget.index && !isAnimating;
+    final bool animateSlot = isVisible && isAnimating;
+
+    // Keep the widget tree shape invariant across offstage/visible and
+    // idle/animating states so child Element state & ScrollControllers are
+    // never recreated. Put RepaintBoundary *inside* Transform and pass it as
+    // AnimatedBuilder.child so transforms & compositor opacity reuse the
+    // cached GPU layer without re-rasterizing the page on every frame.
+    // At rest (FadeTransition with kAlwaysCompleteAnimation / opacity 1.0),
+    // RenderAnimatedOpacity skips pushing an OpacityLayer (zero saveLayer).
+    return Offstage(
+      key: ValueKey(i),
+      offstage: !isVisible,
+      child: TickerMode(
+        enabled: isVisible,
+        child: ExcludeFocus(
+          excluding: !interactive,
+          child: ExcludeSemantics(
+            excluding: !interactive,
+            child: IgnorePointer(
+              ignoring: !interactive,
+              child: FadeTransition(
+                opacity: animateSlot ? _opacity : _staticAnimation,
+                child: AnimatedBuilder(
+                  animation: animateSlot ? _opacity : _staticAnimation,
+                  builder: (context, child) => Transform.translate(
+                    offset: animateSlot ? Offset(_offset, 0) : Offset.zero,
+                    child: Transform.scale(
+                      scale: animateSlot ? _scale : 1,
+                      child: child,
                     ),
                   ),
+                  child: RepaintBoundary(child: widget.children[i]),
                 ),
               ),
             ),
           ),
-      ],
-    ),
-  );
+        ),
+      ),
+    );
+  }
 }

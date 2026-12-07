@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:pulse_flutter/core/motion/m3_motion.dart';
 import 'package:pulse_flutter/core/motion/m3_spring_constants.dart';
 import 'package:pulse_flutter/core/sound/app_sound.dart';
 import 'package:pulse_flutter/core/theme/expressive_tokens.dart';
@@ -138,9 +139,9 @@ class _EqualChoicePill<T> extends StatelessWidget {
             onTap: enabled ? onPick : null,
             customBorder: const StadiumBorder(),
             child: AnimatedContainer(
-              duration: M3Durations.spatialFast,
-              curve: M3SpringCurves.spatialFast,
-              constraints: const BoxConstraints(minHeight: 44),
+              duration: context.motionDuration(M3Durations.effectsFast),
+              curve: M3SpringCurves.effectsFast,
+              constraints: const BoxConstraints(minHeight: 48),
               padding: const EdgeInsets.symmetric(
                 horizontal: AppSpacing.sm,
                 vertical: AppSpacing.sm,

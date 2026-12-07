@@ -86,56 +86,79 @@ class _AboutBugReportDialogState extends ConsumerState<AboutBugReportDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => PopScope(
-    canPop: _allowPop,
-    onPopInvokedWithResult: (popped, _) {
-      if (!popped) _close();
-    },
-    child: AppDialog(
-      title: context.l10n.aboutReportBugAction,
-      icon: Icons.bug_report_outlined,
-      actions: [
-        AppDialogAction(
-          label: context.l10n.commonCancel,
-          onPressed: _sending ? null : _close,
-        ),
-        AppDialogAction(
-          label: context.l10n.settingsSubmit,
-          isPrimary: true,
-          isLoading: _sending,
-          onPressed:
-              _sending ||
-                  _subject.text.trim().isEmpty ||
-                  _description.text.trim().isEmpty
-              ? null
-              : _submit,
-        ),
-      ],
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          TextField(
-            controller: _subject,
-            enabled: !_sending,
-            textInputAction: TextInputAction.next,
-            maxLength: 200,
-            decoration: InputDecoration(
-              labelText: context.l10n.aboutReportSubject,
-            ),
+  Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final OutlineInputBorder enabledBorder = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(AppShape.field),
+      borderSide: BorderSide(color: scheme.outlineVariant, width: 1.2),
+    );
+    final OutlineInputBorder focusedBorder = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(AppShape.field),
+      borderSide: BorderSide(color: scheme.primary, width: 1.8),
+    );
+
+    return PopScope(
+      canPop: _allowPop,
+      onPopInvokedWithResult: (popped, _) {
+        if (!popped) _close();
+      },
+      child: AppDialog(
+        title: context.l10n.aboutReportBugAction,
+        icon: Icons.bug_report_outlined,
+        actions: [
+          AppDialogAction(
+            label: context.l10n.commonCancel,
+            onPressed: _sending ? null : _close,
           ),
-          const SizedBox(height: AppSpacing.md),
-          TextField(
-            controller: _description,
-            enabled: !_sending,
-            minLines: 3,
-            maxLines: 6,
-            maxLength: 10000,
-            decoration: InputDecoration(
-              labelText: context.l10n.aboutReportDescription,
-            ),
+          AppDialogAction(
+            label: context.l10n.settingsSubmit,
+            isPrimary: true,
+            isLoading: _sending,
+            onPressed:
+                _sending ||
+                    _subject.text.trim().isEmpty ||
+                    _description.text.trim().isEmpty
+                ? null
+                : _submit,
           ),
         ],
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: _subject,
+              enabled: !_sending,
+              textInputAction: TextInputAction.next,
+              maxLength: 200,
+              decoration: InputDecoration(
+                labelText: context.l10n.aboutReportSubject,
+                filled: true,
+                fillColor: scheme.surfaceContainerLow,
+                border: enabledBorder,
+                enabledBorder: enabledBorder,
+                focusedBorder: focusedBorder,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            TextField(
+              controller: _description,
+              enabled: !_sending,
+              minLines: 3,
+              maxLines: 6,
+              maxLength: 10000,
+              decoration: InputDecoration(
+                labelText: context.l10n.aboutReportDescription,
+                alignLabelWithHint: true,
+                filled: true,
+                fillColor: scheme.surfaceContainerLow,
+                border: enabledBorder,
+                enabledBorder: enabledBorder,
+                focusedBorder: focusedBorder,
+              ),
+            ),
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }

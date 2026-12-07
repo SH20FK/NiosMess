@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:pulse_flutter/core/theme/expressive_tokens.dart';
-import 'package:pulse_flutter/core/utils/haptic_service.dart';
 import 'package:pulse_flutter/widgets/motion/m3_entrance.dart';
 import 'package:pulse_flutter/widgets/settings/pressable_surface.dart';
 
@@ -43,22 +42,46 @@ class SettingsBentoHero extends StatelessWidget {
   Widget build(BuildContext context) {
     if (metrics.isEmpty) return const SizedBox.shrink();
     final double radius = (AppRadii.of(context).lg + 4).clamp(18.0, 28.0);
+    final double textScale = MediaQuery.textScalerOf(context).scale(1.0);
 
-    final Widget row = Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        for (int i = 0; i < metrics.length; i++) ...<Widget>[
-          if (i > 0) const SizedBox(width: AppSpacing.sm),
-          Expanded(
-            child: _BentoMetricTile(metric: metrics[i], radius: radius),
+    final Widget content = LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) {
+        final bool stackVertically =
+            metrics.length > 1 &&
+            (textScale >= 1.35 || constraints.maxWidth < 340);
+
+        if (stackVertically) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              for (int i = 0; i < metrics.length; i++) ...<Widget>[
+                if (i > 0) const SizedBox(height: AppSpacing.sm),
+                _BentoMetricTile(metric: metrics[i], radius: radius),
+              ],
+            ],
+          );
+        }
+
+        return IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              for (int i = 0; i < metrics.length; i++) ...<Widget>[
+                if (i > 0) const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: _BentoMetricTile(metric: metrics[i], radius: radius),
+                ),
+              ],
+            ],
           ),
-        ],
-      ],
+        );
+      },
     );
 
     final Widget wrapped = Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-      child: row,
+      child: content,
     );
     return animateEntrance ? M3Entrance(offsetY: 12, child: wrapped) : wrapped;
   }
@@ -101,6 +124,7 @@ class _BentoMetricTile extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
         Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             SizedBox.square(
               dimension: 28,
@@ -114,13 +138,17 @@ class _BentoMetricTile extends StatelessWidget {
             ),
             const SizedBox(width: AppSpacing.sm),
             Expanded(
-              child: Text(
-                metric.label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: text.labelSmall?.copyWith(
-                  color: sub,
-                  fontWeight: FontWeight.w600,
+              child: Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Text(
+                  metric.label,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: text.labelSmall?.copyWith(
+                    color: sub,
+                    fontWeight: FontWeight.w600,
+                    height: 1.2,
+                  ),
                 ),
               ),
             ),
@@ -129,44 +157,48 @@ class _BentoMetricTile extends StatelessWidget {
         const SizedBox(height: 10),
         Text(
           metric.value,
-          maxLines: 1,
+          maxLines: 2,
           overflow: TextOverflow.ellipsis,
           style: text.titleMedium?.copyWith(
             color: fg,
             fontWeight: FontWeight.w800,
             letterSpacing: -0.2,
+            height: 1.2,
           ),
         ),
         if (metric.subtitle?.trim().isNotEmpty == true) ...<Widget>[
-          const SizedBox(height: 2),
+          const SizedBox(height: 3),
           Text(
             metric.subtitle!,
-            maxLines: 1,
+            maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: text.bodySmall?.copyWith(color: sub),
+            style: text.bodySmall?.copyWith(color: sub, height: 1.25),
           ),
         ],
       ],
     );
 
+    final RoundedSuperellipseBorder shape = AppRadii.superellipse(radius);
+
     if (metric.onTap != null) {
-      return PressableSurface(
-        color: bg,
-        borderRadius: BorderRadius.circular(radius),
-        padding: const EdgeInsets.all(14),
-        onTap: () {
-          HapticService.tap();
-          metric.onTap!();
-        },
-        child: content,
+      return Semantics(
+        button: true,
+        container: true,
+        child: ClipPath.shape(
+          shape: shape,
+          child: PressableSurface(
+            color: bg,
+            borderRadius: BorderRadius.circular(radius),
+            padding: const EdgeInsets.all(14),
+            onTap: metric.onTap,
+            child: content,
+          ),
+        ),
       );
     }
 
     return DecoratedBox(
-      decoration: ShapeDecoration(
-        color: bg,
-        shape: AppRadii.superellipse(radius),
-      ),
+      decoration: ShapeDecoration(color: bg, shape: shape),
       child: Padding(padding: const EdgeInsets.all(14), child: content),
     );
   }

@@ -1,4 +1,3 @@
-import 'package:pulse_flutter/core/theme/expressive_tokens.dart';
 import 'package:pulse_flutter/features/settings/presentation/settings_row.dart';
 import 'dart:async';
 import 'package:material_ui/material_ui.dart';
@@ -119,23 +118,20 @@ class _NotificationSettingsSectionState
             if (enabled &&
                 PushNotificationService.supportsPush &&
                 permission == true)
-              Padding(
-                padding: const EdgeInsetsDirectional.only(
-                  start: SettingsListItem.dividerIndent,
-                  end: AppSpacing.lg,
-                  bottom: AppSpacing.sm,
-                ),
-                child: ValueListenableBuilder<bool>(
-                  valueListenable: PushNotificationService.deviceRegistered,
-                  builder: (context, registered, _) => Text(
-                    registered
-                        ? l10n.noticeDeviceRegistered
-                        : l10n.noticeDevicePending,
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: scheme.onSurfaceVariant,
+              ValueListenableBuilder<bool>(
+                valueListenable: PushNotificationService.deviceRegistered,
+                builder: (BuildContext context, bool registered, _) =>
+                    SettingsListItem.value(
+                      icon: registered
+                          ? Icons.verified_rounded
+                          : Icons.sync_rounded,
+                      iconColor: registered
+                          ? scheme.primary
+                          : scheme.onSurfaceVariant,
+                      title: registered
+                          ? l10n.noticeDeviceRegistered
+                          : l10n.noticeDevicePending,
                     ),
-                  ),
-                ),
               ),
             SettingsAnchor(
               id: 'push_notifications',

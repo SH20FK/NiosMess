@@ -245,15 +245,6 @@ class _SettingsPlusScreenState extends ConsumerState<SettingsPlusScreen> {
         // spent or still on offer, and the page says which.
         // The store is a native page; on the web the row below explains that
         // instead of quietly bouncing back to this screen.
-        if (!kIsWeb && (isPlus || inGrace))
-          Padding(
-            padding: const EdgeInsets.only(bottom: AppSpacing.md),
-            child: FilledButton.tonalIcon(
-              onPressed: _openStore,
-              icon: const Icon(Icons.workspace_premium_rounded),
-              label: Text(context.l10n.settingsPlusManageSubscription),
-            ),
-          ),
         if (auth.profile?.aiUsage != null) ...[
           AiUsageIndicatorCard(usage: auth.profile!.aiUsage!),
           const SizedBox(height: AppSpacing.lg),
@@ -274,7 +265,9 @@ class _SettingsPlusScreenState extends ConsumerState<SettingsPlusScreen> {
               SettingsListItem.nav(
                 key: const ValueKey<String>('settings-plus-store'),
                 icon: Icons.storefront_rounded,
-                title: context.l10n.auditPlusPurchaseTitle,
+                title: (isPlus || inGrace)
+                    ? context.l10n.settingsPlusManageSubscription
+                    : context.l10n.auditPlusPurchaseTitle,
                 onTap: _openStore,
               ),
           ],

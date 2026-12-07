@@ -3666,9 +3666,8 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String contactsMembersCount(int count) {
-    return '$count members';
-  }
+  String contactsMembersCount(int count) =>
+      count == 1 ? '1 member' : '$count members';
 
   @override
   String get settingsSupportEmail => 'support@ni-os.ru';
@@ -5434,4 +5433,254 @@ class AppLocalizationsEn extends AppLocalizations {
   String get callDevicesSubtitle => 'Audio & camera';
   @override
   String get callToolsSectionTitle => 'Call tools';
+  @override
+  String get mediaActionRotate => 'Rotate';
+  @override
+  String get videoSpeed2x => '2× speed';
+  @override
+  String videoSeekSeconds(String sign, int seconds) => '$sign$seconds s';
+  @override
+  String get videoRotateScreenTooltip => 'Rotate screen';
+  @override
+  String get feedVideoBadge => 'VIDEO';
+  @override
+  String get settingsStorageEnvironment => 'Environment';
+  @override
+  String get settingsStorageWebCache => 'Web cache';
+  @override
+  String get settingsGraphicsLite => 'Lite';
+  @override
+  String get settingsGraphicsFull => 'Full';
+  @override
+  String get settingsDeviceHz => 'Hz';
+  @override
+  String get settingsDisplayRefreshTitle => 'Display refresh rate';
+  @override
+  String get settingsDisplayRefreshSubtitle =>
+      'Tap to re-request maximum display refresh mode';
+  @override
+  String settingsDisplayRefreshToast(int activeHz, int maxHz) =>
+      'Display: $activeHz Hz (max $maxHz Hz)';
+  @override
+  String appearanceShapeUiPill(int radius) => 'UI $radius dp';
+  @override
+  String appearanceShapeChatPill(int radius) => 'Chat $radius dp';
+  @override
+  String get notificationsSystemPushLabel => 'System Push';
+  @override
+  String get notificationsPushBlocked => 'Blocked';
+  @override
+  String get notificationsPushActive => 'Active';
+  @override
+  String get notificationsSoundMuted => 'Muted';
+  @override
+  String get notificationsHapticsOn => 'Haptics on';
+  @override
+  String get notificationsHapticsOff => 'Haptics off';
+  @override
+  String get securityDeviceGuardLabel => 'Device Guard';
+  @override
+  String get securityGuardLockOn => 'Lock On';
+  @override
+  String get securityGuardScreenHidden => 'Screen Hidden';
+  @override
+  String get securityGuardStandard => 'Standard';
+  @override
+  String get securityScreenshotAlertsOn => 'Screenshot alerts on';
+  @override
+  String get securityScreenshotAlertsOff => 'Screenshot alerts off';
+  @override
+  String get securityKeysAndSessions => 'Keys & sessions';
+  @override
+  String get securityEncryptionChatsSection => 'Encryption & Chats';
+  @override
+  String get securityScreenOsPrivacySection => 'Screen & OS Privacy';
+  @override
+  String get securityRecentsBlurTitle => 'Hide in Recents switcher';
+  @override
+  String get securityRecentsBlurSubtitle =>
+      'Blanks the app preview in Recents without blocking in-app screenshots';
+  @override
+  String get securityScreenshotAlertsTitle => 'Screenshot detection (Android 14+)';
+  @override
+  String get securityScreenshotAlertsSubtitle =>
+      'Detects screen captures via system callback without gallery access';
+  @override
+  String get securityHomeWidgetsTitle => 'Home widgets & chat shortcuts';
+  @override
+  String get securityHomeWidgetsSubtitle =>
+      'Publish recent chats to Material You widgets and Android Direct Share';
+  @override
+  String get sessionsActiveLabel => 'Active Sessions';
+  @override
+  String sessionsOtherCount(int count) => 'Other: $count';
+  @override
+  String get e2eeStatusReady => 'Ready';
+  @override
+  String get e2eeStatusNotSet => 'Not set';
+  @override
+  String get e2eeProtocolLabel => 'Protocol';
+  @override
+  String get niosIdMobileOnlyError =>
+      'NiosID and Authenticator management is only available in the Android/iOS app.';
+  @override
+  String get niosIdSignInRequired => 'Sign in required';
+  @override
+  String get niosIdRecoveryCodesTitle => 'NiosID Recovery Codes';
+  @override
+  String get niosIdRecoveryCodesHint =>
+      'Save these 8 one-time recovery codes. They will not be shown again.';
+  @override
+  String get niosIdCodesCopied => 'Codes copied';
+  @override
+  String get niosIdCopyAction => 'Copy';
+  @override
+  String get niosIdSavedConfirm => 'Saved';
+  @override
+  String get niosIdChangePasswordTitle => 'Change NiosID Password';
+  @override
+  String get niosIdCurrentPasswordLabel => 'Current password';
+  @override
+  String get niosIdNewPasswordLabel => 'New password (10+ chars, A-Z, 0-9)';
+  @override
+  String get niosIdUpdatePasswordAction => 'Update';
+  @override
+  String get niosIdPasswordUpdated => 'NiosID password updated';
+  @override
+  String get niosIdSessionWarmupLabel => 'Session Warmup · 14 days';
+  @override
+  String get niosIdSessionWarmupDesc =>
+      'NiosID management and Authenticator enrollment unlock 14 days after signing in on a new device.';
+  @override
+  String niosIdSessionWarmupRemaining(int days, int hours) =>
+      'Remaining: ~${days}d ${hours}h';
+  @override
+  String get niosIdTotpHint =>
+      'Native NiosID one-time codes (NIOS-AUTH-V1). Standard TOTP apps are incompatible.';
+  @override
+  String get niosIdCodeCopied => 'Code copied';
+  @override
+  String niosIdSecondsLeft(int seconds) => '${seconds}s';
+  @override
+  String get niosIdEnableAuthDevice => 'Enable NiosAuth on this device';
+  @override
+  String get niosIdRotateAuthDevice => 'Rotate key on this device';
+  @override
+  String niosIdAuthDevicesCount(int count) => 'Authenticator devices ($count)';
+  @override
+  String get niosIdRemoveAuthDeviceTitle => 'Remove authenticator device?';
+  @override
+  String get niosIdAccountSection => 'NiosID Account';
+  @override
+  String get niosIdChangePasswordItem => 'Change NiosID password';
+  @override
+  String niosIdActiveSessionsCount(int count) => 'Active NiosID sessions ($count)';
+  @override
+  String get niosIdSessionFallbackName => 'NiosID session';
+  @override
+  String get niosIdRevokeSessionTooltip => 'Revoke session';
+  @override
+  String get niosIdRevokeSessionTitle => 'Revoke session?';
+  @override
+  String get niosIdRevokeAction => 'Revoke';
+  @override
+  String get niosIdRevokeAllSessionsItem => 'Revoke all NiosID sessions';
+  @override
+  String get niosIdRevokeAllSessionsTitle => 'Revoke all NiosID sessions?';
+  @override
+  String get niosIdRevokeAllSessionsSubtitle =>
+      'Other devices will need to sign in again.';
+  @override
+  String get niosIdRevokeAllAction => 'Revoke all';
+  @override
+  String niosIdConnectedAppsCount(int count) => 'Connected apps ($count)';
+  @override
+  String get niosIdDisconnectAppTitle => 'Disconnect app?';
+  @override
+  String get niosIdDisconnectAction => 'Disconnect';
+  @override
+  String get niosIdSecurityLogSection => 'Security log';
+  @override
+  String get profileMinuteShort => 'm';
+  @override
+  String get profileHourShort => 'h';
+  @override
+  String get profileSoundMuted => 'Muted';
+  @override
+  String get profileSoundOn => 'Sound';
+  @override
+  String get groupProfilePrivateInviteLink => 'Private invite link';
+  @override
+  String get groupProfileTopicThreads => 'Topic threads';
+  @override
+  String get groupProfileManageSubtitle => 'Permissions, roles and settings';
+  @override
+  String get contactsFavoritesTitle => 'Favorites';
+  @override
+  String get contactsEmptyMessage =>
+      'No contacts yet. Find people using the search bar above or the Add button.';
+  @override
+  String get contactsAllTitle => 'All contacts';
+  @override
+  String get appearanceShapeAndCorners => 'Shapes & corners';
+  @override
+  String get settingsChatsDoubleTapLabel => 'Double tap';
+  @override
+  String get settingsChatsDensityCompact => 'Compact';
+  @override
+  String get settingsChatsDensityStandard => 'Standard';
+  @override
+  String get settingsChatsEnterSends => 'Enter sends';
+  @override
+  String get settingsChatsEnterNewLine => 'Enter new line';
+  @override
+  String get legalDocCopied => 'Document text copied';
+  @override
+  String get legalCloseSearch => 'Close search';
+  @override
+  String get legalSearchInDoc => 'Search in document';
+  @override
+  String get legalCopyText => 'Copy text';
+  @override
+  String get legalSearchHint => 'Search in document...';
+  @override
+  String get legalLoadFailed => 'Failed to load document';
+  @override
+  String get legalOfficialDoc => 'NiosMess Official Agreement';
+  @override
+  String legalReadingTime(int minutes) => '~$minutes min read';
+  @override
+  String legalSectionsCount(int count) => '$count sections';
+  @override
+  String legalCopyEmail(String email) => 'Copy: $email';
+  @override
+  String legalEmailCopied(String email) => 'Email copied: $email';
+  @override
+  String get legalGotItClose => 'Got it, close';
+  @override
+  String get supportTicketNotFound => 'Ticket not found';
+  @override
+  String supportCloseTicketTitle(int id) => 'Close ticket #$id?';
+  @override
+  String get supportCloseTicketDesc =>
+      'Once closed, no new messages can be sent to this ticket.';
+  @override
+  String supportTicketClosedToast(int id) => 'Ticket #$id closed';
+  @override
+  String supportTicketTitle(int id) => 'Ticket #$id';
+  @override
+  String get supportCloseTicketAction => 'Close ticket';
+  @override
+  String get supportTicketUnavailable => 'Ticket unavailable';
+  @override
+  String supportSenderTeam(String appName) => '$appName Support';
+  @override
+  String get supportSenderYou => 'You';
+  @override
+  String get supportTicketClosedBanner =>
+      'This ticket is closed. If you have a new question, please create a new ticket.';
+  @override
+  String get supportReplyHint => 'Add a reply...';
+  @override
+  String get inboxBackToAttachments => 'Back to attachments';
 }

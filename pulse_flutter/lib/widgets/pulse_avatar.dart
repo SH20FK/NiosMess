@@ -99,6 +99,9 @@ class PulseAvatar extends ConsumerWidget {
             return _ShimmerPlaceholder(
               radius: radius,
               background: background,
+              foreground: foreground,
+              initials: initials,
+              textTheme: textTheme,
               shape: avatarShape,
             );
           },
@@ -121,6 +124,9 @@ class PulseAvatar extends ConsumerWidget {
           placeholder: (context, url) => _ShimmerPlaceholder(
             radius: radius,
             background: background,
+            foreground: foreground,
+            initials: initials,
+            textTheme: textTheme,
             shape: avatarShape,
           ),
           errorWidget: (context, url, error) => fallback,
@@ -225,20 +231,49 @@ class _ShimmerPlaceholder extends StatelessWidget {
   const _ShimmerPlaceholder({
     required this.radius,
     required this.background,
+    required this.foreground,
+    required this.initials,
+    required this.textTheme,
     required this.shape,
   });
   final double radius;
   final Color background;
+  final Color foreground;
+  final String initials;
+  final TextTheme textTheme;
   final AvatarShape shape;
 
   @override
   Widget build(BuildContext context) {
     final double size = radius * 2;
-    return PulseSkeletonBox(
+    return SizedBox(
       width: size,
       height: size,
-      color: background.withValues(alpha: 0.65),
-      shape: shape.borderFor(size),
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          PulseSkeletonBox(
+            width: size,
+            height: size,
+            color: background.withValues(alpha: 0.65),
+            shape: shape.borderFor(size),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(2),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                initials,
+                maxLines: 1,
+                style: textTheme.titleMedium?.copyWith(
+                  color: foreground.withValues(alpha: 0.72),
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

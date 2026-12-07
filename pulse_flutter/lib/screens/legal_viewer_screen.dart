@@ -1,14 +1,18 @@
 import 'dart:math' as math;
-import 'package:material_ui/material_ui.dart';
+
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:pulse_flutter/core/localization/l10n.dart';
 import 'package:pulse_flutter/core/motion/m3_motion.dart';
 import 'package:pulse_flutter/core/motion/m3_spring_constants.dart';
+import 'package:pulse_flutter/core/services/app_url_launcher.dart';
+import 'package:pulse_flutter/core/theme/expressive_tokens.dart';
 import 'package:pulse_flutter/core/utils/app_toast.dart';
 import 'package:pulse_flutter/core/utils/haptic_service.dart';
-import 'package:pulse_flutter/widgets/motion/m3_spring_switcher.dart';
-import 'package:pulse_flutter/widgets/pulse_loading_indicator.dart';
+import 'package:pulse_flutter/widgets/empty_state_widget.dart';
+import 'package:pulse_flutter/widgets/settings_ui.dart';
 
 enum LegalDocType { privacy, tos, consent }
 
@@ -29,10 +33,12 @@ class LegalViewerScreen extends ConsumerStatefulWidget {
 class _LegalViewerScreenState extends ConsumerState<LegalViewerScreen> {
   String _rawContent = '';
   bool _loading = true;
+  String? _loadError;
   _ParsedLegalDoc? _parsedDoc;
+  String? _parsedLocale;
   final TextEditingController _searchController = TextEditingController();
-  final ScrollController _scrollController = ScrollController();
   final Map<int, GlobalKey> _sectionKeys = <int, GlobalKey>{};
+  final List<TapGestureRecognizer> _recognizers = <TapGestureRecognizer>[];
   bool _searchActive = false;
   String _searchQuery = '';
 
@@ -41,7 +47,6 @@ class _LegalViewerScreenState extends ConsumerState<LegalViewerScreen> {
     super.initState();
     if (widget.initialContent != null) {
       _rawContent = widget.initialContent!;
-      _parsedDoc = _parseDoc(widget.initialContent!);
       _loading = false;
     } else {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -50,24 +55,55 @@ class _LegalViewerScreenState extends ConsumerState<LegalViewerScreen> {
         }
       });
     }
-    _searchController.addListener(() {
-      setState(() {
-        _searchQuery = _searchController.text.trim().toLowerCase();
-      });
-    });
+    _searchController.addListener(_onSearchChanged);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final String localeCode =
+        Localizations.maybeLocaleOf(context)?.languageCode ?? 'ru';
+    if (!_loading &&
+        _loadError == null &&
+        _rawContent.isNotEmpty &&
+        (_parsedDoc == null || _parsedLocale != localeCode)) {
+      _parsedLocale = localeCode;
+      _parsedDoc = _parseDoc(_rawContent, localeCode: localeCode);
+    }
   }
 
   @override
   void dispose() {
-    _searchController.dispose();
-    _scrollController.dispose();
+    _clearRecognizers();
+    _searchController
+      ..removeListener(_onSearchChanged)
+      ..dispose();
     super.dispose();
   }
 
+  void _clearRecognizers() {
+    for (final TapGestureRecognizer recognizer in _recognizers) {
+      recognizer.dispose();
+    }
+    _recognizers.clear();
+  }
+
+  void _onSearchChanged() {
+    final String next = _searchController.text.trim().toLowerCase();
+    if (next != _searchQuery) {
+      setState(() => _searchQuery = next);
+    }
+  }
+
   Future<void> _loadContent() async {
+    setState(() {
+      _loading = true;
+      _loadError = null;
+    });
     String assetPath;
     try {
-      final String locale = Localizations.maybeLocaleOf(context)?.languageCode ?? 'ru';
+      final String locale =
+          Localizations.maybeLocaleOf(context)?.languageCode ?? 'ru';
       switch (widget.docType) {
         case LegalDocType.privacy:
           assetPath = 'assets/legal/Privacy.txt';
@@ -82,26 +118,49 @@ class _LegalViewerScreenState extends ConsumerState<LegalViewerScreen> {
           break;
       }
       final String text = await rootBundle.loadString(assetPath);
-      if (mounted) {
-        setState(() {
-          _rawContent = text;
-          _parsedDoc = _parseDoc(text);
-          _loading = false;
-        });
-      }
+      if (!mounted) return;
+      final String activeLocale =
+          Localizations.maybeLocaleOf(context)?.languageCode ?? locale;
+      setState(() {
+        _rawContent = text;
+        _parsedLocale = activeLocale;
+        _parsedDoc = _parseDoc(text, localeCode: activeLocale);
+        _loading = false;
+      });
     } catch (e) {
-      if (mounted) {
-        setState(() {
-          _rawContent = 'Не удалось загрузить документ: $e';
-          _parsedDoc = null;
-          _loading = false;
-        });
-      }
+      if (!mounted) return;
+      setState(() {
+        _loadError = '$e';
+        _parsedDoc = null;
+        _loading = false;
+      });
     }
   }
 
-  _ParsedLegalDoc _parseDoc(String text) {
-    final List<String> rawLines = text.split('\n');
+  /// Splits bilingual legal assets (`# English ...` followed by `# Русский ...`)
+  /// so the user reads the document in their active locale instead of both
+  /// languages concatenated. Single-language assets and test fixtures pass
+  /// through unchanged.
+  String _selectLocaleBlock(String text, {required String localeCode}) {
+    final List<String> blocks = text.trim().split(RegExp(r'\n(?=#\s+[^#])'));
+    if (blocks.length < 2) return text;
+
+    final RegExp cyrillic = RegExp(r'[А-Яа-яЁё]');
+    if (localeCode == 'ru') {
+      return blocks.firstWhere(
+        (String b) => cyrillic.hasMatch(b.split('\n').first),
+        orElse: () => blocks.last,
+      );
+    }
+    return blocks.firstWhere(
+      (String b) => !cyrillic.hasMatch(b.split('\n').first),
+      orElse: () => blocks.first,
+    );
+  }
+
+  _ParsedLegalDoc _parseDoc(String text, {required String localeCode}) {
+    final String scopedText = _selectLocaleBlock(text, localeCode: localeCode);
+    final List<String> rawLines = scopedText.split('\n');
     String title = '';
     String? effectiveDate;
     final List<String> preamble = <String>[];
@@ -109,7 +168,6 @@ class _LegalViewerScreenState extends ConsumerState<LegalViewerScreen> {
     final List<String> closingNotes = <String>[];
 
     int lineIndex = 0;
-    // 1. Extract title (strip markdown hashes and asterisks)
     while (lineIndex < rawLines.length && rawLines[lineIndex].trim().isEmpty) {
       lineIndex++;
     }
@@ -121,11 +179,13 @@ class _LegalViewerScreenState extends ConsumerState<LegalViewerScreen> {
       lineIndex++;
     }
 
-    // 2. Extract date and sections
-    // Matches both "1. Section" and "## 1. Section"
-    final RegExp sectionHeaderRegex = RegExp(r'^(?:##\s+)?(\d+)\.\s+(.*)');
+    // Matches numbered headings ("1. Section", "## 1. Section") and unnumbered
+    // Markdown H2 headings ("## Data and purposes").
+    final RegExp numberedSectionRegex = RegExp(r'^(?:##\s+)?(\d+)\.\s+(.*)');
+    final RegExp h2SectionRegex = RegExp(r'^##\s+(.+)');
     bool inPreamble = true;
     _LegalSection? currentSection;
+    int autoNumber = 0;
 
     for (; lineIndex < rawLines.length; lineIndex++) {
       final String line = rawLines[lineIndex].trim();
@@ -134,19 +194,27 @@ class _LegalViewerScreenState extends ConsumerState<LegalViewerScreen> {
       final String lower = line.toLowerCase();
       if (lower.contains('effective date:') ||
           lower.contains('last updated:') ||
+          lower.contains('version dated') ||
+          lower.contains('редакция от') ||
           lower.contains('дата вступления в силу:')) {
         effectiveDate = line.replaceAll('*', '').trim();
         continue;
       }
 
-      final Match? match = sectionHeaderRegex.firstMatch(line);
-      if (match != null) {
+      final Match? numberedMatch = numberedSectionRegex.firstMatch(line);
+      final Match? h2Match =
+          numberedMatch == null ? h2SectionRegex.firstMatch(line) : null;
+      if (numberedMatch != null || h2Match != null) {
         inPreamble = false;
         if (currentSection != null) {
           sections.add(currentSection);
         }
-        final String number = match.group(1)!;
-        final String cleanTitle = match.group(2)!.replaceAll('*', '').trim();
+        autoNumber += 1;
+        final String number =
+            numberedMatch != null ? numberedMatch.group(1)! : '$autoNumber';
+        final String rawSectionTitle =
+            numberedMatch != null ? numberedMatch.group(2)! : h2Match!.group(1)!;
+        final String cleanTitle = rawSectionTitle.replaceAll('*', '').trim();
         currentSection = _LegalSection(
           number: number,
           title: cleanTitle,
@@ -159,7 +227,6 @@ class _LegalViewerScreenState extends ConsumerState<LegalViewerScreen> {
       if (inPreamble) {
         preamble.add(line);
       } else if (currentSection != null) {
-        // If line is closing confirmation (like "Настоящим я подтверждаю...")
         if (line.startsWith('Настоящим я подтверждаю') ||
             line.startsWith('I hereby confirm')) {
           sections.add(currentSection);
@@ -177,8 +244,7 @@ class _LegalViewerScreenState extends ConsumerState<LegalViewerScreen> {
       sections.add(currentSection);
     }
 
-    // Calculate reading time
-    final int words = text.split(RegExp(r'\s+')).length;
+    final int words = scopedText.split(RegExp(r'\s+')).length;
     final int readMinutes = math.max(1, (words / 170).ceil());
 
     return _ParsedLegalDoc(
@@ -227,220 +293,200 @@ class _LegalViewerScreenState extends ConsumerState<LegalViewerScreen> {
   }
 
   void _copyDocument() {
-    Clipboard.setData(ClipboardData(text: _rawContent));
+    final String localeCode =
+        _parsedLocale ??
+        (Localizations.maybeLocaleOf(context)?.languageCode ?? 'ru');
+    final String textToCopy = _selectLocaleBlock(
+      _rawContent,
+      localeCode: localeCode,
+    );
+    Clipboard.setData(ClipboardData(text: textToCopy));
     HapticService.lightImpact();
-    AppToast.showSuccess(context, 'Текст документа скопирован');
+    AppToast.showSuccess(
+      context,
+      context.l10n.legalDocCopied,
+    );
   }
 
   @override
   Widget build(BuildContext context) {
+    _clearRecognizers();
     final ColorScheme scheme = Theme.of(context).colorScheme;
     final TextTheme textTheme = Theme.of(context).textTheme;
+    final l = context.l10n;
 
-    return Scaffold(
-      backgroundColor: scheme.surface,
-      appBar: AppBar(
-        title: M3SpringSwitcher(
-          type: M3SwitcherType.fadeSlideY,
-          duration: M3Durations.short3,
-          child: _searchActive
-              ? TextField(
-                  key: const ValueKey<String>('legal-search-field'),
-                  controller: _searchController,
-                  autofocus: true,
-                  style: textTheme.bodyLarge?.copyWith(color: scheme.onSurface),
-                  decoration: InputDecoration(
-                    hintText: 'Поиск по документу...',
-                    hintStyle: textTheme.bodyMedium?.copyWith(
-                      color: scheme.onSurfaceVariant.withValues(alpha: 0.7),
-                    ),
-                    border: InputBorder.none,
-                  ),
-                )
-              : Text(
-                  _screenTitle,
-                  key: const ValueKey<String>('legal-title'),
-                  style: textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: -0.2,
-                    color: scheme.onSurface,
-                  ),
+    final List<int> matchingIndices = <int>[
+      if (_parsedDoc != null)
+        for (int i = 0; i < _parsedDoc!.sections.length; i++)
+          if (_searchQuery.isEmpty ||
+              _parsedDoc!.sections[i].title
+                  .toLowerCase()
+                  .contains(_searchQuery) ||
+              _parsedDoc!.sections[i].paragraphs
+                  .any((String p) => p.toLowerCase().contains(_searchQuery)))
+            i,
+    ];
+
+    return Column(
+      children: [
+        Expanded(
+          child: SettingsShell(
+            title: _screenTitle,
+            actions: [
+              IconButton.filledTonal(
+                icon: Icon(
+                  _searchActive ? Icons.close_rounded : Icons.search_rounded,
                 ),
-        ),
-        centerTitle: false,
-        backgroundColor: scheme.surface,
-        iconTheme: IconThemeData(color: scheme.onSurface),
-        actionsIconTheme: IconThemeData(color: scheme.onSurface),
-        elevation: 0,
-        scrolledUnderElevation: 2,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_rounded),
-          tooltip: 'Назад',
-          onPressed: () => Navigator.of(context).pop(),
-        ),
-        // `actions` takes a list, so the switcher lives in one Row item.
-        actions: [
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              M3SpringSwitcher(
-                type: M3SwitcherType.fadeSlideY,
-                duration: M3Durations.short3,
-                child: _searchActive
-                    ? IconButton(
-                        key: const ValueKey<String>('legal-search-close'),
-                        icon: const Icon(Icons.close_rounded),
-                        tooltip: 'Закрыть поиск',
-                        onPressed: () {
-                          setState(() {
-                            _searchActive = false;
-                            _searchController.clear();
-                            _searchQuery = '';
-                          });
-                        },
-                      )
-                    : Row(
-                        key: const ValueKey<String>('legal-actions'),
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          IconButton(
-                            icon: const Icon(Icons.search_rounded),
-                            tooltip: 'Поиск в документе',
-                            onPressed: () {
-                              setState(() => _searchActive = true);
-                            },
-                          ),
-                          IconButton(
-                            icon: const Icon(Icons.copy_rounded),
-                            tooltip: 'Скопировать текст',
-                            onPressed: _copyDocument,
-                          ),
-                        ],
-                      ),
+                tooltip: _searchActive
+                    ? l.legalCloseSearch
+                    : l.legalSearchInDoc,
+                onPressed: () {
+                  HapticService.tap();
+                  setState(() {
+                    _searchActive = !_searchActive;
+                    if (!_searchActive) {
+                      _searchController.clear();
+                      _searchQuery = '';
+                    }
+                  });
+                },
               ),
-              const SizedBox(width: 4),
+              const SizedBox(width: AppSpacing.xs),
+              IconButton.filledTonal(
+                icon: const Icon(Icons.copy_rounded),
+                tooltip: l.legalCopyText,
+                onPressed: _rawContent.isEmpty ? null : _copyDocument,
+              ),
+              const SizedBox(width: AppSpacing.xs),
+            ],
+            hero: (!_loading && _parsedDoc != null)
+                ? _buildHeroHeader(scheme, textTheme)
+                : null,
+            children: [
+              if (_searchActive) ...[
+                SearchBar(
+                  controller: _searchController,
+                  autoFocus: true,
+                  hintText: l.legalSearchHint,
+                  leading: Icon(
+                    Icons.search_rounded,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                  trailing: [
+                    if (_searchQuery.isNotEmpty)
+                      IconButton(
+                        icon: const Icon(Icons.close_rounded),
+                        tooltip: MaterialLocalizations.of(
+                          context,
+                        ).deleteButtonTooltip,
+                        onPressed: () {
+                          _searchController.clear();
+                          HapticService.tap();
+                        },
+                      ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.lg),
+              ],
+              if (_loading)
+                const SettingsSection(children: [SettingsSkeleton(rows: 5)])
+              else if (_loadError != null || _parsedDoc == null)
+                SettingsErrorSection(
+                  title: l.commonError,
+                  message: _loadError ?? l.legalLoadFailed,
+                  onRetry: widget.initialContent == null ? _loadContent : null,
+                )
+              else ...[
+                if (_searchQuery.isEmpty &&
+                    _parsedDoc!.sections.isNotEmpty) ...[
+                  _buildSectionChipsBar(scheme, textTheme),
+                  const SizedBox(height: AppSpacing.lg),
+                ],
+                if (_parsedDoc!.preamble.isNotEmpty && _searchQuery.isEmpty) ...[
+                  _buildPreambleCard(scheme, textTheme),
+                  const SizedBox(height: AppSpacing.lg),
+                ],
+                if (_parsedDoc!.sections.isNotEmpty && matchingIndices.isEmpty)
+                  EmptyStateWidget(
+                    compact: true,
+                    icon: Icons.search_off_rounded,
+                    title: l.commonSearch,
+                    subtitle: _searchQuery,
+                  )
+                else
+                  for (final int i in matchingIndices) ...[
+                    Padding(
+                      key: _sectionKeys.putIfAbsent(i, () => GlobalKey()),
+                      padding: const EdgeInsets.only(bottom: AppSpacing.lg),
+                      child: _buildSectionCard(
+                        _parsedDoc!.sections[i],
+                        scheme,
+                        textTheme,
+                      ),
+                    ),
+                  ],
+                if (_parsedDoc!.closingNotes.isNotEmpty &&
+                    _searchQuery.isEmpty)
+                  _buildClosingNotesCard(scheme, textTheme),
+              ],
             ],
           ),
-        ],
-      ),
-      body: SafeArea(
-        child: _loading
-            ? const Center(child: AppLoadingIndicator())
-            : _parsedDoc == null
-                ? Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Text(_rawContent, textAlign: TextAlign.center),
-                    ),
-                  )
-                : Center(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 800),
-                      child: SingleChildScrollView(
-                        controller: _scrollController,
-                        padding: const EdgeInsets.fromLTRB(20, 16, 20, 40),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            // ── Hero Document Header ────────────────────────
-                            _buildHeroHeader(scheme, textTheme),
-                            const SizedBox(height: 16),
-
-                            // ── Sticky / Scrollable Section Chips Bar ────────
-                            if (_searchQuery.isEmpty &&
-                                _parsedDoc!.sections.isNotEmpty) ...[
-                              _buildSectionChipsBar(scheme, textTheme),
-                              const SizedBox(height: 16),
-                            ],
-
-                            // ── Preamble Card ───────────────────────────────
-                            if (_parsedDoc!.preamble.isNotEmpty) ...[
-                              _buildPreambleCard(scheme, textTheme),
-                              const SizedBox(height: 16),
-                            ],
-
-                            // ── Document Sections & Body ────────────────────
-                            for (int i = 0; i < _parsedDoc!.sections.length; i++) ...[
-                              if (_searchQuery.isEmpty ||
-                                  _parsedDoc!.sections[i].title
-                                      .toLowerCase()
-                                      .contains(_searchQuery) ||
-                                  _parsedDoc!.sections[i].paragraphs
-                                      .any((p) => p.toLowerCase().contains(_searchQuery))) ...[
-                                Padding(
-                                  key: _sectionKeys.putIfAbsent(i, () => GlobalKey()),
-                                  padding: const EdgeInsets.only(bottom: 16),
-                                  child: _buildSectionCard(
-                                    _parsedDoc!.sections[i],
-                                    i,
-                                    scheme,
-                                    textTheme,
-                                  ),
-                                ),
-                              ],
-                            ],
-
-                            // ── Closing Notes / Confirmation ────────────────
-                            if (_parsedDoc!.closingNotes.isNotEmpty)
-                              _buildClosingNotesCard(scheme, textTheme),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-      ),
-      bottomNavigationBar: _buildBottomConfirmBar(scheme, textTheme),
+        ),
+        _buildBottomConfirmBar(scheme, textTheme),
+      ],
     );
   }
 
-  Widget _buildHeroHeader(ColorScheme scheme, TextTheme textTheme) {
-    return Container(
-      padding: const EdgeInsets.all(22),
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerHigh.withValues(alpha: 0.7),
-        borderRadius: BorderRadius.circular(28),
-        border: Border.all(
-          color: scheme.outlineVariant.withValues(alpha: 0.35),
-          width: 1.2,
-        ),
-      ),
+  Widget _buildHeroHeader(
+    ColorScheme scheme,
+    TextTheme textTheme,
+  ) {
+    final AppLocalizations l = context.l10n;
+    return SettingsHeroCard(
+      padding: const EdgeInsets.all(AppSpacing.lg),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              Container(
-                width: 52,
-                height: 52,
-                decoration: BoxDecoration(
+              DecoratedBox(
+                decoration: ShapeDecoration(
                   color: scheme.primaryContainer,
-                  borderRadius: BorderRadius.circular(18),
+                  shape: AppRadii.superellipse(AppRadii.of(context).lg),
                 ),
-                child: Center(
-                  child: Icon(_docIcon, size: 26, color: scheme.primary),
+                child: SizedBox.square(
+                  dimension: 52,
+                  child: Center(
+                    child: Icon(
+                      _docIcon,
+                      size: 26,
+                      color: scheme.onPrimaryContainer,
+                    ),
+                  ),
                 ),
               ),
-              const SizedBox(width: 16),
+              const SizedBox(width: AppSpacing.lg),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      _screenTitle,
+                      _parsedDoc?.title.isNotEmpty == true
+                          ? _parsedDoc!.title
+                          : _screenTitle,
                       style: textTheme.titleLarge?.copyWith(
                         fontWeight: FontWeight.w800,
-                        letterSpacing: -0.4,
+                        letterSpacing: -0.3,
                         color: scheme.onSurface,
                       ),
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: 2),
                     Text(
-                      'NiosMess Official Agreement',
+                      l.legalOfficialDoc,
                       style: textTheme.labelMedium?.copyWith(
                         color: scheme.primary,
                         fontWeight: FontWeight.w700,
-                        letterSpacing: 0.2,
                       ),
                     ),
                   ],
@@ -448,12 +494,10 @@ class _LegalViewerScreenState extends ConsumerState<LegalViewerScreen> {
               ),
             ],
           ),
-          const SizedBox(height: 18),
-
-          // Metadata Chips Row
+          const SizedBox(height: AppSpacing.lg),
           Wrap(
-            spacing: 8,
-            runSpacing: 8,
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.sm,
             children: [
               if (_parsedDoc?.effectiveDate != null)
                 _buildInfoBadge(
@@ -464,14 +508,14 @@ class _LegalViewerScreenState extends ConsumerState<LegalViewerScreen> {
                 ),
               _buildInfoBadge(
                 icon: Icons.schedule_rounded,
-                label: '~${_parsedDoc?.readingTimeMinutes ?? 2} мин. чтения',
+                label: l.legalReadingTime(_parsedDoc?.readingTimeMinutes ?? 2),
                 scheme: scheme,
                 textTheme: textTheme,
               ),
               if (_parsedDoc != null && _parsedDoc!.sections.isNotEmpty)
                 _buildInfoBadge(
                   icon: Icons.format_list_numbered_rounded,
-                  label: '${_parsedDoc!.sections.length} разделов',
+                  label: l.legalSectionsCount(_parsedDoc!.sections.length),
                   scheme: scheme,
                   textTheme: textTheme,
                 ),
@@ -496,36 +540,39 @@ class _LegalViewerScreenState extends ConsumerState<LegalViewerScreen> {
     required TextTheme textTheme,
     bool isAccent = false,
   }) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(
+    return DecoratedBox(
+      decoration: ShapeDecoration(
         color: isAccent
-            ? scheme.primary.withValues(alpha: 0.12)
-            : scheme.surfaceContainerHighest.withValues(alpha: 0.6),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: isAccent
-              ? scheme.primary.withValues(alpha: 0.3)
-              : scheme.outlineVariant.withValues(alpha: 0.2),
-        ),
+            ? scheme.primaryContainer
+            : scheme.surfaceContainerHigh,
+        shape: const StadiumBorder(),
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            icon,
-            size: 14,
-            color: isAccent ? scheme.primary : scheme.onSurfaceVariant,
-          ),
-          const SizedBox(width: 6),
-          Text(
-            label,
-            style: textTheme.labelSmall?.copyWith(
-              color: isAccent ? scheme.primary : scheme.onSurfaceVariant,
-              fontWeight: FontWeight.w600,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              icon,
+              size: 14,
+              color: isAccent
+                  ? scheme.onPrimaryContainer
+                  : scheme.onSurfaceVariant,
             ),
-          ),
-        ],
+            const SizedBox(width: 6),
+            Flexible(
+              child: Text(
+                label,
+                style: textTheme.labelSmall?.copyWith(
+                  color: isAccent
+                      ? scheme.onPrimaryContainer
+                      : scheme.onSurfaceVariant,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -534,21 +581,23 @@ class _LegalViewerScreenState extends ConsumerState<LegalViewerScreen> {
     return SizedBox(
       height: 44,
       child: ListView.separated(
-        padding: const EdgeInsets.symmetric(horizontal: 20),
         scrollDirection: Axis.horizontal,
         itemCount: _parsedDoc!.sections.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 8),
+        separatorBuilder: (_, _) => const SizedBox(width: AppSpacing.sm),
         itemBuilder: (BuildContext context, int index) {
           final _LegalSection section = _parsedDoc!.sections[index];
           final bool isSpecial = section.isSecurity;
           return ActionChip(
             avatar: CircleAvatar(
               radius: 10,
-              backgroundColor: isSpecial ? scheme.primary : scheme.primaryContainer,
+              backgroundColor:
+                  isSpecial ? scheme.primary : scheme.primaryContainer,
               child: Text(
                 section.number,
                 style: textTheme.labelSmall?.copyWith(
-                  color: isSpecial ? scheme.onPrimary : scheme.primary,
+                  color: isSpecial
+                      ? scheme.onPrimary
+                      : scheme.onPrimaryContainer,
                   fontWeight: FontWeight.w800,
                   fontSize: 10,
                 ),
@@ -563,14 +612,11 @@ class _LegalViewerScreenState extends ConsumerState<LegalViewerScreen> {
                 letterSpacing: -0.1,
               ),
             ),
-            backgroundColor: scheme.surfaceContainerLow,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(20),
-              side: BorderSide(
-                color: isSpecial
-                    ? scheme.primary.withValues(alpha: 0.4)
-                    : scheme.outlineVariant.withValues(alpha: 0.35),
-              ),
+            backgroundColor: scheme.surfaceContainer,
+            side: BorderSide(
+              color: isSpecial
+                  ? scheme.primary.withValues(alpha: 0.4)
+                  : scheme.outlineVariant.withValues(alpha: 0.35),
             ),
             onPressed: () => _scrollToSection(index),
           );
@@ -580,127 +626,123 @@ class _LegalViewerScreenState extends ConsumerState<LegalViewerScreen> {
   }
 
   Widget _buildPreambleCard(ColorScheme scheme, TextTheme textTheme) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 16),
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(
-          color: scheme.outlineVariant.withValues(alpha: 0.3),
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: _parsedDoc!.preamble.map((String p) {
-          return Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: Text.rich(
-              TextSpan(
-                children: _parseMarkdownSpans(
-                  p,
-                  scheme: scheme,
-                  textTheme: textTheme,
+    final double outer = SettingsSection.outerRadius(context);
+    return Material(
+      color: scheme.surfaceContainer,
+      shape: AppRadii.superellipse(outer),
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.lg + 2),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: _parsedDoc!.preamble.map((String p) {
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Text.rich(
+                TextSpan(
+                  children: _parseMarkdownSpans(
+                    p,
+                    scheme: scheme,
+                    textTheme: textTheme,
+                  ),
+                ),
+                style: textTheme.bodyMedium?.copyWith(
+                  height: 1.55,
+                  color: scheme.onSurfaceVariant,
                 ),
               ),
-              style: textTheme.bodyMedium?.copyWith(
-                height: 1.55,
-                color: scheme.onSurfaceVariant,
-              ),
-            ),
-          );
-        }).toList(),
+            );
+          }).toList(),
+        ),
       ),
     );
   }
 
   Widget _buildSectionCard(
     _LegalSection section,
-    int index,
     ColorScheme scheme,
     TextTheme textTheme,
   ) {
     final bool isSpecial = section.isSecurity;
     final bool isSanction = section.isSanctions;
+    final double outer = SettingsSection.outerRadius(context);
 
     final Color cardBg = isSpecial
-        ? scheme.primaryContainer.withValues(alpha: 0.16)
+        ? scheme.primaryContainer.withValues(alpha: 0.22)
         : isSanction
-            ? scheme.tertiaryContainer.withValues(alpha: 0.12)
-            : scheme.surfaceContainerLow;
+            ? scheme.tertiaryContainer.withValues(alpha: 0.18)
+            : scheme.surfaceContainer;
 
-    final Color borderColor = isSpecial
-        ? scheme.primary.withValues(alpha: 0.35)
-        : isSanction
-            ? scheme.tertiary.withValues(alpha: 0.28)
-            : scheme.outlineVariant.withValues(alpha: 0.35);
-
-    return Container(
-      decoration: BoxDecoration(
-        color: cardBg,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(
-          color: borderColor,
-          width: isSpecial || isSanction ? 1.2 : 1.0,
-        ),
-      ),
-      padding: const EdgeInsets.all(22),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Section Header Row
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
+    return Material(
+      color: cardBg,
+      shape: AppRadii.superellipse(outer),
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.lg + 4),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                DecoratedBox(
+                  decoration: ShapeDecoration(
+                    color: isSpecial
+                        ? scheme.primary
+                        : isSanction
+                            ? scheme.tertiary
+                            : scheme.primaryContainer,
+                    shape: AppRadii.superellipse(AppRadii.of(context).sm),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
+                    child: Text(
+                      section.number.padLeft(2, '0'),
+                      style: textTheme.labelMedium?.copyWith(
+                        color: isSpecial
+                            ? scheme.onPrimary
+                            : isSanction
+                                ? scheme.onTertiary
+                                : scheme.onPrimaryContainer,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: Text(
+                    section.title,
+                    style: textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -0.2,
+                      color: scheme.onSurface,
+                    ),
+                  ),
+                ),
+                Icon(
+                  _categoryIcon(section.category),
+                  size: 20,
                   color: isSpecial
                       ? scheme.primary
                       : isSanction
                           ? scheme.tertiary
-                          : scheme.primaryContainer,
-                  borderRadius: BorderRadius.circular(10),
+                          : scheme.onSurfaceVariant.withValues(alpha: 0.7),
                 ),
-                child: Text(
-                  section.number.padLeft(2, '0'),
-                  style: textTheme.labelMedium?.copyWith(
-                    color: isSpecial || isSanction
-                        ? scheme.onPrimary
-                        : scheme.primary,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            ...section.paragraphs.map(
+              (String paragraph) => _buildParagraphItem(
+                paragraph,
+                section,
+                scheme,
+                textTheme,
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  section.title,
-                  style: textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: -0.2,
-                    color: scheme.onSurface,
-                  ),
-                ),
-              ),
-              Icon(
-                _categoryIcon(section.category),
-                size: 20,
-                color: isSpecial
-                    ? scheme.primary
-                    : isSanction
-                        ? scheme.tertiary
-                        : scheme.onSurfaceVariant.withValues(alpha: 0.7),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-
-          // Section Paragraphs and items
-          ...section.paragraphs.map((String paragraph) {
-            return _buildParagraphItem(paragraph, section, scheme, textTheme);
-          }),
-        ],
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -713,7 +755,6 @@ class _LegalViewerScreenState extends ConsumerState<LegalViewerScreen> {
   ) {
     if (text.trim().isEmpty) return const SizedBox.shrink();
 
-    // 1. H3 Subsections: "### 3.1. Data you provide" or "### 1.1 The Service"
     final RegExp h3Regex = RegExp(r'^###\s+(\d+\.\d+)\.?\s*(.*)');
     final Match? h3Match = h3Regex.firstMatch(text);
     if (h3Match != null) {
@@ -729,8 +770,9 @@ class _LegalViewerScreenState extends ConsumerState<LegalViewerScreen> {
       return _buildSubsectionHeader('', subTitle, scheme, textTheme);
     }
 
-    // 2. Bold Subsections: "**7.1. Location.** Personal data..." or "**8.1.** We do not..."
-    final RegExp boldSubRegex = RegExp(r'^\*\*(\d+\.\d+)\.?\s*([^*]+)?\*\*\.?\s*(.*)');
+    final RegExp boldSubRegex = RegExp(
+      r'^\*\*(\d+\.\d+)\.?\s*([^*]+)?\*\*\.?\s*(.*)',
+    );
     final Match? boldSubMatch = boldSubRegex.firstMatch(text);
     if (boldSubMatch != null) {
       final String subNum = boldSubMatch.group(1)!;
@@ -754,22 +796,27 @@ class _LegalViewerScreenState extends ConsumerState<LegalViewerScreen> {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                margin: const EdgeInsets.only(right: 8, top: 2),
-                decoration: BoxDecoration(
+              DecoratedBox(
+                decoration: ShapeDecoration(
                   color: scheme.secondaryContainer.withValues(alpha: 0.7),
-                  borderRadius: BorderRadius.circular(6),
+                  shape: AppRadii.xsSuperellipse(),
                 ),
-                child: Text(
-                  subNum,
-                  style: textTheme.labelSmall?.copyWith(
-                    color: scheme.onSecondaryContainer,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 11,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 7,
+                    vertical: 2,
+                  ),
+                  child: Text(
+                    subNum,
+                    style: textTheme.labelSmall?.copyWith(
+                      color: scheme.onSecondaryContainer,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 11,
+                    ),
                   ),
                 ),
               ),
+              const SizedBox(width: AppSpacing.sm),
               Expanded(
                 child: Text.rich(
                   TextSpan(
@@ -791,7 +838,6 @@ class _LegalViewerScreenState extends ConsumerState<LegalViewerScreen> {
       }
     }
 
-    // 3. Bullet Point list items: "- item" or "* item"
     if (text.startsWith('- ') || text.startsWith('* ')) {
       final String itemText = text.substring(2).trim();
       return Padding(
@@ -830,8 +876,9 @@ class _LegalViewerScreenState extends ConsumerState<LegalViewerScreen> {
       );
     }
 
-    // 4. Definition Tile: "**Operator** — definition" or "Operator — definition" in terms section
-    final RegExp defRegex = RegExp(r'^(?:\*\*)?([^*—–-]+?)(?:\*\*)?\s*([—–-])\s*(.+)');
+    final RegExp defRegex = RegExp(
+      r'^(?:\*\*)?([^*—–-]+?)(?:\*\*)?\s*([—–-])\s*(.+)',
+    );
     final Match? defMatch = defRegex.firstMatch(text);
     if (defMatch != null && (section.isTerms || text.startsWith('**'))) {
       final String term = defMatch.group(1)!.trim();
@@ -839,7 +886,6 @@ class _LegalViewerScreenState extends ConsumerState<LegalViewerScreen> {
       return _buildDefinitionTile(term, definition, scheme, textTheme);
     }
 
-    // 5. Topic Paragraphs: "**Illegal activity.** Facilitate..."
     final RegExp topicRegex = RegExp(r'^\*\*([^*]+?)\.\*\*\s+(.+)');
     final Match? topicMatch = topicRegex.firstMatch(text);
     if (topicMatch != null) {
@@ -848,7 +894,6 @@ class _LegalViewerScreenState extends ConsumerState<LegalViewerScreen> {
       return _buildTopicItem(topic, body, scheme, textTheme);
     }
 
-    // 6. Callout / Notice: Important Note, We do not record calls, etc.
     final String lower = text.toLowerCase();
     final bool isCallout = text.startsWith('> ') ||
         lower.contains('important note') ||
@@ -859,58 +904,57 @@ class _LegalViewerScreenState extends ConsumerState<LegalViewerScreen> {
         lower.contains('secret chat content cannot be recovered');
 
     if (isCallout) {
-      final String cleanText = text.startsWith('> ') ? text.substring(2).trim() : text;
+      final String cleanText =
+          text.startsWith('> ') ? text.substring(2).trim() : text;
       final bool isShield = lower.contains('we do not record calls') ||
           lower.contains('secret chat') ||
           lower.contains('e2ee');
 
-      return Container(
-        margin: const EdgeInsets.symmetric(vertical: 8),
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+        child: Material(
           color: isShield
-              ? scheme.primaryContainer.withValues(alpha: 0.28)
-              : scheme.tertiaryContainer.withValues(alpha: 0.28),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: isShield
-                ? scheme.primary.withValues(alpha: 0.35)
-                : scheme.tertiary.withValues(alpha: 0.35),
-          ),
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(
-              isShield ? Icons.shield_outlined : Icons.info_outline_rounded,
-              size: 20,
-              color: isShield ? scheme.primary : scheme.tertiary,
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text.rich(
-                TextSpan(
-                  children: _parseMarkdownSpans(
-                    cleanText,
-                    scheme: scheme,
-                    textTheme: textTheme,
-                    boldPrimary: true,
+              ? scheme.primaryContainer.withValues(alpha: 0.35)
+              : scheme.tertiaryContainer.withValues(alpha: 0.35),
+          shape: AppRadii.lgSuperellipse(),
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(
+                  isShield ? Icons.shield_outlined : Icons.info_outline_rounded,
+                  size: 20,
+                  color: isShield ? scheme.primary : scheme.tertiary,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text.rich(
+                    TextSpan(
+                      children: _parseMarkdownSpans(
+                        cleanText,
+                        scheme: scheme,
+                        textTheme: textTheme,
+                        boldPrimary: true,
+                      ),
+                    ),
+                    style: textTheme.bodyMedium?.copyWith(
+                      fontWeight: FontWeight.w500,
+                      height: 1.45,
+                      color: scheme.onSurface,
+                    ),
                   ),
                 ),
-                style: textTheme.bodyMedium?.copyWith(
-                  fontWeight: FontWeight.w500,
-                  height: 1.45,
-                  color: scheme.onSurface,
-                ),
-              ),
+              ],
             ),
-          ],
+          ),
         ),
       );
     }
 
-    // 7. Interactive Contact email helper
-    final RegExp emailRegex = RegExp(r'([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})');
+    final RegExp emailRegex = RegExp(
+      r'([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})',
+    );
     final Match? emailMatch = emailRegex.firstMatch(text);
     if (emailMatch != null &&
         (section.isContact ||
@@ -919,7 +963,7 @@ class _LegalViewerScreenState extends ConsumerState<LegalViewerScreen> {
             lower.contains('почт'))) {
       final String email = emailMatch.group(1)!;
       return Padding(
-        padding: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.only(bottom: AppSpacing.md),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -927,18 +971,20 @@ class _LegalViewerScreenState extends ConsumerState<LegalViewerScreen> {
             const SizedBox(height: 6),
             ActionChip(
               avatar: Icon(Icons.copy_rounded, size: 16, color: scheme.primary),
-              label: Text('Скопировать: $email'),
+              label: Text(context.l10n.legalCopyEmail(email)),
               labelStyle: textTheme.labelMedium?.copyWith(
                 color: scheme.primary,
                 fontWeight: FontWeight.w700,
               ),
-              backgroundColor: scheme.primaryContainer.withValues(alpha: 0.4),
+              backgroundColor: scheme.primaryContainer.withValues(alpha: 0.45),
               side: BorderSide(color: scheme.primary.withValues(alpha: 0.3)),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
               onPressed: () {
                 Clipboard.setData(ClipboardData(text: email));
                 HapticService.selection();
-                AppToast.showSuccess(context, 'Email скопирован: $email');
+                AppToast.showSuccess(
+                  context,
+                  context.l10n.legalEmailCopied(email),
+                );
               },
             ),
           ],
@@ -946,7 +992,6 @@ class _LegalViewerScreenState extends ConsumerState<LegalViewerScreen> {
       );
     }
 
-    // 8. Standard paragraph
     return _buildBodyParagraph(text, scheme, textTheme);
   }
 
@@ -962,18 +1007,23 @@ class _LegalViewerScreenState extends ConsumerState<LegalViewerScreen> {
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           if (number.isNotEmpty) ...[
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-              decoration: BoxDecoration(
-                color: scheme.secondaryContainer.withValues(alpha: 0.7),
-                borderRadius: BorderRadius.circular(8),
+            DecoratedBox(
+              decoration: ShapeDecoration(
+                color: scheme.secondaryContainer.withValues(alpha: 0.8),
+                shape: AppRadii.smSuperellipse(),
               ),
-              child: Text(
-                number,
-                style: textTheme.labelSmall?.copyWith(
-                  color: scheme.onSecondaryContainer,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 0.2,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 8,
+                  vertical: 3,
+                ),
+                child: Text(
+                  number,
+                  style: textTheme.labelSmall?.copyWith(
+                    color: scheme.onSecondaryContainer,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.2,
+                  ),
                 ),
               ),
             ),
@@ -1001,50 +1051,53 @@ class _LegalViewerScreenState extends ConsumerState<LegalViewerScreen> {
     ColorScheme scheme,
     TextTheme textTheme,
   ) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerHighest.withValues(alpha: 0.35),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: scheme.outlineVariant.withValues(alpha: 0.25),
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Material(
+        color: scheme.surfaceContainerHigh.withValues(alpha: 0.7),
+        shape: AppRadii.lgSuperellipse(),
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(Icons.bookmark_outline_rounded, size: 16, color: scheme.primary),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  term,
-                  style: textTheme.labelLarge?.copyWith(
-                    fontWeight: FontWeight.w800,
+              Row(
+                children: [
+                  Icon(
+                    Icons.bookmark_outline_rounded,
+                    size: 16,
                     color: scheme.primary,
-                    letterSpacing: -0.1,
                   ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      term,
+                      style: textTheme.labelLarge?.copyWith(
+                        fontWeight: FontWeight.w800,
+                        color: scheme.primary,
+                        letterSpacing: -0.1,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Text.rich(
+                TextSpan(
+                  children: _parseMarkdownSpans(
+                    definition,
+                    scheme: scheme,
+                    textTheme: textTheme,
+                  ),
+                ),
+                style: textTheme.bodyMedium?.copyWith(
+                  height: 1.5,
+                  color: scheme.onSurface,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 6),
-          Text.rich(
-            TextSpan(
-              children: _parseMarkdownSpans(
-                definition,
-                scheme: scheme,
-                textTheme: textTheme,
-              ),
-            ),
-            style: textTheme.bodyMedium?.copyWith(
-              height: 1.5,
-              color: scheme.onSurface,
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -1153,138 +1206,165 @@ class _LegalViewerScreenState extends ConsumerState<LegalViewerScreen> {
       color: scheme.primary,
       fontWeight: FontWeight.w600,
       decoration: TextDecoration.underline,
-      decorationColor: scheme.primary.withValues(alpha: 0.4),
+      decorationColor: scheme.primary.withValues(alpha: 0.45),
     );
 
     final List<InlineSpan> spans = <InlineSpan>[];
     final RegExp regex = RegExp(
-      r'\*\*(.+?)\*\*|`([^`]+)`|([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})',
+      r'\[([^\]]+)\]\(([^)]+)\)|\*\*(.+?)\*\*|`([^`]+)`|([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})',
     );
 
     int lastIndex = 0;
     for (final Match match in regex.allMatches(text)) {
       if (match.start > lastIndex) {
-        spans.add(TextSpan(
-          text: text.substring(lastIndex, match.start),
-          style: baseStyle,
-        ));
+        spans.add(
+          TextSpan(
+            text: text.substring(lastIndex, match.start),
+            style: baseStyle,
+          ),
+        );
       }
-      if (match.group(1) != null) {
-        spans.add(TextSpan(
-          text: match.group(1),
-          style: boldStyle,
-        ));
-      } else if (match.group(2) != null) {
-        spans.add(TextSpan(
-          text: match.group(2),
-          style: codeStyle,
-        ));
+      if (match.group(1) != null && match.group(2) != null) {
+        final String label = match.group(1)!;
+        final String url = match.group(2)!;
+        final TapGestureRecognizer recognizer = TapGestureRecognizer()
+          ..onTap = () {
+            HapticService.tap();
+            AppUrlLauncher.openUrl(context, url);
+          };
+        _recognizers.add(recognizer);
+        spans.add(
+          TextSpan(
+            text: label,
+            style: linkStyle,
+            recognizer: recognizer,
+          ),
+        );
       } else if (match.group(3) != null) {
-        spans.add(TextSpan(
-          text: match.group(3),
-          style: linkStyle,
-        ));
+        spans.add(TextSpan(text: match.group(3), style: boldStyle));
+      } else if (match.group(4) != null) {
+        spans.add(TextSpan(text: match.group(4), style: codeStyle));
+      } else if (match.group(5) != null) {
+        final String email = match.group(5)!;
+        final TapGestureRecognizer recognizer = TapGestureRecognizer()
+          ..onTap = () {
+            HapticService.tap();
+            AppUrlLauncher.openUrl(context, 'mailto:$email');
+          };
+        _recognizers.add(recognizer);
+        spans.add(
+          TextSpan(
+            text: email,
+            style: linkStyle,
+            recognizer: recognizer,
+          ),
+        );
       }
       lastIndex = match.end;
     }
     if (lastIndex < text.length) {
-      spans.add(TextSpan(
-        text: text.substring(lastIndex),
-        style: baseStyle,
-      ));
+      spans.add(TextSpan(text: text.substring(lastIndex), style: baseStyle));
     }
     return spans;
   }
 
   Widget _buildClosingNotesCard(ColorScheme scheme, TextTheme textTheme) {
-    return Container(
-      margin: const EdgeInsets.only(top: 8, bottom: 24),
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
+    final double outer = SettingsSection.outerRadius(context);
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.sm, bottom: AppSpacing.lg),
+      child: Material(
         color: scheme.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(
-          color: scheme.outlineVariant.withValues(alpha: 0.4),
-        ),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(Icons.check_circle_outline_rounded,
-              size: 24, color: scheme.primary),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: _parsedDoc!.closingNotes.map((String note) {
-                return Text.rich(
-                  TextSpan(
-                    children: _parseMarkdownSpans(
-                      note,
-                      scheme: scheme,
-                      textTheme: textTheme,
-                    ),
-                  ),
-                  style: textTheme.bodyMedium?.copyWith(
-                    fontWeight: FontWeight.w600,
-                    height: 1.5,
-                    color: scheme.onSurface,
-                  ),
-                );
-              }).toList(),
-            ),
+        shape: AppRadii.superellipse(outer),
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.lg + 4),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(
+                Icons.check_circle_outline_rounded,
+                size: 24,
+                color: scheme.primary,
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: _parsedDoc!.closingNotes.map((String note) {
+                    return Text.rich(
+                      TextSpan(
+                        children: _parseMarkdownSpans(
+                          note,
+                          scheme: scheme,
+                          textTheme: textTheme,
+                        ),
+                      ),
+                      style: textTheme.bodyMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                        height: 1.5,
+                        color: scheme.onSurface,
+                      ),
+                    );
+                  }).toList(),
+                ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
 
-  Widget _buildBottomConfirmBar(ColorScheme scheme, TextTheme textTheme) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
-      decoration: BoxDecoration(
-        color: scheme.surface,
-        border: Border(
-          top: BorderSide(
-            color: scheme.outlineVariant.withValues(alpha: 0.25),
+  Widget _buildBottomConfirmBar(
+    ColorScheme scheme,
+    TextTheme textTheme,
+  ) {
+    return Material(
+      color: scheme.surfaceContainerLow,
+      child: Container(
+        decoration: BoxDecoration(
+          border: Border(
+            top: BorderSide(
+              color: scheme.outlineVariant.withValues(alpha: 0.25),
+            ),
           ),
         ),
-      ),
-      child: SafeArea(
-        top: false,
-        child: Align(
-          alignment: Alignment.center,
-          heightFactor: 1.0,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 800),
-            child: SizedBox(
-              width: double.infinity,
-              height: 52,
-            child: FilledButton.icon(
-              onPressed: () {
-                HapticService.lightImpact();
-                Navigator.of(context).pop();
-              },
-              icon: const Icon(Icons.check_rounded, size: 20),
-              label: const Text(
-                'Понятно, закрыть',
-                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
-              ),
-              style: FilledButton.styleFrom(
-                backgroundColor: scheme.primary,
-                foregroundColor: scheme.onPrimary,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(26),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.lg,
+          AppSpacing.md,
+          AppSpacing.lg,
+          AppSpacing.lg,
+        ),
+        child: SafeArea(
+          top: false,
+          child: Align(
+            alignment: Alignment.center,
+            heightFactor: 1.0,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 820),
+              child: SizedBox(
+                width: double.infinity,
+                height: 52,
+                child: FilledButton.icon(
+                  onPressed: () {
+                    HapticService.lightImpact();
+                    Navigator.of(context).pop();
+                  },
+                  icon: const Icon(Icons.check_rounded, size: 20),
+                  label: Text(
+                    context.l10n.legalGotItClose,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 16,
+                    ),
+                  ),
                 ),
-                elevation: 0,
               ),
             ),
           ),
         ),
       ),
-    ),
-  );
-}
+    );
+  }
 }
 
 class _ParsedLegalDoc {

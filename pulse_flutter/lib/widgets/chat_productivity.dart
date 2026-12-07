@@ -9,7 +9,9 @@ import 'package:intl/intl.dart';
 import 'package:uuid/uuid.dart';
 import 'package:pulse_flutter/core/modal/app_modal.dart';
 import 'package:pulse_flutter/core/localization/l10n.dart';
+import 'package:pulse_flutter/core/theme/expressive_tokens.dart';
 import 'package:pulse_flutter/core/utils/app_toast.dart';
+import 'package:pulse_flutter/core/utils/haptic_service.dart';
 import 'package:pulse_flutter/models/chat_productivity.dart';
 import 'package:pulse_flutter/models/api/message_model.dart';
 import 'package:pulse_flutter/models/api/chat_summary_model.dart';
@@ -18,6 +20,9 @@ import 'package:pulse_flutter/providers/backend_chat_provider.dart';
 import 'package:pulse_flutter/providers/chat_productivity_provider.dart';
 import 'package:pulse_flutter/widgets/chat/custom_emoji_text.dart';
 import 'package:pulse_flutter/widgets/chat/custom_emoji_picker.dart';
+import 'package:pulse_flutter/widgets/empty_state_widget.dart';
+import 'package:pulse_flutter/widgets/pulse_avatar.dart';
+import 'package:pulse_flutter/widgets/settings_ui.dart';
 
 class ProductivityIcon extends StatelessWidget {
   const ProductivityIcon(this.name, {super.key, this.size = 20, this.color});
@@ -120,75 +125,254 @@ class ChatFoldersScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = context.l10n;
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
     final value = ref.watch(chatFoldersProvider);
-    return Scaffold(
-      appBar: AppBar(title: Text(l.inboxFolders)),
-      body: value.when(
-        loading: () => const Center(child: AppLoadingIndicator()),
-        error: (e, _) => Center(
-          child: TextButton.icon(
-            onPressed: () => ref.invalidate(chatFoldersProvider),
-            icon: const Icon(Icons.refresh_rounded),
-            label: Text(l.commonRetry),
-          ),
-        ),
-        data: (folders) => ReorderableListView.builder(
-          padding: const EdgeInsets.all(16),
-          itemCount: folders.length,
-          footer: TextButton.icon(
-            onPressed: () => _edit(context, null),
-            icon: const ProductivityIcon('plus'),
-            label: Text(l.inboxFolderCreate),
-          ),
-          onReorderItem: (a, b) async {
-            if (a >= folders.length) return;
-            if (b >= folders.length) b = folders.length - 1;
-            final ordered = [...folders];
-            final item = ordered.removeAt(a);
-            ordered.insert(b, item);
-            try {
-              await ref.read(chatFoldersProvider.notifier).reorder(ordered);
-            } catch (e) {
-              if (context.mounted) AppToast.showError(context, e);
-            }
+    final folders = value.value;
+    final outer = SettingsSection.outerRadius(context);
+    final inner = SettingsSection.innerRadius(context);
+    final EdgeInsets safe = MediaQuery.paddingOf(context);
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final double gutter = SettingsShell.gutterFor(constraints);
+        return SettingsShell(
+          title: l.inboxFolders,
+          onRefresh: () async {
+            ref.invalidate(chatFoldersProvider);
+            await ref.read(chatFoldersProvider.future).catchError((_) => const <ChatFolder>[]);
           },
-          itemBuilder: (context, i) {
-            final f = folders[i];
-            return ListTile(
-              key: ValueKey(f.id),
-              leading: const ProductivityIcon('folder'),
-              title: CustomEmojiText(f.title),
-              subtitle: Text(
-                [
-                  l.inboxFolderChatsCount(f.chatIds.length),
-                  if (f.types.isNotEmpty) l.inboxFolderHasRules,
-                ].join(' · '),
+          actions: [
+            IconButton.filledTonal(
+              tooltip: l.inboxFolderCreate,
+              icon: ProductivityIcon(
+                'plus',
+                color: scheme.onSecondaryContainer,
               ),
-              onTap: () => _edit(context, f),
-              trailing: MenuAnchor(
-                menuChildren: [
-                  MenuItemButton(
-                    leadingIcon: const Icon(Icons.edit_outlined),
-                    onPressed: () => _edit(context, f),
-                    child: Text(l.chatEdit),
+              onPressed: () {
+                HapticService.tap();
+                _edit(context, null);
+              },
+            ),
+            const SizedBox(width: AppSpacing.xs),
+          ],
+          sliversAfter: [
+            if (folders != null && folders.isNotEmpty) ...[
+              SliverPadding(
+                padding: EdgeInsetsDirectional.fromSTEB(
+                  gutter + safe.left,
+                  0,
+                  gutter + safe.right,
+                  AppSpacing.lg,
+                ),
+                sliver: SliverReorderableList(
+                  itemCount: folders.length,
+                  proxyDecorator: (child, index, animation) => Material(
+                    color: Colors.transparent,
+                    elevation: 0,
+                    child: child,
                   ),
-                  MenuItemButton(
-                    leadingIcon: const Icon(Icons.delete_outline_rounded),
-                    onPressed: () => _remove(context, ref, f),
-                    child: Text(l.inboxFolderDelete),
-                  ),
-                ],
-                builder: (context, controller, _) => IconButton(
-                  tooltip: l.inboxFolderActions,
-                  icon: const ProductivityIcon('ellipsis'),
-                  onPressed: () =>
-                      controller.isOpen ? controller.close() : controller.open(),
+                  onReorder: (a, b) async {
+                    if (a >= folders.length) return;
+                    if (b > a) b -= 1;
+                    if (b >= folders.length) b = folders.length - 1;
+                    if (a == b) return;
+                    final ordered = [...folders];
+                    final item = ordered.removeAt(a);
+                    ordered.insert(b, item);
+                    HapticService.selection();
+                    try {
+                      await ref
+                          .read(chatFoldersProvider.notifier)
+                          .reorder(ordered);
+                    } catch (e) {
+                      if (context.mounted) AppToast.showError(context, e);
+                    }
+                  },
+                  itemBuilder: (context, i) {
+                    final f = folders[i];
+                    final isFirst = i == 0;
+                    final isLast = i == folders.length - 1;
+                    final radius = BorderRadius.vertical(
+                      top: Radius.circular(isFirst ? outer : inner),
+                      bottom: Radius.circular(isLast ? outer : inner),
+                    );
+                    final shape = RoundedSuperellipseBorder(
+                      borderRadius: radius,
+                    );
+                    final subtitleParts = <String>[
+                      l.inboxFolderChatsCount(f.chatIds.length),
+                      if (f.types.isNotEmpty) l.inboxFolderHasRules,
+                    ];
+
+                    return Padding(
+                      key: ValueKey<String>(f.id),
+                      padding: EdgeInsets.only(bottom: isLast ? 0 : 2),
+                      child: Material(
+                        color: scheme.surfaceContainer,
+                        shape: shape,
+                        clipBehavior: Clip.none,
+                        child: InkWell(
+                          customBorder: shape,
+                          onTap: () {
+                            HapticService.tap();
+                            _edit(context, f);
+                          },
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(
+                              minHeight: AppHeights.xl,
+                            ),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: AppSpacing.lg,
+                                vertical: AppSpacing.md,
+                              ),
+                              child: Row(
+                                children: [
+                                  DecoratedBox(
+                                    decoration: ShapeDecoration(
+                                      color: scheme.primaryContainer,
+                                      shape: AppRadii.superellipse(
+                                        AppRadii.of(context).md,
+                                      ),
+                                    ),
+                                    child: SizedBox.square(
+                                      dimension: AppHeights.sm,
+                                      child: Center(
+                                        child: ProductivityIcon(
+                                          'folder',
+                                          size: 20,
+                                          color: scheme.onPrimaryContainer,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: AppSpacing.md),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        CustomEmojiText(
+                                          f.title,
+                                          style: textTheme.bodyLarge?.copyWith(
+                                            fontWeight: FontWeight.w600,
+                                            color: scheme.onSurface,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          subtitleParts.join(' · '),
+                                          style: textTheme.bodySmall?.copyWith(
+                                            color: scheme.onSurfaceVariant,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  ReorderableDragStartListener(
+                                    index: i,
+                                    child: SizedBox(
+                                      width: AppHeights.md,
+                                      height: AppHeights.md,
+                                      child: Center(
+                                        child: Icon(
+                                          Icons.drag_handle_rounded,
+                                          size: 20,
+                                          color: scheme.onSurfaceVariant,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  MenuAnchor(
+                                    menuChildren: [
+                                      MenuItemButton(
+                                        leadingIcon: const Icon(
+                                          Icons.edit_outlined,
+                                        ),
+                                        onPressed: () => _edit(context, f),
+                                        child: Text(l.chatEdit),
+                                      ),
+                                      MenuItemButton(
+                                        leadingIcon: Icon(
+                                          Icons.delete_outline_rounded,
+                                          color: scheme.error,
+                                        ),
+                                        onPressed: () => _remove(context, ref, f),
+                                        child: Text(
+                                          l.inboxFolderDelete,
+                                          style: TextStyle(color: scheme.error),
+                                        ),
+                                      ),
+                                    ],
+                                    builder: (context, controller, _) =>
+                                        IconButton(
+                                          constraints: const BoxConstraints(
+                                            minWidth: AppHeights.md,
+                                            minHeight: AppHeights.md,
+                                          ),
+                                          tooltip: l.inboxFolderActions,
+                                          icon: const ProductivityIcon(
+                                            'ellipsis',
+                                          ),
+                                          onPressed: () => controller.isOpen
+                                              ? controller.close()
+                                              : controller.open(),
+                                        ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    );
+                  },
                 ),
               ),
-            );
-          },
-        ),
-      ),
+              SliverPadding(
+                padding: EdgeInsetsDirectional.fromSTEB(
+                  gutter + safe.left,
+                  0,
+                  gutter + safe.right,
+                  AppSpacing.xxl + safe.bottom,
+                ),
+                sliver: SliverToBoxAdapter(
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: FilledButton.tonalIcon(
+                      onPressed: () {
+                        HapticService.tap();
+                        _edit(context, null);
+                      },
+                      icon: const ProductivityIcon('plus'),
+                      label: Text(l.inboxFolderCreate),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ],
+          children: [
+            if (value.isLoading && folders == null)
+              const SettingsSection(children: [SettingsSkeleton(rows: 4)])
+            else if (value.hasError && folders == null)
+              SettingsErrorSection(
+                title: l.commonError,
+                message: l.inboxFoldersUnavailable,
+                onRetry: () => ref.invalidate(chatFoldersProvider),
+              )
+            else if (folders != null && folders.isEmpty)
+              EmptyStateWidget(
+                icon: Icons.folder_outlined,
+                title: l.inboxFolders,
+                actionLabel: l.inboxFolderCreate,
+                onAction: () => _edit(context, null),
+              ),
+          ],
+        );
+      },
     );
   }
 }
@@ -269,30 +453,34 @@ class _ChatFolderEditorState extends ConsumerState<ChatFolderEditor> {
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    final outer = SettingsSection.outerRadius(context);
+    final inner = SettingsSection.innerRadius(context);
     final chatsValue = ref.watch(visibleChatsProvider);
     final chats = chatsValue.value ?? const <ApiChatSummary>[];
     final Widget? status = chats.isNotEmpty
         ? null
         : chatsValue.hasError
-        ? Center(
-            child: TextButton.icon(
-              onPressed: () => ref.invalidate(chatsProvider),
-              icon: const Icon(Icons.refresh_rounded),
-              label: Text(l.inboxChatsLoadFailed),
-            ),
+        ? SettingsErrorSection(
+            title: l.commonError,
+            message: l.inboxChatsLoadFailed,
+            onRetry: () => ref.invalidate(chatsProvider),
           )
         : chatsValue.isLoading
-        ? const SizedBox(
-            height: 160,
-            child: Center(child: AppLoadingIndicator()),
-          )
+        ? const SettingsSection(children: [SettingsSkeleton(rows: 3)])
         : null;
     final headerCount = 1 + (status == null ? 0 : 1);
     return SizedBox(
       height: MediaQuery.sizeOf(context).height * .85,
       child: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.lg,
+            AppSpacing.md,
+            AppSpacing.lg,
+            AppSpacing.lg,
+          ),
           child: Column(
             children: [
               Expanded(
@@ -300,20 +488,84 @@ class _ChatFolderEditorState extends ConsumerState<ChatFolderEditor> {
                   itemCount: chats.length + headerCount,
                   itemBuilder: (context, index) {
                     if (index >= headerCount) {
-                      final chat = chats[index - headerCount];
-                      return CheckboxListTile(
-                        value: _ids.contains(chat.id),
-                        title: CustomEmojiText(chat.name),
-                        dense: true,
-                        contentPadding: EdgeInsets.zero,
-                        onChanged: (on) => setState(
-                          () => on == true
-                              ? _ids.add(chat.id)
-                              : _ids.remove(chat.id),
+                      final chatIndex = index - headerCount;
+                      final chat = chats[chatIndex];
+                      final isFirst = chatIndex == 0;
+                      final isLast = chatIndex == chats.length - 1;
+                      final selected = _ids.contains(chat.id);
+                      final radius = BorderRadius.vertical(
+                        top: Radius.circular(isFirst ? outer : inner),
+                        bottom: Radius.circular(isLast ? outer : inner),
+                      );
+                      final shape = RoundedSuperellipseBorder(
+                        borderRadius: radius,
+                      );
+                      void toggleChat() {
+                        HapticService.selection();
+                        setState(
+                          () => selected
+                              ? _ids.remove(chat.id)
+                              : _ids.add(chat.id),
+                        );
+                      }
+
+                      return Padding(
+                        padding: EdgeInsets.only(bottom: isLast ? 0 : 2),
+                        child: Material(
+                          color: selected
+                              ? scheme.secondaryContainer.withValues(alpha: 0.45)
+                              : scheme.surfaceContainer,
+                          shape: shape,
+                          clipBehavior: Clip.none,
+                          child: InkWell(
+                            customBorder: shape,
+                            onTap: toggleChat,
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(
+                                minHeight: 56,
+                              ),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: AppSpacing.md,
+                                  vertical: AppSpacing.sm,
+                                ),
+                                child: Row(
+                                  children: [
+                                    PulseAvatar(
+                                      name: chat.name,
+                                      id: '${chat.id}',
+                                      avatarUrl: chat.avatarUrl,
+                                      radius: 18,
+                                    ),
+                                    const SizedBox(width: AppSpacing.md),
+                                    Expanded(
+                                      child: CustomEmojiText(
+                                        chat.name,
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: textTheme.bodyMedium?.copyWith(
+                                          fontWeight: FontWeight.w600,
+                                          color: scheme.onSurface,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: AppSpacing.sm),
+                                    ExcludeFocus(
+                                      child: Checkbox(
+                                        value: selected,
+                                        onChanged: (_) => toggleChat(),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
                         ),
                       );
                     }
                     if (index == 1) return status!;
+                    final unreadShape = AppRadii.superellipse(outer);
                     return Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
@@ -321,22 +573,49 @@ class _ChatFolderEditorState extends ConsumerState<ChatFolderEditor> {
                           widget.folder == null
                               ? l.inboxFolderNew
                               : l.inboxFolderEdit,
-                          style: Theme.of(context).textTheme.titleLarge,
+                          style: textTheme.titleLarge?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
-                        const SizedBox(height: 16),
+                        const SizedBox(height: AppSpacing.lg),
                         TextField(
                           controller: _name,
                           inputFormatters: [CustomEmojiLengthFormatter(40)],
                           decoration: InputDecoration(
                             labelText: l.groupNameLabel,
+                            filled: true,
+                            fillColor: scheme.surfaceContainerHigh,
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(
+                                AppShape.field,
+                              ),
+                              borderSide: BorderSide(
+                                color: scheme.outlineVariant,
+                              ),
+                            ),
+                            focusedBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(
+                                AppShape.field,
+                              ),
+                              borderSide: BorderSide(
+                                color: scheme.primary,
+                                width: 1.8,
+                              ),
+                            ),
                             suffixIcon: CustomEmojiComposerButton(
                               controller: _name,
                             ),
                           ),
                         ),
-                        const SizedBox(height: 16),
-                        Text(l.inboxFolderAutoAdd),
-                        const SizedBox(height: 8),
+                        const SizedBox(height: AppSpacing.lg),
+                        Text(
+                          l.inboxFolderAutoAdd,
+                          style: textTheme.labelLarge?.copyWith(
+                            color: scheme.primary,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.sm),
                         Wrap(
                           spacing: 6,
                           runSpacing: 6,
@@ -358,20 +637,71 @@ class _ChatFolderEditorState extends ConsumerState<ChatFolderEditor> {
                               ),
                           ],
                         ),
-                        SwitchListTile(
-                          contentPadding: EdgeInsets.zero,
-                          title: Text(l.inboxFolderUnreadOnly),
-                          value: _unread,
-                          onChanged: (v) => setState(() => _unread = v),
+                        const SizedBox(height: AppSpacing.md),
+                        Material(
+                          color: scheme.surfaceContainer,
+                          shape: unreadShape,
+                          clipBehavior: Clip.none,
+                          child: InkWell(
+                            customBorder: unreadShape,
+                            onTap: () {
+                              HapticService.selection();
+                              setState(() => _unread = !_unread);
+                            },
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(minHeight: 52),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: AppSpacing.lg,
+                                  vertical: AppSpacing.sm,
+                                ),
+                                child: Row(
+                                  children: [
+                                    Icon(
+                                      Icons.mark_chat_unread_outlined,
+                                      size: 20,
+                                      color: scheme.onSurfaceVariant,
+                                    ),
+                                    const SizedBox(width: AppSpacing.md),
+                                    Expanded(
+                                      child: Text(
+                                        l.inboxFolderUnreadOnly,
+                                        style: textTheme.bodyMedium?.copyWith(
+                                          fontWeight: FontWeight.w600,
+                                          color: scheme.onSurface,
+                                        ),
+                                      ),
+                                    ),
+                                    ExcludeFocus(
+                                      child: Switch(
+                                        value: _unread,
+                                        onChanged: (v) {
+                                          HapticService.selection();
+                                          setState(() => _unread = v);
+                                        },
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
                         ),
-                        Text(l.inboxFolderAddChats),
-                        const SizedBox(height: 8),
+                        const SizedBox(height: AppSpacing.lg),
+                        Text(
+                          l.inboxFolderAddChats,
+                          style: textTheme.labelLarge?.copyWith(
+                            color: scheme.primary,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.sm),
                       ],
                     );
                   },
                 ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: AppSpacing.md),
               SizedBox(
                 width: double.infinity,
                 child: FilledButton(
@@ -712,9 +1042,7 @@ class ScheduledMessagesScreen extends ConsumerWidget {
                         onPressed: onBack ?? () => Navigator.maybePop(context),
                         child: Text(
                           onBack != null
-                              ? (l.localeName == 'ru'
-                                  ? 'К вложениям'
-                                  : 'Back to attachments')
+                              ? l.inboxBackToAttachments
                               : l.callBackToChats,
                         ),
                       ),

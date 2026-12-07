@@ -22,7 +22,6 @@ class SettingsAccountScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final AuthState auth = ref.watch(authProvider);
-    final ColorScheme scheme = Theme.of(context).colorScheme;
 
     final String displayName =
         auth.profile?.displayName ??
@@ -83,11 +82,6 @@ class SettingsAccountScreen extends ConsumerWidget {
         ),
         SettingsSection(
           title: context.l10n.accountDeleteTitle,
-          accentIcon: pendingDeletion
-              ? Icons.auto_delete_outlined
-              : Icons.delete_forever_rounded,
-          accentColor: scheme.errorContainer,
-          accentForeground: scheme.onErrorContainer,
           children: [
             SettingsAnchor(
               id: 'account.delete',
@@ -151,8 +145,13 @@ class _NiosIdRowState extends State<_NiosIdRow> {
   Widget build(BuildContext context) {
     return SettingsAnchor(
       id: SettingId.accountNiosId.value,
-      child: MenuAnchor(
-        controller: _menu,
+      child: SettingsListItem(
+        key: const ValueKey('settings-account-nios-id'),
+        type: SettingsListItemType.choice,
+        icon: Icons.badge_outlined,
+        title: 'Nios ID',
+        value: widget.niosId,
+        menuController: _menu,
         // The portal is a browser page, so its entry says so before it opens.
         menuChildren: <Widget>[
           AppActionMenuItem(
@@ -166,14 +165,7 @@ class _NiosIdRowState extends State<_NiosIdRow> {
             onPressed: () => unawaited(_openPortal()),
           ).toMenuItem(context),
         ],
-        child: SettingsListItem(
-          key: const ValueKey('settings-account-nios-id'),
-          type: SettingsListItemType.choice,
-          icon: Icons.badge_outlined,
-          title: 'Nios ID',
-          value: widget.niosId,
-          onTap: () => _menu.isOpen ? _menu.close() : _menu.open(),
-        ),
+        onTap: () => _menu.isOpen ? _menu.close() : _menu.open(),
       ),
     );
   }

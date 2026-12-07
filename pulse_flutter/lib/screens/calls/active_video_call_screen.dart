@@ -1,8 +1,10 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import 'package:pulse_flutter/core/motion/m3_motion.dart';
 import 'package:pulse_flutter/core/motion/m3_spring_constants.dart';
 import 'package:pulse_flutter/core/theme/app_surfaces.dart';
+import 'package:pulse_flutter/core/theme/app_typography.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 import 'package:motor/motor.dart' show SingleMotionController;
@@ -58,12 +60,12 @@ class _ActiveVideoCallScreenState extends ConsumerState<ActiveVideoCallScreen>
 
   final ValueNotifier<int> _timerNotifier = ValueNotifier<int>(0);
   StreamSubscription<CallSessionData>? _stateSubscription;
+  bool _endedHandled = false;
 
-  // Seed-derived schemes (CAM16) and their TextTheme are expensive and this
+  // Seed-derived schemes (CAM16) and their ThemeData are expensive and this
   // screen rebuilds on every call tick, so they are memoized per seed color.
   Color? _cachedSeed;
-  ColorScheme? _cachedScheme;
-  TextTheme? _cachedTextTheme;
+  ThemeData? _cachedCallTheme;
 
   @override
   bool get wantKeepAlive => true;
@@ -109,14 +111,7 @@ class _ActiveVideoCallScreenState extends ConsumerState<ActiveVideoCallScreen>
       }
       lastState = data.state;
       if (data.state == CallSessionState.ended) {
-        ref.read(appSoundProvider).playEvent(SoundEvent.callEnded);
-        if (data.fatalError != null) {
-          AppToast.showError(
-            context,
-            context.l10n.callFailureMessage(data.fatalError!),
-          );
-        }
-        _popOrGoHome();
+        _handleCallEnded(fatalError: data.fatalError);
       }
       // The screen already rebuilds from callSessionProvider and the timer is a
       // ValueNotifier, so a setState here only doubled the per-tick cost.
@@ -198,12 +193,36 @@ class _ActiveVideoCallScreenState extends ConsumerState<ActiveVideoCallScreen>
     );
   }
 
+  void _exitCallScreen() {
+    if (!mounted) return;
+    final Route<dynamic>? myRoute = ModalRoute.of(context);
+    final NavigatorState rootNav = Navigator.of(context, rootNavigator: true);
+    if (myRoute != null && !myRoute.isCurrent && rootNav.canPop()) {
+      rootNav.popUntil((Route<dynamic> r) => r == myRoute || r.isFirst);
+    }
+    if (mounted) _popOrGoHome();
+  }
+
+  void _handleCallEnded({String? fatalError}) {
+    if (_endedHandled) return;
+    _endedHandled = true;
+    ref.read(appSoundProvider).playEvent(SoundEvent.callEnded);
+    if (fatalError != null && mounted) {
+      AppToast.showError(
+        context,
+        context.l10n.callFailureMessage(fatalError),
+      );
+    }
+    _exitCallScreen();
+  }
+
   Future<void> _endCall() async {
-    HapticService.tap();
+    if (_endedHandled) return;
+    _endedHandled = true;
     ref.read(appSoundProvider).playEvent(SoundEvent.callEnded);
     final manager = ref.read(callSessionProvider);
     await manager?.end();
-    if (mounted) _popOrGoHome();
+    if (mounted) _exitCallScreen();
   }
 
   Widget _buildStage({
@@ -234,9 +253,11 @@ class _ActiveVideoCallScreenState extends ConsumerState<ActiveVideoCallScreen>
 
     final badges = Positioned(
       left: 12,
-      bottom: 150,
+      right: 12,
+      bottom: 132,
       child: Wrap(
         spacing: 6,
+        runSpacing: 6,
         children: [
           _StageBadge(
             icon: Icons.hd_rounded,
@@ -305,6 +326,7 @@ class _ActiveVideoCallScreenState extends ConsumerState<ActiveVideoCallScreen>
                     name: p.nickname,
                     scheme: scheme,
                     textTheme: textTheme,
+                    animatedBackdrop: false,
                   ),
                 if (p.handRaised)
                   Positioned(
@@ -478,36 +500,50 @@ class _ActiveVideoCallScreenState extends ConsumerState<ActiveVideoCallScreen>
     }
 
     final data = session.currentData;
-    final appScheme = Theme.of(context).colorScheme;
-    if (_cachedScheme == null || _cachedSeed != appScheme.primary) {
+    final ThemeData parentTheme = Theme.of(context);
+    final appScheme = parentTheme.colorScheme;
+    if (_cachedCallTheme == null || _cachedSeed != appScheme.primary) {
       _cachedSeed = appScheme.primary;
-      _cachedScheme = AppSurfaces.neutralize(
+      final ColorScheme darkScheme = AppSurfaces.neutralize(
         ColorScheme.fromSeed(
           seedColor: appScheme.primary,
           brightness: Brightness.dark,
         ),
       );
-      _cachedTextTheme = ThemeData(
+      _cachedCallTheme = ThemeData(
+        useMaterial3: true,
         brightness: Brightness.dark,
-        colorScheme: _cachedScheme,
-      ).textTheme;
+        colorScheme: darkScheme,
+        scaffoldBackgroundColor: CallTokens.darkSurface,
+        textTheme: AppTypography.build(darkScheme),
+        extensions: parentTheme.extensions.values,
+      );
     }
-    final scheme = _cachedScheme!;
-    final textTheme = _cachedTextTheme!;
+    final ThemeData callTheme = _cachedCallTheme!;
+    final ColorScheme scheme = callTheme.colorScheme;
+    final TextTheme textTheme = callTheme.textTheme;
 
     final size = MediaQuery.sizeOf(context);
     final topPadding = MediaQuery.paddingOf(context).top;
 
+    final double pipMinX = _pipEdgeMargin;
+    final double pipMaxX = math.max(
+      pipMinX,
+      size.width - CallTokens.videoPipWidth - _pipEdgeMargin,
+    );
+    final double pipMinY = topPadding + _pipEdgeMargin;
+    final double pipMaxY = math.max(
+      pipMinY,
+      size.height - CallTokens.videoPipHeight - 100.0,
+    );
+
     if (!_pipInitialized) {
-      _pipX.value = size.width - CallTokens.videoPipWidth - _pipEdgeMargin;
-      _pipY.value = topPadding + 64;
+      _pipX.value = pipMaxX;
+      _pipY.value = (topPadding + 64).clamp(pipMinY, pipMaxY);
       _pipInitialized = true;
     }
     // The spring may overshoot the edge margin but never leaves the screen.
-    final double pipMaxLeft = (size.width - CallTokens.videoPipWidth).clamp(
-      0.0,
-      double.infinity,
-    );
+    final double pipMaxLeft = math.max(0.0, size.width - CallTokens.videoPipWidth);
 
     final participants = data.remoteParticipants;
     final participantName = participants.isNotEmpty
@@ -520,7 +556,9 @@ class _ActiveVideoCallScreenState extends ConsumerState<ActiveVideoCallScreen>
 
     final bool hasRemoteVideo = session.remoteStreams.isNotEmpty;
 
-    return Scaffold(
+    return Theme(
+      data: callTheme,
+      child: Scaffold(
       backgroundColor: CallTokens.darkSurface,
       body: SizedBox.expand(
         child: GestureDetector(
@@ -605,32 +643,40 @@ class _ActiveVideoCallScreenState extends ConsumerState<ActiveVideoCallScreen>
                                   color: scheme.primary,
                                 ),
                                 const SizedBox(width: 4),
-                                Text(
-                                  context.l10n.callE2eeProtected,
-                                  style: textTheme.labelSmall?.copyWith(
-                                    color: scheme.onSurfaceVariant,
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w600,
-                                    letterSpacing: 0.6,
+                                Flexible(
+                                  child: Text(
+                                    context.l10n.callE2eeProtected,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: textTheme.labelSmall?.copyWith(
+                                      color: scheme.onSurfaceVariant,
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w600,
+                                      letterSpacing: 0.6,
+                                    ),
                                   ),
                                 ),
                                 if (data.isListener) ...[
                                   const SizedBox(width: 6),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 6,
-                                      vertical: 2,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: scheme.surfaceContainerHighest,
-                                      borderRadius: BorderRadius.circular(4),
-                                    ),
-                                    child: Text(
-                                      context.l10n.callListenerModeNotice,
-                                      style: TextStyle(
-                                        color: scheme.primary,
-                                        fontSize: 9,
-                                        fontWeight: FontWeight.w600,
+                                  Flexible(
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 6,
+                                        vertical: 2,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: scheme.surfaceContainerHighest,
+                                        borderRadius: BorderRadius.circular(4),
+                                      ),
+                                      child: Text(
+                                        context.l10n.callListenerModeNotice,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          color: scheme.primary,
+                                          fontSize: 9,
+                                          fontWeight: FontWeight.w600,
+                                        ),
                                       ),
                                     ),
                                   ),
@@ -683,19 +729,19 @@ class _ActiveVideoCallScreenState extends ConsumerState<ActiveVideoCallScreen>
                 animation: _pipPosition,
                 builder: (context, child) => Positioned(
                   left: _pipX.value.clamp(0.0, pipMaxLeft),
-                  top: _pipY.value,
+                  top: _pipY.value.clamp(pipMinY, pipMaxY),
                   child: child!,
                 ),
                 child: GestureDetector(
                   onPanStart: (_) => _pipX.stop(canceled: true),
                   onPanUpdate: (details) {
                     _pipX.value = (_pipX.value + details.delta.dx).clamp(
-                      _pipEdgeMargin,
-                      size.width - CallTokens.videoPipWidth - _pipEdgeMargin,
+                      pipMinX,
+                      pipMaxX,
                     );
                     _pipY.value = (_pipY.value + details.delta.dy).clamp(
-                      topPadding + _pipEdgeMargin,
-                      size.height - CallTokens.videoPipHeight - 100.0,
+                      pipMinY,
+                      pipMaxY,
                     );
                   },
                   onPanEnd: (details) => _snapPip(details, size.width),
@@ -736,27 +782,40 @@ class _ActiveVideoCallScreenState extends ConsumerState<ActiveVideoCallScreen>
                               ),
                             ),
 
-                          // Quick flip camera button inside PiP
+                          // Quick flip camera button inside PiP (>= 48dp hit target)
                           Positioned(
-                            top: 6,
-                            right: 6,
-                            child: GestureDetector(
-                              onTap: () {
-                                HapticService.tap();
-                                session.switchCamera();
-                              },
-                              child: Container(
-                                padding: const EdgeInsets.all(6),
-                                decoration: BoxDecoration(
-                                  color: scheme.surfaceContainerHigh.withValues(
-                                    alpha: 0.80,
+                            top: 0,
+                            right: 0,
+                            child: Tooltip(
+                              message: context.l10n.mediaViewerFlipCamera,
+                              child: Semantics(
+                                button: true,
+                                label: context.l10n.mediaViewerFlipCamera,
+                                child: GestureDetector(
+                                  behavior: HitTestBehavior.opaque,
+                                  onTap: () {
+                                    HapticService.tap();
+                                    session.switchCamera();
+                                  },
+                                  child: SizedBox.square(
+                                    dimension: 48,
+                                    child: Align(
+                                      alignment: const Alignment(0.45, -0.45),
+                                      child: Container(
+                                        padding: const EdgeInsets.all(6),
+                                        decoration: BoxDecoration(
+                                          color: scheme.surfaceContainerHigh
+                                              .withValues(alpha: 0.80),
+                                          shape: BoxShape.circle,
+                                        ),
+                                        child: Icon(
+                                          Icons.flip_camera_ios_rounded,
+                                          size: 16,
+                                          color: scheme.onSurface,
+                                        ),
+                                      ),
+                                    ),
                                   ),
-                                  shape: BoxShape.circle,
-                                ),
-                                child: Icon(
-                                  Icons.flip_camera_ios_rounded,
-                                  size: 15,
-                                  color: scheme.onSurface,
                                 ),
                               ),
                             ),
@@ -781,15 +840,9 @@ class _ActiveVideoCallScreenState extends ConsumerState<ActiveVideoCallScreen>
                     data: data,
                     scheme: scheme,
                     isVideoCall: true,
-                    onToggleVideo: () {
-                      HapticService.tap();
-                      session.toggleVideo();
-                    },
-                    onFlipCamera: () {
-                      HapticService.tap();
-                      session.switchCamera();
-                    },
-                    onMinimize: _minimize,
+                    onInteraction: _resetControlsTimer,
+                    onToggleVideo: session.toggleVideo,
+                    onFlipCamera: session.switchCamera,
                     onEnd: _endCall,
                   ),
                 ),
@@ -798,6 +851,7 @@ class _ActiveVideoCallScreenState extends ConsumerState<ActiveVideoCallScreen>
           ),
         ),
       ),
+    ),
     );
   }
 }
@@ -828,7 +882,12 @@ class _StageBadge extends StatelessWidget {
         children: [
           Icon(icon, size: 14, color: scheme.primary),
           const SizedBox(width: 5),
-          Text(label, style: Theme.of(context).textTheme.labelSmall),
+          Text(
+            label,
+            style: Theme.of(context).textTheme.labelSmall?.copyWith(
+              color: scheme.onSurface,
+            ),
+          ),
         ],
       ),
     );
@@ -861,17 +920,17 @@ class _NoVideoPlaceholder extends StatelessWidget {
     required this.name,
     required this.scheme,
     required this.textTheme,
+    this.animatedBackdrop = true,
   });
 
   final String name;
   final ColorScheme scheme;
   final TextTheme textTheme;
+  final bool animatedBackdrop;
 
   @override
   Widget build(BuildContext context) {
-    return CallAmbientMesh(
-      scheme: scheme,
-      child: Center(
+    final Widget content = Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.center,
@@ -938,7 +997,22 @@ class _NoVideoPlaceholder extends StatelessWidget {
             ),
           ],
         ),
+      );
+    if (animatedBackdrop) {
+      return CallAmbientMesh(scheme: scheme, child: content);
+    }
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: RadialGradient(
+          center: const Alignment(0, -0.25),
+          radius: 1.1,
+          colors: <Color>[
+            scheme.primary.withValues(alpha: 0.22),
+            CallTokens.darkSurface,
+          ],
+        ),
       ),
+      child: content,
     );
   }
 }

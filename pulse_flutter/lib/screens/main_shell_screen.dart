@@ -9,7 +9,8 @@ import 'package:pulse_flutter/widgets/nav/app_nav_rail.dart';
 import 'package:pulse_flutter/widgets/nav/morphing_shell_action_button.dart';
 import 'package:pulse_flutter/widgets/nav/shell_window_title.dart';
 import 'dart:async';
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:pulse_flutter/core/services/push_notification_service.dart';
@@ -87,6 +88,9 @@ class MainShellScreen extends ConsumerStatefulWidget {
 class _MainShellScreenState extends ConsumerState<MainShellScreen>
     with WidgetsBindingObserver {
   static const List<AppNavDestination> _tabs = AppNavDestination.values;
+  static const MethodChannel _daemonChannel = MethodChannel(
+    'app.niosmess/daemon',
+  );
 
   late final Set<int> _activatedTabs;
   final TabTransitionController _tabTransition = TabTransitionController();
@@ -98,7 +102,6 @@ class _MainShellScreenState extends ConsumerState<MainShellScreen>
   );
   DateTime? _lastBackPressTime;
   Timer? _startupTimer;
-  Timer? _tabWarmupTimer;
   bool _mainScrolling = false;
   ProviderSubscription<BackgroundMode>? _backgroundModeSubscription;
   ProviderSubscription<bool>? _callSubscription;
@@ -142,12 +145,72 @@ class _MainShellScreenState extends ConsumerState<MainShellScreen>
       callSessionProvider.select((session) => session?.isActive ?? false),
       (_, _) => _syncBackgroundPolicy(),
     );
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+      _daemonChannel.setMethodCallHandler(_handleDaemonChannelCall);
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _runStartupSequence();
       _syncBackgroundPolicy();
-      _scheduleTabWarmup();
     });
+  }
+
+  Future<dynamic> _handleDaemonChannelCall(MethodCall call) async {
+    if (call.method == 'onPendingRoute') {
+      final String? route = call.arguments as String?;
+      if (route != null && _handlePendingRoute(route)) {
+        return true;
+      }
+      return false;
+    }
+    return null;
+  }
+
+  bool _handlePendingRoute(String route) {
+    if (!mounted) return false;
+    final String trimmed = route.trim();
+    if (!trimmed.startsWith('/')) return false;
+    final GoRouter? router = GoRouter.maybeOf(context);
+    if (router == null) return false;
+
+    final Uri? targetUri = Uri.tryParse(trimmed);
+    if (targetUri == null) return false;
+    final Uri currentUri = router.routeInformationProvider.value.uri;
+
+    // Handle `/main/<tab>` (including `/main/chats` from Android Home Widget
+    // header & empty-state taps): switch to the requested tab and pop any
+    // pushed routes cleanly.
+    if (targetUri.path == '/main' || targetUri.path.startsWith('/main/')) {
+      final String segment = targetUri.pathSegments.length >= 2
+          ? targetUri.pathSegments[1]
+          : 'chats';
+      final AppNavDestination dest = AppNavDestination.fromRoute(segment);
+      final String normalizedPath = '/main/${dest.route}';
+      _lastBackPressTime = null;
+      if (dest == AppNavDestination.chats) {
+        _revealComposer();
+      }
+      _activatedTabs.add(dest.index);
+      if (currentUri.path != normalizedPath || currentUri.hasQuery) {
+        router.go(normalizedPath);
+      }
+      return true;
+    }
+
+    // Handle `/chat/<id>` and `/call...` deep links without stacking a
+    // duplicate route if the user is already viewing the exact same screen.
+    if (targetUri.path.startsWith('/chat/') ||
+        targetUri.path.startsWith('/call')) {
+      final bool sameRoute =
+          currentUri.path == targetUri.path &&
+          currentUri.query == targetUri.query;
+      if (!sameRoute) {
+        router.push(trimmed);
+      }
+      return true;
+    }
+
+    return false;
   }
 
   void _syncInteraction() {
@@ -210,9 +273,7 @@ class _MainShellScreenState extends ConsumerState<MainShellScreen>
       unawaited(
         BackgroundService.consumePendingRoute().then((route) {
           if (!mounted || route == null) return;
-          if (route.startsWith('/chat/') || route.startsWith('/call')) {
-            context.push(route);
-          }
+          _handlePendingRoute(route);
         }),
       );
       _wireNotificationCallbacks();
@@ -269,24 +330,6 @@ class _MainShellScreenState extends ConsumerState<MainShellScreen>
     } catch (e) {
       debugPrint('[MainShell] Notification mark-read failed: $e');
     }
-  }
-
-  void _scheduleTabWarmup() {
-    _tabWarmupTimer?.cancel();
-    _tabWarmupTimer = Timer(const Duration(milliseconds: 400), () {
-      if (!mounted) return;
-      if (_tabTransition.isTransitioning || _mainScrolling) {
-        _scheduleTabWarmup();
-        return;
-      }
-      final pending = List.generate(
-        _tabs.length,
-        (i) => i,
-      ).where((i) => !_activatedTabs.contains(i)).firstOrNull;
-      if (pending == null) return;
-      setState(() => _activatedTabs.add(pending));
-      _scheduleTabWarmup();
-    });
   }
 
   Future<void> _runStartupSequence() async {
@@ -364,12 +407,6 @@ class _MainShellScreenState extends ConsumerState<MainShellScreen>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _syncBackgroundPolicy();
-    if (state == AppLifecycleState.resumed) {
-      if (_activatedTabs.length < _tabs.length) _scheduleTabWarmup();
-    } else if (state == AppLifecycleState.paused ||
-        state == AppLifecycleState.hidden) {
-      _tabWarmupTimer?.cancel();
-    }
   }
 
   Future<void> _showAlphaDialog() async {
@@ -470,17 +507,15 @@ class _MainShellScreenState extends ConsumerState<MainShellScreen>
       _mainScrolling = false;
       _lastBackPressTime = null;
       _revealComposer();
-      final int nextIndex = _tabIndex(widget.tab);
-      if (!_activatedTabs.contains(nextIndex)) {
-        setState(() {
-          _activatedTabs.add(nextIndex);
-        });
-      }
+      _activatedTabs.add(_tabIndex(widget.tab));
     }
   }
 
   @override
   void dispose() {
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+      _daemonChannel.setMethodCallHandler(null);
+    }
     _authSubscription?.close();
     _deletionSubscription?.close();
     _backgroundModeSubscription?.close();
@@ -501,7 +536,6 @@ class _MainShellScreenState extends ConsumerState<MainShellScreen>
     }
     _performance?.setInteractionActive(this, false);
     _startupTimer?.cancel();
-    _tabWarmupTimer?.cancel();
     _desktopChatListWidth.dispose();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
@@ -549,25 +583,22 @@ class _MainShellScreenState extends ConsumerState<MainShellScreen>
       _revealComposer();
     }
 
-    if (!_activatedTabs.contains(nextIndex)) {
-      setState(() {
-        _activatedTabs.add(nextIndex);
-      });
-    }
+    // Mark tab activated without an extra pre-navigation setState; GoRouter's
+    // route update rebuilds MainShellScreen once with the new tab.
+    _activatedTabs.add(nextIndex);
 
     context.go('/main/$targetTab');
   }
 
   @override
   Widget build(BuildContext context) {
-    final bool haptics = ref.watch(uiSettingsProvider.select((s) => s.haptics));
     final capabilities = ref.watch(clientCapabilitiesProvider);
     // Tab shortcuts work wherever there is a hardware keyboard by default.
     final bool keyboardNav =
         capabilities.browserWorkspace || capabilities.desktopFiles;
-    final int? desktopChatId = capabilities.browserWorkspace
+    final int? webSelectedChatId = capabilities.browserWorkspace
         ? widget.selectedChatId
-        : ref.watch(desktopSelectedChatProvider);
+        : null;
     final int currentIndex = _tabIndex(widget.tab);
 
     return PopScope(
@@ -689,7 +720,7 @@ class _MainShellScreenState extends ConsumerState<MainShellScreen>
               );
 
               final bool desktopChatOpen =
-                  capabilities.browserWorkspace && desktopChatId != null;
+                  capabilities.browserWorkspace && webSelectedChatId != null;
               // The body already ends above the navigation bar
               // (`extendBody: false`); the system gesture inset only needs to
               // be added when no bar is painted at all (side rail).
@@ -732,43 +763,12 @@ class _MainShellScreenState extends ConsumerState<MainShellScreen>
                         onReset: () => _desktopChatListWidth.value = 360.0,
                       ),
                       Expanded(
-                        child: AnimatedSwitcher(
-                          duration: context.reduceMotion
-                              ? Duration.zero
-                              : M3Durations.medium1,
-                          switchInCurve: M3SpringCurves.expressiveDecel,
-                          switchOutCurve: M3SpringCurves.expressiveAccel,
-                          transitionBuilder:
-                              (Widget child, Animation<double> animation) {
-                                return FadeTransition(
-                                  opacity: animation,
-                                  child: SlideTransition(
-                                    position: Tween<Offset>(
-                                      begin: const Offset(
-                                        0.015,
-                                        0.0,
-                                      ), // ~12dp subtle slide
-                                      end: Offset.zero,
-                                    ).animate(animation),
-                                    child: child,
-                                  ),
-                                );
-                              },
-                          child: desktopChatId != null
-                              ? ChatDetailScreen(
-                                  key: ValueKey<int>(desktopChatId),
-                                  chatId: desktopChatId.toString(),
-                                  highlightMessageId: widget.highlightMessageId,
-                                  isDesktopSplit: true,
-                                )
-                              : KeyedSubtree(
-                                  key: const ValueKey<String>(
-                                    'desktop_empty_chat',
-                                  ),
-                                  child: _buildDesktopEmptyChatPlaceholder(
-                                    context,
-                                  ),
-                                ),
+                        child: _DesktopDetailPane(
+                          browserWorkspace: capabilities.browserWorkspace,
+                          webSelectedChatId: webSelectedChatId,
+                          highlightMessageId: widget.highlightMessageId,
+                          emptyPlaceholderBuilder:
+                              _buildDesktopEmptyChatPlaceholder,
                         ),
                       ),
                     ],
@@ -776,8 +776,8 @@ class _MainShellScreenState extends ConsumerState<MainShellScreen>
                 else
                   desktopChatOpen
                       ? ChatDetailScreen(
-                          key: ValueKey(desktopChatId),
-                          chatId: desktopChatId.toString(),
+                          key: ValueKey(webSelectedChatId),
+                          chatId: webSelectedChatId.toString(),
                           highlightMessageId: widget.highlightMessageId,
                         )
                       : const _InboxPane(overlayComposer: false),
@@ -800,54 +800,46 @@ class _MainShellScreenState extends ConsumerState<MainShellScreen>
                       : null,
                 ),
               ];
-              final bool tabMotion = !context.reduceMotion;
 
               final Widget body = NotificationListener<ScrollNotification>(
                 onNotification: (notification) {
-                  if (notification is ScrollStartNotification) {
+                  if (notification is ScrollStartNotification &&
+                      !_mainScrolling) {
                     _mainScrolling = true;
-                  }
-                  if (notification is ScrollEndNotification) {
+                    _syncInteraction();
+                  } else if (notification is ScrollEndNotification &&
+                      _mainScrolling) {
                     _mainScrolling = false;
+                    _syncInteraction();
                   }
-                  _syncInteraction();
                   return false;
                 },
-                child: Consumer(
-                  builder: (BuildContext context, WidgetRef ref, _) {
-                    final PerformanceTier tier = ref.watch(
-                      adaptivePerformanceProvider.select((s) => s.tier),
+                // Instant tab swap on the page stack: eliminates full-screen
+                // saveLayer / opacity / scale jank while the M3E floating pill
+                // navbar + morphing FAB animate smoothly on their own layers.
+                // M3RouteTabSwitcher owns TickerMode(enabled: isActive) and
+                // RepaintBoundary per tab.
+                child: M3RouteTabSwitcher(
+                  onTransitionStateChanged: (_) => _syncInteraction(),
+                  index: currentIndex,
+                  controller: _tabTransition,
+                  animate: false,
+                  children: List<Widget>.generate(pages.length, (int index) {
+                    if (!_activatedTabs.contains(index)) {
+                      return const SizedBox.shrink();
+                    }
+                    // Chat tiles of a hidden tab must not start Hero flights.
+                    return HeroMode(
+                      enabled: index == currentIndex,
+                      child: pages[index],
                     );
-                    return M3RouteTabSwitcher(
-                      onTransitionStateChanged: (_) => _syncInteraction(),
-                      index: currentIndex,
-                      controller: _tabTransition,
-                      animate: tabMotion,
-                      // Same duration as the navigation bar indicator.
-                      duration: tier.isTierC
-                          ? M3Durations.short4
-                          : M3Durations.medium2,
-                      children: List<Widget>.generate(pages.length, (int index) {
-                        if (!_activatedTabs.contains(index)) {
-                          return const SizedBox.shrink();
-                        }
-                        final bool isActive = index == currentIndex;
-                        return TickerMode(
-                          enabled: isActive,
-                          // Chat tiles of a hidden tab must not start Hero flights.
-                          child: HeroMode(
-                            enabled: isActive,
-                            child: RepaintBoundary(child: pages[index]),
-                          ),
-                        );
-                      }),
-                    );
-                  },
+                  }),
                 ),
               );
 
               final bool showFloatingBar =
-                  !rail && !(capabilities.browserWorkspace && desktopChatId != null);
+                  !rail &&
+                  !(capabilities.browserWorkspace && webSelectedChatId != null);
 
               return ShellWindowTitle(
                 settingsOpen: currentIndex == AppNavDestination.settings.index,
@@ -862,51 +854,45 @@ class _MainShellScreenState extends ConsumerState<MainShellScreen>
                     ? SettingsSectionId.fromString(widget.settingsSection)
                     : null,
                 child: Scaffold(
-                extendBody: showFloatingBar,
-                body: Column(
-                  children: [
-                    const _ShellOfflineBanner(),
-                    Expanded(
-                      child: Row(
-                        children: [
-                          if (rail) ...[
-                            RepaintBoundary(
-                              child: AppNavRail(
-                                currentIndex: currentIndex,
-                                onTap: _onTapTab,
-                                onReselect: _onReselectTab,
-                                hapticsEnabled: haptics,
+                  extendBody: showFloatingBar,
+                  body: Column(
+                    children: [
+                      const _ShellOfflineBanner(),
+                      Expanded(
+                        child: Row(
+                          children: [
+                            if (rail) ...[
+                              RepaintBoundary(
+                                child: _ShellNavRail(
+                                  currentIndex: currentIndex,
+                                  onTap: _onTapTab,
+                                  onReselect: _onReselectTab,
+                                ),
+                              ),
+                              const VerticalDivider(width: 1),
+                            ],
+                            Expanded(
+                              child: PulseScaffoldBody(
+                                expand: true,
+                                topSafe: false,
+                                bottomSafe: false,
+                                child: body,
                               ),
                             ),
-                            const VerticalDivider(width: 1),
                           ],
-                          Expanded(
-                            child: PulseScaffoldBody(
-                              expand: true,
-                              topSafe: false,
-                              bottomSafe: false,
-                              child: body,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                bottomNavigationBar: showFloatingBar
-                    ? RepaintBoundary(
-                        child: AppBottomNav(
-                          currentIndex: currentIndex,
-                          onTap: _onTapTab,
-                          onReselect: _onReselectTab,
-                          hapticsEnabled: haptics,
-                          trailingAction: MorphingShellActionButton(
-                            currentIndex: currentIndex,
-                            hapticsEnabled: haptics,
-                          ),
                         ),
-                      )
-                    : null,
+                      ),
+                    ],
+                  ),
+                  bottomNavigationBar: showFloatingBar
+                      ? RepaintBoundary(
+                          child: _ShellBottomNav(
+                            currentIndex: currentIndex,
+                            onTap: _onTapTab,
+                            onReselect: _onReselectTab,
+                          ),
+                        )
+                      : null,
                 ),
               );
             },
@@ -1001,6 +987,109 @@ class _MainShellScreenState extends ConsumerState<MainShellScreen>
           ],
         ),
       ),
+    );
+  }
+}
+
+class _ShellBottomNav extends ConsumerWidget {
+  const _ShellBottomNav({
+    required this.currentIndex,
+    required this.onTap,
+    required this.onReselect,
+  });
+
+  final int currentIndex;
+  final ValueChanged<int> onTap;
+  final bool Function(int index) onReselect;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final bool haptics = ref.watch(uiSettingsProvider.select((s) => s.haptics));
+    return AppBottomNav(
+      currentIndex: currentIndex,
+      onTap: onTap,
+      onReselect: onReselect,
+      hapticsEnabled: haptics,
+      trailingAction: currentIndex == AppNavDestination.settings.index
+          ? const SizedBox.shrink()
+          : RepaintBoundary(
+              child: MorphingShellActionButton(
+                currentIndex: currentIndex,
+                hapticsEnabled: haptics,
+              ),
+            ),
+    );
+  }
+}
+
+class _ShellNavRail extends ConsumerWidget {
+  const _ShellNavRail({
+    required this.currentIndex,
+    required this.onTap,
+    required this.onReselect,
+  });
+
+  final int currentIndex;
+  final ValueChanged<int> onTap;
+  final bool Function(int index) onReselect;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final bool haptics = ref.watch(uiSettingsProvider.select((s) => s.haptics));
+    return AppNavRail(
+      currentIndex: currentIndex,
+      onTap: onTap,
+      onReselect: onReselect,
+      hapticsEnabled: haptics,
+    );
+  }
+}
+
+class _DesktopDetailPane extends ConsumerWidget {
+  const _DesktopDetailPane({
+    required this.browserWorkspace,
+    required this.webSelectedChatId,
+    required this.highlightMessageId,
+    required this.emptyPlaceholderBuilder,
+  });
+
+  final bool browserWorkspace;
+  final int? webSelectedChatId;
+  final int? highlightMessageId;
+  final WidgetBuilder emptyPlaceholderBuilder;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final int? desktopChatId = browserWorkspace
+        ? webSelectedChatId
+        : ref.watch(desktopSelectedChatProvider);
+    return AnimatedSwitcher(
+      duration: context.reduceMotion ? Duration.zero : M3Durations.medium1,
+      switchInCurve: M3SpringCurves.expressiveDecel,
+      switchOutCurve: M3SpringCurves.expressiveAccel,
+      transitionBuilder: (Widget child, Animation<double> animation) {
+        return FadeTransition(
+          opacity: animation,
+          child: SlideTransition(
+            position: Tween<Offset>(
+              begin: const Offset(0.015, 0.0), // ~12dp subtle slide
+              end: Offset.zero,
+            ).animate(animation),
+            child: child,
+          ),
+        );
+      },
+      child: desktopChatId != null
+          ? ChatDetailScreen(
+              key: ValueKey<int>(desktopChatId),
+              chatId: desktopChatId.toString(),
+              highlightMessageId: highlightMessageId,
+              isDesktopSplit: true,
+            )
+          : KeyedSubtree(
+              key: const ValueKey<String>('desktop_empty_chat'),
+              child: emptyPlaceholderBuilder(context),
+            ),
     );
   }
 }

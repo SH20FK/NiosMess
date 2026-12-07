@@ -5,6 +5,8 @@ import 'package:intl/intl.dart';
 import 'package:pulse_flutter/core/localization/l10n.dart';
 import 'package:pulse_flutter/core/modal/app_date_picker.dart';
 import 'package:pulse_flutter/core/utils/app_toast.dart';
+import 'package:pulse_flutter/core/motion/m3_motion.dart';
+import 'package:pulse_flutter/core/motion/m3_spring_constants.dart';
 import 'package:pulse_flutter/models/api/working_hours_model.dart';
 import 'package:pulse_flutter/providers/auth_provider.dart';
 import 'package:pulse_flutter/widgets/app_dialogs.dart';
@@ -72,6 +74,8 @@ class EditProfileSheet extends ConsumerStatefulWidget {
 class _EditProfileSheetState extends ConsumerState<EditProfileSheet> {
   final _form = GlobalKey<FormState>();
   final _details = ExpansibleController();
+  final ScrollController _scrollController = ScrollController();
+  bool _scrolled = false;
   late final TextEditingController _name;
   late final TextEditingController _username;
   late final TextEditingController _bio;
@@ -104,10 +108,20 @@ class _EditProfileSheetState extends ConsumerState<EditProfileSheet> {
     );
     _birthday = widget.initialBirthday ?? '';
     _hours = widget.initialWorkingHours;
+    _scrollController.addListener(_handleScroll);
+  }
+
+  void _handleScroll() {
+    final next = _scrollController.hasClients && _scrollController.offset > 4;
+    if (next != _scrolled && mounted) {
+      setState(() => _scrolled = next);
+    }
   }
 
   @override
   void dispose() {
+    _scrollController.removeListener(_handleScroll);
+    _scrollController.dispose();
     _details.dispose();
     for (final controller in [_name, _username, _bio, _phone]) {
       controller.dispose();
@@ -263,45 +277,46 @@ class _EditProfileSheetState extends ConsumerState<EditProfileSheet> {
     String? prefix,
   }) {
     final scheme = Theme.of(context).colorScheme;
-    const radius = BorderRadius.all(Radius.circular(16));
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
-      child: TextFormField(
-        controller: controller,
-        enabled: !_saving,
-        validator: validator,
-        maxLength: maxLength,
-        minLines: lines,
-        maxLines: lines == 1 ? 1 : 5,
-        keyboardType: keyboardType,
-        textInputAction: lines == 1
-            ? TextInputAction.next
-            : TextInputAction.newline,
-        inputFormatters: keyboardType == TextInputType.phone
-            ? [FilteringTextInputFormatter.digitsOnly]
-            : null,
-        decoration: InputDecoration(
-          labelText: label,
-          prefixText: prefix,
-          filled: true,
-          fillColor: scheme.surfaceContainerHigh,
-          border: const OutlineInputBorder(
-            borderRadius: radius,
-            borderSide: BorderSide.none,
+      child: DecoratedBox(
+        decoration: ShapeDecoration(
+          color: scheme.surfaceContainerHigh,
+          shape: RoundedSuperellipseBorder(
+            borderRadius: BorderRadius.circular(16),
+            side: BorderSide(
+              color: scheme.outlineVariant.withValues(alpha: 0.35),
+            ),
           ),
-          enabledBorder: const OutlineInputBorder(
-            borderRadius: radius,
-            borderSide: BorderSide.none,
+        ),
+        child: TextFormField(
+          controller: controller,
+          enabled: !_saving,
+          validator: validator,
+          maxLength: maxLength,
+          minLines: lines,
+          maxLines: lines == 1 ? 1 : 5,
+          keyboardType: keyboardType,
+          textInputAction: lines == 1
+              ? TextInputAction.next
+              : TextInputAction.newline,
+          inputFormatters: keyboardType == TextInputType.phone
+              ? [FilteringTextInputFormatter.digitsOnly]
+              : null,
+          decoration: InputDecoration(
+            labelText: label,
+            prefixText: prefix,
+            border: InputBorder.none,
+            enabledBorder: InputBorder.none,
+            focusedBorder: InputBorder.none,
+            errorBorder: InputBorder.none,
+            focusedErrorBorder: InputBorder.none,
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 16,
+              vertical: 12,
+            ),
+            counterText: '',
           ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: radius,
-            borderSide: BorderSide(color: scheme.primary),
-          ),
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 16,
-            vertical: 16,
-          ),
-          counterText: '',
         ),
       ),
     );
@@ -328,128 +343,213 @@ class _EditProfileSheetState extends ConsumerState<EditProfileSheet> {
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _close();
       },
-      child: ProfileSheetLayout(
-        title: l.profileTitle,
-        onClose: _saving || _avatarBusy ? null : _close,
-        actionLabel: l.commonSave,
-        onSubmit: _avatarBusy ? null : _save,
-        busy: _saving,
-        child: Form(
-          key: _form,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Center(
-                child: ValueListenableBuilder<TextEditingValue>(
-                  valueListenable: _name,
-                  builder: (context, value, _) => PulseAvatar(
-                    name: value.text,
-                    avatarUrl: auth.profile?.avatarUrl,
-                    radius: 36,
-                    fallbackColor: scheme.primaryContainer,
-                    textColor: scheme.onPrimaryContainer,
+      child: SafeArea(
+        top: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            AnimatedContainer(
+              duration: context.motionDuration(M3Durations.short3),
+              curve: M3SpringCurves.effectsDefault,
+              decoration: BoxDecoration(
+                color: _scrolled
+                    ? scheme.surfaceContainerLow
+                    : Colors.transparent,
+                border: Border(
+                  bottom: BorderSide(
+                    color: _scrolled
+                        ? scheme.outlineVariant.withValues(alpha: 0.45)
+                        : Colors.transparent,
                   ),
                 ),
               ),
-              Center(
-                child: TextButton.icon(
-                  onPressed: _avatarBusy || _saving ? null : _avatar,
-                  icon: _avatarBusy
-                      ? const AppLoadingIndicator(size: 18)
-                      : const Icon(Icons.add_a_photo_outlined, size: 18),
-                  label: Text(l.settingsProfileChangePhoto),
-                ),
-              ),
-              const SizedBox(height: 12),
-              _field(
-                controller: _name,
-                label: l.profileDisplayName,
-                maxLength: 64,
-                validator: (value) => value!.trim().isEmpty
-                    ? l.registerNameRequired
-                    : value.trim().length > 64
-                    ? l.profileNameTooLong
-                    : null,
-              ),
-              _field(
-                controller: _username,
-                label: l.profileUsernameLabel,
-                prefix: '@',
-                validator: (value) =>
-                    (value!.trim().isEmpty && widget.initialUsername.isEmpty) ||
-                        RegExp(r'^[a-zA-Z0-9_]{3,32}$').hasMatch(value.trim())
-                    ? null
-                    : l.profileUsernameInvalid,
-              ),
-              _field(
-                controller: _bio,
-                label: l.profileDescription,
-                maxLength: 500,
-                lines: 2,
-                keyboardType: TextInputType.multiline,
-              ),
-              const SizedBox(height: 4),
-              ProfileDetailsGroup(
-                title: l.settingsProfileExtraDetails,
-                controller: _details,
-                enabled: !_saving,
+              padding: const EdgeInsets.fromLTRB(8, 8, 8, 12),
+              child: Row(
                 children: [
-                  const SizedBox(height: 8),
-                  _field(
-                    controller: _phone,
-                    label: l.settingsProfilePhone,
-                    keyboardType: TextInputType.phone,
-                    prefix: '+',
-                    validator: _phoneError,
-                  ),
-                  SettingsListItem(
-                    icon: Icons.cake_outlined,
-                    title: l.settingsProfileBirthday,
-                    subtitle: birthdayLabel,
-                    enabled: !_saving,
-                    onTap: _birthdayPicker,
-                    trailing: _birthday.isEmpty
-                        ? const Icon(Icons.chevron_right_rounded)
-                        : IconButton(
-                            tooltip: l.settingsProfileClearBirthday,
-                            icon: const Icon(Icons.close_rounded),
-                            onPressed: _saving
-                                ? null
-                                : () => setState(() => _birthday = ''),
-                          ),
-                  ),
-                  SettingsListItem.nav(
-                    icon: Icons.schedule_rounded,
-                    title: l.settingsProfileWorkingHours,
-                    value: _hours == null || _hours!.isEmpty
-                        ? l.settingsProfileNotSet
-                        : l.settingsProfileHoursConfigured,
-                    enabled: !_saving,
-                    onTap: _workingHours,
-                  ),
-                  if (widget.onEditBadges != null)
-                    SettingsListItem.nav(
-                      icon: Icons.verified_outlined,
-                      title: l.settingsBadgesTitle,
-                      enabled: !_saving,
-                      onTap: () {
-                        if (mounted && _ownsSession && !_saving) {
-                          widget.onEditBadges!();
-                        }
-                      },
+                  SizedBox.square(
+                    dimension: 48,
+                    child: IconButton(
+                      tooltip: l.commonCancel,
+                      onPressed: _saving || _avatarBusy ? null : _close,
+                      icon: const Icon(Icons.close_rounded),
                     ),
+                  ),
+                  Expanded(
+                    child: Semantics(
+                      header: true,
+                      namesRoute: true,
+                      child: Text(
+                        l.profileTitle,
+                        textAlign: TextAlign.center,
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                    ),
+                  ),
+                  const SizedBox.square(dimension: 48),
                 ],
               ),
-              if (widget.actions.isNotEmpty) ...[
-                const SizedBox(height: 12),
-                ProfileDetailsGroup(
-                  title: l.settingsProfileLinksActions,
-                  enabled: !_saving,
-                  children: widget.actions,
+            ),
+            Flexible(
+              child: ClipRect(
+                child: SingleChildScrollView(
+                  controller: _scrollController,
+                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+                  child: Form(
+                    key: _form,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Center(
+                          child: ValueListenableBuilder<TextEditingValue>(
+                            valueListenable: _name,
+                            builder: (context, value, _) => PulseAvatar(
+                              name: value.text,
+                              avatarUrl: auth.profile?.avatarUrl,
+                              radius: 36,
+                              fallbackColor: scheme.primaryContainer,
+                              textColor: scheme.onPrimaryContainer,
+                            ),
+                          ),
+                        ),
+                        Center(
+                          child: TextButton.icon(
+                            onPressed: _avatarBusy || _saving ? null : _avatar,
+                            icon: _avatarBusy
+                                ? const AppLoadingIndicator(size: 18)
+                                : const Icon(
+                                    Icons.add_a_photo_outlined,
+                                    size: 18,
+                                  ),
+                            label: Text(l.settingsProfileChangePhoto),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        _field(
+                          controller: _name,
+                          label: l.profileDisplayName,
+                          maxLength: 64,
+                          validator: (value) => value!.trim().isEmpty
+                              ? l.registerNameRequired
+                              : value.trim().length > 64
+                              ? l.profileNameTooLong
+                              : null,
+                        ),
+                        _field(
+                          controller: _username,
+                          label: l.profileUsernameLabel,
+                          prefix: '@',
+                          validator: (value) =>
+                              (value!.trim().isEmpty &&
+                                      widget.initialUsername.isEmpty) ||
+                                  RegExp(
+                                    r'^[a-zA-Z0-9_]{3,32}$',
+                                  ).hasMatch(value.trim())
+                              ? null
+                              : l.profileUsernameInvalid,
+                        ),
+                        _field(
+                          controller: _bio,
+                          label: l.profileDescription,
+                          maxLength: 500,
+                          lines: 2,
+                          keyboardType: TextInputType.multiline,
+                        ),
+                        const SizedBox(height: 4),
+                        ProfileDetailsGroup(
+                          title: l.settingsProfileExtraDetails,
+                          controller: _details,
+                          enabled: !_saving,
+                          children: [
+                            const SizedBox(height: 8),
+                            _field(
+                              controller: _phone,
+                              label: l.settingsProfilePhone,
+                              keyboardType: TextInputType.phone,
+                              prefix: '+',
+                              validator: _phoneError,
+                            ),
+                            SettingsSection(
+                              animateEntrance: false,
+                              children: [
+                                SettingsListItem(
+                                  icon: Icons.cake_outlined,
+                                  title: l.settingsProfileBirthday,
+                                  subtitle: birthdayLabel,
+                                  enabled: !_saving,
+                                  onTap: _birthdayPicker,
+                                  trailing: _birthday.isEmpty
+                                      ? const Icon(Icons.chevron_right_rounded)
+                                      : IconButton(
+                                          tooltip:
+                                              l.settingsProfileClearBirthday,
+                                          icon: const Icon(Icons.close_rounded),
+                                          onPressed: _saving
+                                              ? null
+                                              : () => setState(
+                                                  () => _birthday = '',
+                                                ),
+                                        ),
+                                ),
+                                SettingsListItem.nav(
+                                  icon: Icons.schedule_rounded,
+                                  title: l.settingsProfileWorkingHours,
+                                  value: _hours == null || _hours!.isEmpty
+                                      ? l.settingsProfileNotSet
+                                      : l.settingsProfileHoursConfigured,
+                                  enabled: !_saving,
+                                  onTap: _workingHours,
+                                ),
+                                if (widget.onEditBadges != null)
+                                  SettingsListItem.nav(
+                                    icon: Icons.verified_outlined,
+                                    title: l.settingsBadgesTitle,
+                                    enabled: !_saving,
+                                    onTap: () {
+                                      if (mounted &&
+                                          _ownsSession &&
+                                          !_saving) {
+                                        widget.onEditBadges!();
+                                      }
+                                    },
+                                  ),
+                              ],
+                            ),
+                          ],
+                        ),
+                        if (widget.actions.isNotEmpty) ...[
+                          const SizedBox(height: 12),
+                          ProfileDetailsGroup(
+                            title: l.settingsProfileLinksActions,
+                            enabled: !_saving,
+                            children: [
+                              const SizedBox(height: 8),
+                              SettingsSection(
+                                animateEntrance: false,
+                                children: widget.actions,
+                              ),
+                            ],
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
                 ),
-              ],
-            ],
-          ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+              child: FilledButton(
+                onPressed: _saving || _avatarBusy ? null : _save,
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size(0, 48),
+                ),
+                child: _saving
+                    ? const AppLoadingIndicator(size: 22)
+                    : Text(l.commonSave, textAlign: TextAlign.center),
+              ),
+            ),
+          ],
         ),
       ),
     );

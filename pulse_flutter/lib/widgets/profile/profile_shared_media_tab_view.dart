@@ -486,16 +486,14 @@ class _ProfileSharedMediaTabViewState
           return Padding(
             padding: EdgeInsets.only(bottom: rowIndex < 2 ? 6.0 : 0.0),
             child: Row(
+              spacing: 6.0,
               children: List.generate(3, (colIndex) {
                 return Expanded(
-                  child: Padding(
-                    padding: EdgeInsets.only(right: colIndex < 2 ? 6.0 : 0.0),
-                    child: AspectRatio(
-                      aspectRatio: 1.0,
-                      child: PulseSkeletonBox(
-                        color: scheme.surfaceContainerHigh.withValues(alpha: 0.7),
-                        borderRadius: BorderRadius.circular(14),
-                      ),
+                  child: AspectRatio(
+                    aspectRatio: 1.0,
+                    child: PulseSkeletonBox(
+                      color: scheme.surfaceContainerHigh.withValues(alpha: 0.7),
+                      borderRadius: BorderRadius.circular(14),
                     ),
                   ),
                 );
@@ -714,6 +712,7 @@ class _ProfileSharedMediaTabViewState
               return Padding(
                 padding: EdgeInsets.only(bottom: rowIndex < rowCount - 1 ? 6.0 : 0.0),
                 child: Row(
+                  spacing: 6.0,
                   children: List.generate(crossAxisCount, (colIndex) {
                     final int itemIndex = startIdx + colIndex;
                     if (itemIndex >= totalItems) {
@@ -724,35 +723,31 @@ class _ProfileSharedMediaTabViewState
                     final isVideo = item.isVideo;
 
                     return Expanded(
-                      child: Padding(
-                        padding: EdgeInsets.only(
-                          right: colIndex < crossAxisCount - 1 ? 6.0 : 0.0,
-                        ),
-                        child: AspectRatio(
-                          aspectRatio: 1.0,
-                          child: RepaintBoundary(
-                            child: _MediaGridTileWrapper(
-                              onTap: () => _openGallery(itemIndex, items),
-                              child: ClipRRect(
-                                borderRadius: BorderRadius.circular(16),
-                                child: isVideo
-                                    ? _SharedMediaVideoTile(
-                                        item: item,
-                                        scheme: scheme,
-                                        textTheme: textTheme,
-                                      )
-                                    : WsCachedImage(
-                                        key: ValueKey('img_$url'),
-                                        mediaUrl: url,
-                                        chatId: widget.chatId ?? 0,
-                                        isE2ee: item.message.isE2ee,
-                                        e2eeFileKey: item.e2eeFileKey,
-                                        memCacheWidth: 280,
-                                        memCacheHeight: 280,
-                                        fit: BoxFit.cover,
-                                        placeholder: (ctx) => Container(
-                                          color: scheme.surfaceContainerHigh,
-                                          child: Center(
+                      child: AspectRatio(
+                        aspectRatio: 1.0,
+                        child: RepaintBoundary(
+                          child: _MediaGridTileWrapper(
+                            onTap: () => _openGallery(itemIndex, items),
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(16),
+                              child: isVideo
+                                  ? _SharedMediaVideoTile(
+                                      item: item,
+                                      scheme: scheme,
+                                      textTheme: textTheme,
+                                    )
+                                  : WsCachedImage(
+                                      key: ValueKey('img_$url'),
+                                      mediaUrl: url,
+                                      chatId: widget.chatId ?? 0,
+                                      isE2ee: item.message.isE2ee,
+                                      e2eeFileKey: item.e2eeFileKey,
+                                      memCacheWidth: 280,
+                                      memCacheHeight: 280,
+                                      fit: BoxFit.cover,
+                                      placeholder: (ctx) => Container(
+                                        color: scheme.surfaceContainerHigh,
+                                        child: Center(
                                             child: Icon(
                                               Icons.photo_outlined,
                                               color: scheme.onSurfaceVariant.withValues(alpha: 0.4),
@@ -775,7 +770,6 @@ class _ProfileSharedMediaTabViewState
                             ),
                           ),
                         ),
-                      ),
                     );
                   }),
                 ),

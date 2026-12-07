@@ -41,7 +41,7 @@ final _palettes = <_PaletteEntry>[
   _PaletteEntry(const Color(0xFF006C5B), (l) => l.appearanceLabelLagoon),
   _PaletteEntry(const Color(0xFF4C662B), (l) => l.appearanceLabelMeadow),
   _PaletteEntry(const Color(0xFFB3261E), (l) => l.appearanceLabelEmber),
-  _PaletteEntry(const Color(0xFF7D5260), (l) => l.appearanceLabelOrchid),
+  _PaletteEntry(const Color(0xFF9C27B0), (l) => l.appearanceLabelOrchid),
   _PaletteEntry(const Color(0xFF475569), (l) => l.appearanceLabelSlate),
   _PaletteEntry(const Color(0xFF006874), (l) => l.appearanceLabelSky),
   _PaletteEntry(const Color(0xFF984061), (l) => l.appearanceLabelRose),
@@ -300,16 +300,24 @@ class _PaletteGrid extends StatelessWidget {
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
       final double available = constraints.maxWidth;
-      final int columns = (available / 64).floor().clamp(4, 9);
+      int columns = (available / 58).floor().clamp(3, 9);
+      // 9 items (8 presets + custom) in 4 columns leaves a lone '+' on row 3;
+      // drop to 3x3 on narrow panes and 5+4 on standard phones.
+      if (columns == 4) {
+        columns = 3;
+      }
+      final double spacing = (columns == 5 && available < 340)
+          ? AppSpacing.sm
+          : AppSpacing.md;
       // Each swatch carries a 3 dp ring on every side, so the cell has to
       // give that back before the tile is sized; otherwise a full row would
       // wrap one tile onto a second line.
-      final double cell = (available - AppSpacing.md * (columns - 1)) / columns;
-      final double size = (cell - 6).clamp(30.0, 58.0);
+      final double cell = (available - spacing * (columns - 1)) / columns;
+      final double size = (cell - 6).clamp(42.0, 58.0);
       return Wrap(
         key: const ValueKey('appearance-palette-strip'),
-        spacing: AppSpacing.md,
-        runSpacing: AppSpacing.md,
+        spacing: spacing,
+        runSpacing: spacing,
         children: [
           for (final choice in choices) choice.copyWithSize(size),
         ],
@@ -410,15 +418,20 @@ class _PaletteChoiceState extends State<_PaletteChoice> {
       excludeSemantics: true,
       child: Tooltip(
         message: label,
-        child: PressableSurface(
-          onTap: onTap,
-          // The reveal already answers the tap; a second click would double it.
-          playFeedback: false,
-          borderRadius: AppRadii.of(context).lgRadius,
-          color: Colors.transparent,
-          child: AnimatedContainer(
-            duration: context.motionDuration(M3Durations.short4),
-            curve: M3SpringCurves.spatialFast,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+          child: Center(
+            widthFactor: 1,
+            heightFactor: 1,
+            child: PressableSurface(
+              onTap: onTap,
+              // The reveal already answers the tap; a second click would double it.
+              playFeedback: false,
+              borderRadius: AppRadii.of(context).lgRadius,
+              color: Colors.transparent,
+              child: AnimatedContainer(
+            duration: context.motionDuration(M3Durations.effectsFast),
+            curve: M3SpringCurves.effectsFast,
             padding: const EdgeInsets.all(3),
             decoration: ShapeDecoration(
               shape: RoundedSuperellipseBorder(
@@ -520,6 +533,8 @@ class _PaletteChoiceState extends State<_PaletteChoice> {
             ),
           ),
         ),
+          ),
+        ),
       ),
     );
   }
@@ -604,25 +619,38 @@ class _PaletteStyleSwatch extends StatelessWidget {
       brightness: brightness,
       dynamicSchemeVariant: style.variant,
     );
-    return DecoratedBox(
-      decoration: ShapeDecoration(
-        shape: RoundedSuperellipseBorder(
-          borderRadius: AppRadii.xsRadius,
-          side: BorderSide(color: scheme.outlineVariant.withValues(alpha: .6)),
-        ),
-      ),
-      child: SizedBox(
-        width: 18,
-        height: 12,
-        child: Row(
-          children: <Widget>[
-            Expanded(
-              child: ColoredBox(color: preview.primary),
+    return SizedBox(
+      width: 18,
+      height: 12,
+      child: ClipRRect(
+        borderRadius: AppRadii.xsRadius,
+        child: DecoratedBox(
+          position: DecorationPosition.foreground,
+          decoration: ShapeDecoration(
+            shape: RoundedSuperellipseBorder(
+              borderRadius: AppRadii.xsRadius,
+              side: BorderSide(
+                color: scheme.outlineVariant.withValues(alpha: .6),
+              ),
             ),
-            Expanded(
-              child: ColoredBox(color: preview.primaryContainer),
-            ),
-          ],
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Expanded(
+                child: ColoredBox(
+                  color: preview.primary,
+                  child: const SizedBox.expand(),
+                ),
+              ),
+              Expanded(
+                child: ColoredBox(
+                  color: preview.primaryContainer,
+                  child: const SizedBox.expand(),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

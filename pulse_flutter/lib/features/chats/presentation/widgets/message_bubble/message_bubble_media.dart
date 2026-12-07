@@ -422,7 +422,7 @@ extension _MessageBubbleMedia on MessageBubble {
             onLongPress: onLongPressMedia,
             borderRadius: BorderRadius.circular(radius),
             child: MediaHero(
-              tag: messageData != null && !isSending
+              tag: messageData != null && messageData!.id > 0 && !isSending
                   ? chatMediaHeroTag(chatId, messageData!.id)
                   : null,
               child: ClipRRect(
@@ -479,9 +479,9 @@ extension _MessageBubbleMedia on MessageBubble {
             : null,
         duration: messageData?.mediaDuration,
         name: mediaLabel,
-        heroTag: messageData == null
-            ? null
-            : chatMediaHeroTag(chatId, messageData!.id),
+        heroTag: messageData != null && messageData!.id > 0 && !isSending
+            ? chatMediaHeroTag(chatId, messageData!.id)
+            : null,
         borderRadius: radius,
         onOpen: onOpenMedia,
         onLongPress: onLongPressMedia,

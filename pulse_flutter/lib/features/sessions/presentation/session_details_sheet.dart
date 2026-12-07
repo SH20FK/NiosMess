@@ -124,17 +124,30 @@ class SessionDetailsSheet extends ConsumerWidget {
           SettingsSection(
             children: [
               _info(
+                context,
                 context.l10n.settingsSessionsApp,
                 '${session.appName} ${session.appVersion}'.trim(),
               ),
-              _info(context.l10n.settingsSessionsIp, session.ipAddress),
-              if (session.approximateRegion case final region?)
-                _info(context.l10n.settingsSessionsRegion, region),
+              if (session.ipAddress.trim().isNotEmpty)
+                _info(
+                  context,
+                  context.l10n.settingsSessionsIp,
+                  session.ipAddress.trim(),
+                ),
+              if (session.approximateRegion case final region?
+                  when region.trim().isNotEmpty)
+                _info(
+                  context,
+                  context.l10n.settingsSessionsRegion,
+                  region.trim(),
+                ),
               _info(
+                context,
                 context.l10n.settingsSessionsFirstSignIn,
                 date.format(session.createdAt.toLocal()),
               ),
               _info(
+                context,
                 context.l10n.settingsSessionsLastActive,
                 date.format(session.lastActiveAt.toLocal()),
               ),
@@ -168,11 +181,26 @@ class SessionDetailsSheet extends ConsumerWidget {
     );
   }
 
-  Widget _info(String title, String value) => SettingsListItem(
-    icon: Icons.info_outline_rounded,
-    title: title,
-    value: value,
-    showIcon: false,
-    type: SettingsListItemType.value,
-  );
+  Widget _info(BuildContext context, String title, String value) {
+    final ThemeData theme = Theme.of(context);
+    final ColorScheme scheme = theme.colorScheme;
+    return SettingsListItem(
+      icon: Icons.info_outline_rounded,
+      title: title,
+      showIcon: false,
+      type: SettingsListItemType.value,
+      trailing: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 185),
+        child: Text(
+          value,
+          maxLines: 2,
+          textAlign: TextAlign.end,
+          style: theme.textTheme.bodyMedium?.copyWith(
+            color: scheme.onSurfaceVariant,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ),
+    );
+  }
 }

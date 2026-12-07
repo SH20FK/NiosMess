@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:pulse_flutter/widgets/app_refresh_indicator.dart';
 import 'package:pulse_flutter/core/motion/m3_motion.dart';
 import 'package:pulse_flutter/widgets/notifications/notification_center.dart';
@@ -74,13 +75,20 @@ class _NiosgramScreenState extends ConsumerState<NiosgramScreen> {
       ),
     );
     final ColorScheme scheme = Theme.of(context).colorScheme;
+    final bool isDark = Theme.of(context).brightness == Brightness.dark;
+    final SystemUiOverlayStyle overlayStyle =
+        (isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark)
+            .copyWith(statusBarColor: Colors.transparent);
     final double screenWidth = MediaQuery.sizeOf(context).width;
     final bool isWide = screenWidth >= Breakpoints.medium;
     final double horizontalGutter = isWide ? 24.0 : 16.0;
 
-    return Scaffold(
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: overlayStyle,
+      child: Scaffold(
       backgroundColor: Colors.transparent,
       appBar: AppBar(
+        systemOverlayStyle: overlayStyle,
         title: Text(
           context.l10n.niosgramTitle,
           style: Theme.of(context).textTheme.headlineMedium?.copyWith(
@@ -114,36 +122,9 @@ class _NiosgramScreenState extends ConsumerState<NiosgramScreen> {
           const SizedBox(width: 12),
         ],
       ),
-      floatingActionButton: ValueListenableBuilder<bool>(
-        valueListenable: _showScrollTop,
-        builder: (BuildContext context, bool showFab, Widget? _) {
-          if (!showFab) return const SizedBox.shrink();
-          return Padding(
-            padding: EdgeInsets.only(bottom: isWide ? 0 : 76),
-            child: FloatingActionButton.small(
-              heroTag: 'niosgram_scroll_top',
-              tooltip: context.l10n.niosgramScrollTop,
-              backgroundColor: scheme.primaryContainer,
-              foregroundColor: scheme.onPrimaryContainer,
-              elevation: 0,
-              shape: AppRadii.superellipse(16),
-              onPressed: () {
-                if (context.reduceMotion) {
-                  _scrollController.jumpTo(0);
-                } else {
-                  _scrollController.animateTo(
-                    0,
-                    duration: M3Durations.medium2,
-                    curve: M3SpringCurves.expressiveDecel,
-                  );
-                }
-              },
-              child: const Icon(Icons.keyboard_arrow_up_rounded),
-            ),
-          );
-        },
-      ),
-      body: Align(
+      body: Stack(
+        children: <Widget>[
+          Align(
         alignment: Alignment.topCenter,
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 800),
@@ -273,6 +254,76 @@ class _NiosgramScreenState extends ConsumerState<NiosgramScreen> {
             ),
           ),
         ),
+        ),
+        Positioned(
+            top: 8,
+            left: 0,
+            right: 0,
+            child: Center(
+              child: ValueListenableBuilder<bool>(
+                valueListenable: _showScrollTop,
+                builder: (BuildContext context, bool showTop, Widget? _) {
+                  if (!showTop) return const SizedBox.shrink();
+                  return Tooltip(
+                    message: context.l10n.niosgramScrollTop,
+                    child: Material(
+                      color: scheme.surfaceContainerHigh,
+                      shape: StadiumBorder(
+                        side: BorderSide(
+                          color: scheme.outlineVariant.withValues(alpha: 0.45),
+                          width: 0.8,
+                        ),
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        onTap: () {
+                          if (ref.read(uiSettingsProvider).haptics) {
+                            HapticService.tap();
+                          }
+                          if (context.reduceMotion) {
+                            _scrollController.jumpTo(0);
+                          } else {
+                            _scrollController.animateTo(
+                              0,
+                              duration: M3Durations.medium2,
+                              curve: M3SpringCurves.expressiveDecel,
+                            );
+                          }
+                        },
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 8,
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: <Widget>[
+                              Icon(
+                                Icons.keyboard_arrow_up_rounded,
+                                size: 18,
+                                color: scheme.onSurface,
+                              ),
+                              const SizedBox(width: 4),
+                              Text(
+                                context.l10n.niosgramScrollTop,
+                                style: Theme.of(context).textTheme.labelMedium
+                                    ?.copyWith(
+                                      color: scheme.onSurface,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ),
+        ],
+      ),
       ),
     );
   }
@@ -445,11 +496,11 @@ class _CompactQuickCreateBar extends ConsumerWidget {
                       );
                     },
                     child: SizedBox.square(
-                      dimension: 38,
+                      dimension: 48,
                       child: Center(
                         child: Icon(
                           Icons.photo_library_outlined,
-                          size: 19,
+                          size: 20,
                           color: scheme.onSurfaceVariant,
                         ),
                       ),

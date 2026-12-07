@@ -45,6 +45,7 @@ class _IncomingCallOverlayState extends ConsumerState<IncomingCallOverlay>
   bool _tickerEnabled = false;
   bool _dismissing = false;
   bool _accepting = false;
+  bool _initialSynced = false;
   int _transitionGeneration = 0;
   late final SoundService _sound;
   late final ProviderSubscription<IncomingCallData?> _incomingSubscription;
@@ -91,7 +92,6 @@ class _IncomingCallOverlayState extends ConsumerState<IncomingCallOverlay>
     _incomingSubscription = ref.listenManual(
       incomingCallProvider,
       (_, incoming) => _onIncomingChanged(incoming),
-      fireImmediately: true,
     );
   }
 
@@ -99,6 +99,16 @@ class _IncomingCallOverlayState extends ConsumerState<IncomingCallOverlay>
   void didChangeDependencies() {
     super.didChangeDependencies();
     _reducedMotion = context.reduceMotion;
+    _tickerEnabled = TickerMode.valuesOf(context).enabled;
+    if (!_initialSynced) {
+      _initialSynced = true;
+      final IncomingCallData? initial = ref.read(incomingCallProvider);
+      if (initial != null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _onIncomingChanged(initial);
+        });
+      }
+    }
     if (_reducedMotion) {
       if (_dismissing) {
         _transitionGeneration++;
@@ -107,7 +117,6 @@ class _IncomingCallOverlayState extends ConsumerState<IncomingCallOverlay>
       }
       _slideController.value = _lastIncoming == null ? 0 : 1;
     }
-    _tickerEnabled = TickerMode.valuesOf(context).enabled;
     _syncPulse();
   }
 
@@ -202,131 +211,156 @@ class _IncomingCallOverlayState extends ConsumerState<IncomingCallOverlay>
       alignment: Alignment.topCenter,
       child: Padding(
         padding: EdgeInsets.only(top: safeTop + 10, left: 16, right: 16),
-        child: SlideTransition(
-          position: _slideAnimation,
-          child: FadeTransition(
-            opacity: _fadeAnimation,
-            child: DecoratedBox(
-              decoration: ShapeDecoration(
-                color: scheme.surfaceContainerHigh,
-                shape: RoundedSuperellipseBorder(
-                  borderRadius: BorderRadius.circular(28),
-                  side: BorderSide(
-                    color: scheme.primary.withValues(alpha: 0.24),
-                    width: 1.0,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 460),
+          child: SlideTransition(
+            position: _slideAnimation,
+            child: FadeTransition(
+              opacity: _fadeAnimation,
+              child: DecoratedBox(
+                decoration: ShapeDecoration(
+                  color: scheme.surfaceContainerHigh,
+                  shape: RoundedSuperellipseBorder(
+                    borderRadius: BorderRadius.circular(28),
+                    side: BorderSide(
+                      color: scheme.primary.withValues(alpha: 0.24),
+                      width: 1.0,
+                    ),
+                  ),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 14,
+                  ),
+                  child: GestureDetector(
+                    onVerticalDragEnd: (details) {
+                      if (_accepting) return;
+                      final v = details.primaryVelocity ?? 0;
+                      if (v > 120) _acceptCall(context, ref, data);
+                      if (v < -120) _declineCall(data);
+                    },
+                    child: Row(
+                      children: [
+                        // Pulsing Icon in M3 Shape
+                        _PulsingCallIcon(
+                          isVideo: data.isVideo,
+                          pulseScale: _pulseScale,
+                          pulseOpacity: _pulseOpacity,
+                          scheme: scheme,
+                        ),
+                        const SizedBox(width: 14),
+
+                        // Name + Subtitle
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                data.initiatorName,
+                                style: textTheme.titleMedium?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: -0.1,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                data.isVideo
+                                    ? context.l10n.callIncomingVideo
+                                    : context.l10n.callIncomingVoice,
+                                style: textTheme.bodySmall?.copyWith(
+                                  color: scheme.onSurfaceVariant.withValues(
+                                    alpha: 0.8,
+                                  ),
+                                  fontWeight: FontWeight.w500,
+                                ),
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+
+                        // Decline Button (M3 ErrorContainer)
+                        Tooltip(
+                          message: context.l10n.callEnd,
+                          child: Semantics(
+                            button: true,
+                            label: context.l10n.callEnd,
+                            child: TouchContainer(
+                              scaleDown: 0.90,
+                              enableHaptics: false,
+                              onTap: () {
+                                if (_accepting) return;
+                                _declineCall(data);
+                              },
+                              child: Container(
+                                width: CallTokens.incomingButtonSize,
+                                height: CallTokens.incomingButtonSize,
+                                decoration: BoxDecoration(
+                                  color: scheme.errorContainer,
+                                  shape: BoxShape.circle,
+                                ),
+                                child: Center(
+                                  child: Icon(
+                                    Icons.call_end_rounded,
+                                    color: scheme.onErrorContainer,
+                                    size: 24,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+
+                        // Accept Button (M3 Primary)
+                        Tooltip(
+                          message: context.l10n.callJoin,
+                          child: Semantics(
+                            button: true,
+                            label: context.l10n.callJoin,
+                            child: TouchContainer(
+                              scaleDown: 0.90,
+                              enableHaptics: false,
+                              onTap: () {
+                                if (_accepting) return;
+                                _acceptCall(context, ref, data);
+                              },
+                              child: Container(
+                                width: CallTokens.incomingButtonSize,
+                                height: CallTokens.incomingButtonSize,
+                                decoration: BoxDecoration(
+                                  color: scheme.primary,
+                                  shape: BoxShape.circle,
+                                ),
+                                child: Center(
+                                  child: _accepting
+                                      ? AppLoadingIndicator(
+                                          size: 22,
+                                          color: scheme.onPrimary,
+                                        )
+                                      : Icon(
+                                          data.isVideo
+                                              ? Icons.videocam_rounded
+                                              : Icons.phone_rounded,
+                                          color: scheme.onPrimary,
+                                          size: 24,
+                                        ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                child: GestureDetector(
-                onVerticalDragEnd: (details) {
-                  final v = details.primaryVelocity ?? 0;
-                  if (v > 120) _acceptCall(context, ref, data);
-                  if (v < -120) _declineCall(data);
-                },
-                child: Row(
-                  children: [
-                    // Pulsing Icon in M3 Shape
-                    _PulsingCallIcon(
-                      isVideo: data.isVideo,
-                      pulseScale: _pulseScale,
-                      pulseOpacity: _pulseOpacity,
-                      scheme: scheme,
-                    ),
-                    const SizedBox(width: 14),
-
-                    // Name + Subtitle
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            data.initiatorName,
-                            style: textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: -0.1,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            data.isVideo
-                                ? context.l10n.callIncomingVideo
-                                : context.l10n.callIncomingVoice,
-                            style: textTheme.bodySmall?.copyWith(
-                              color: scheme.onSurfaceVariant.withValues(
-                                alpha: 0.8,
-                              ),
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-
-                    // Decline Button (M3 ErrorContainer)
-                    TouchContainer(
-                      scaleDown: 0.90,
-                      onTap: () {
-                        if (_accepting) return;
-                        _declineCall(data);
-                      },
-                      child: Container(
-                        width: CallTokens.incomingButtonSize,
-                        height: CallTokens.incomingButtonSize,
-                        decoration: BoxDecoration(
-                          color: scheme.errorContainer,
-                          shape: BoxShape.circle,
-                        ),
-                        child: Center(
-                          child: Icon(
-                            Icons.call_end_rounded,
-                            color: scheme.onErrorContainer,
-                            size: 24,
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-
-                    // Accept Button (M3 Primary)
-                    TouchContainer(
-                      scaleDown: 0.90,
-                      onTap: () {
-                        if (_accepting) return;
-                        _acceptCall(context, ref, data);
-                      },
-                      child: Container(
-                        width: CallTokens.incomingButtonSize,
-                        height: CallTokens.incomingButtonSize,
-                        decoration: BoxDecoration(
-                          color: scheme.primary,
-                          shape: BoxShape.circle,
-                        ),
-                        child: Center(
-                          child: _accepting
-                              ? AppLoadingIndicator(
-                                  size: 22,
-                                  color: scheme.onPrimary,
-                                )
-                              : Icon(
-                                  data.isVideo
-                                      ? Icons.videocam_rounded
-                                      : Icons.phone_rounded,
-                                  color: scheme.onPrimary,
-                                  size: 24,
-                                ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
             ),
           ),
         ),

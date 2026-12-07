@@ -40,7 +40,6 @@ class SettingsChatsScreen extends ConsumerWidget {
       ),
     );
     final AppLocalizations l10n = context.l10n;
-    final bool isRu = l10n.localeName.startsWith('ru');
     return SettingsShell(
       title: l10n.settingsV2Chats,
       isEmbedded: isEmbedded,
@@ -50,18 +49,18 @@ class SettingsChatsScreen extends ConsumerWidget {
             icon: Icons.add_reaction_rounded,
             label: l10n.settingsChatsQuickReaction,
             value: settings.doubleTapReactionEmoji,
-            subtitle: isRu ? 'Двойной тап' : 'Double tap',
+            subtitle: l10n.settingsChatsDoubleTapLabel,
             accent: true,
           ),
           SettingsBentoMetric(
             icon: Icons.density_small_rounded,
             label: l10n.appearanceCompactMode,
             value: settings.compactMode
-                ? (isRu ? 'Компактный' : 'Compact')
-                : (isRu ? 'Обычный' : 'Standard'),
+                ? l10n.settingsChatsDensityCompact
+                : l10n.settingsChatsDensityStandard,
             subtitle: settings.sendOnEnter
-                ? (isRu ? 'Enter отправляет' : 'Enter sends')
-                : (isRu ? 'Enter — перенос' : 'Enter new line'),
+                ? l10n.settingsChatsEnterSends
+                : l10n.settingsChatsEnterNewLine,
           ),
         ],
       ),
@@ -83,12 +82,6 @@ class SettingsChatsScreen extends ConsumerWidget {
                 onChanged: ref.read(uiSettingsProvider.notifier).setSendOnEnter,
               ),
             ),
-          ],
-        ),
-        // What a chat looks like belongs with the chat settings, and the
-        // appearance page stays short.
-        SettingsSection(
-          children: [
             SettingsAnchor(
               id: 'appearance.compact',
               child: SettingsListItem.toggle(

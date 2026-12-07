@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -67,11 +69,17 @@ class SessionsScreen extends ConsumerWidget {
         ready != null &&
         (ready.terminatingOthers || ready.revokingIds.isNotEmpty);
     final AppLocalizations l10n = context.l10n;
-    final bool isRu = l10n.localeName.startsWith('ru');
     final AccountSession? current = ready?.currentSession;
+    final int otherCount = ready == null
+        ? 0
+        : current == null
+        ? ready.otherSessions.length
+        : ready.otherSessions.where((s) => s.id != current.id).length;
     final int totalSessions = ready == null
         ? 0
-        : (current != null ? 1 : 0) + ready.otherSessions.length;
+        : (current != null ? 1 : 0) + otherCount;
+    final String currentDeviceLabel = _currentDeviceLabel(current);
+    final String? currentDeviceSubtitle = _currentDeviceSubtitle(current);
 
     return SettingsShell(
       // The same name as the hub row that opens this screen.
@@ -83,22 +91,22 @@ class SessionsScreen extends ConsumerWidget {
               metrics: <SettingsBentoMetric>[
                 SettingsBentoMetric(
                   icon: Icons.devices_rounded,
-                  label: isRu ? 'Активные сессии' : 'Active Sessions',
+                  label: l10n.sessionsActiveLabel,
                   value: '$totalSessions',
-                  subtitle: ready.otherSessions.isEmpty
+                  subtitle: current == null
+                      ? null
+                      : otherCount == 0
                       ? l10n.settingsSessionsNoOtherDevices
-                      : (isRu
-                          ? 'Других: ${ready.otherSessions.length}'
-                          : 'Other: ${ready.otherSessions.length}'),
-                  accent: ready.otherSessions.isEmpty,
+                      : l10n.sessionsOtherCount(otherCount),
+                  accent: current != null && otherCount == 0,
                 ),
                 SettingsBentoMetric(
                   icon: current != null
                       ? SessionDetailsSheet.platformIcon(current.platform)
-                      : Icons.smartphone_rounded,
+                      : _fallbackPlatformIcon(),
                   label: l10n.settingsSessionsCurrentDevice,
-                  value: current?.deviceName ?? '—',
-                  subtitle: current?.ipAddress,
+                  value: currentDeviceLabel,
+                  subtitle: currentDeviceSubtitle,
                   onTap: current != null && !pending
                       ? () => _openDetails(context, ref, current)
                       : null,
@@ -107,12 +115,15 @@ class SessionsScreen extends ConsumerWidget {
             ),
       onRefresh: () => ref.read(sessionsControllerProvider.notifier).load(),
       actions: [
-        IconButton(
-          icon: const Icon(Icons.refresh_rounded),
-          onPressed: pending || state is SessionsLoading
-              ? null
-              : () => ref.read(sessionsControllerProvider.notifier).load(),
-          tooltip: context.l10n.refreshAction,
+        Padding(
+          padding: const EdgeInsetsDirectional.only(end: 8),
+          child: IconButton.filledTonal(
+            icon: const Icon(Icons.refresh_rounded, size: 20),
+            onPressed: pending || state is SessionsLoading
+                ? null
+                : () => ref.read(sessionsControllerProvider.notifier).load(),
+            tooltip: context.l10n.refreshAction,
+          ),
         ),
       ],
       children: [
@@ -170,6 +181,86 @@ class SessionsScreen extends ConsumerWidget {
     );
   }
 
+  static String _displayPlatform(String raw) {
+    return switch (raw.trim().toLowerCase()) {
+      'ios' => 'iOS',
+      'android' => 'Android',
+      'windows' => 'Windows',
+      'macos' => 'macOS',
+      'linux' => 'Linux',
+      'web' => 'Web',
+      _ => raw.trim(),
+    };
+  }
+
+  static String _sessionTitle(AccountSession session) {
+    final String name = session.deviceName.trim();
+    final String platform = _displayPlatform(session.platform);
+    if (name.isEmpty) return platform.isNotEmpty ? platform : 'NiosID';
+    if (name.toLowerCase() == 'niosid' && platform.isNotEmpty) {
+      return '$name ($platform)';
+    }
+    return name;
+  }
+
+  static String _currentDeviceLabel(AccountSession? current) {
+    if (current != null) {
+      return _sessionTitle(current);
+    }
+    if (kIsWeb) return 'Web';
+    return switch (defaultTargetPlatform) {
+      TargetPlatform.android => 'Android',
+      TargetPlatform.iOS => 'iOS',
+      TargetPlatform.windows => 'Windows',
+      TargetPlatform.macOS => 'macOS',
+      TargetPlatform.linux => 'Linux',
+      TargetPlatform.fuchsia => 'NiosMess',
+    };
+  }
+
+  static String? _currentDeviceSubtitle(AccountSession? current) {
+    if (current == null) return null;
+    final String ip = current.ipAddress.trim();
+    if (ip.isNotEmpty) return ip;
+    final String platform = current.platform.trim();
+    if (platform.isNotEmpty && platform != current.deviceName.trim()) {
+      return platform;
+    }
+    return null;
+  }
+
+  static IconData _fallbackPlatformIcon() {
+    if (kIsWeb) return Icons.public_rounded;
+    return switch (defaultTargetPlatform) {
+      TargetPlatform.android || TargetPlatform.iOS => Icons.smartphone_rounded,
+      TargetPlatform.windows ||
+      TargetPlatform.macOS ||
+      TargetPlatform.linux => Icons.computer_rounded,
+      TargetPlatform.fuchsia => Icons.devices_rounded,
+    };
+  }
+
+  static String _formatSessionSubtitle(
+    BuildContext context,
+    AccountSession session,
+  ) {
+    final String ip = session.ipAddress.trim();
+    if (session.isCurrent) {
+      final String app = session.appName.trim();
+      return <String>[
+        if (app.isNotEmpty) app,
+        if (ip.isNotEmpty) ip,
+      ].join(' · ');
+    }
+    final String time = DateFormat.yMd(
+      context.l10n.localeName,
+    ).add_Hm().format(session.lastActiveAt.toLocal());
+    return <String>[
+      if (ip.isNotEmpty) ip,
+      time,
+    ].join(' · ');
+  }
+
   Widget _deviceRow(
     BuildContext context,
     WidgetRef ref,
@@ -178,10 +269,8 @@ class SessionsScreen extends ConsumerWidget {
   ) => SettingsListItem(
     key: ValueKey('settings-session-${session.id}'),
     icon: SessionDetailsSheet.platformIcon(session.platform),
-    title: session.deviceName,
-    subtitle: session.isCurrent
-        ? '${session.appName} · ${session.ipAddress}'
-        : '${session.ipAddress} · ${DateFormat.yMd(context.l10n.localeName).add_Hm().format(session.lastActiveAt.toLocal())}',
+    title: _sessionTitle(session),
+    subtitle: _formatSessionSubtitle(context, session),
     type: SettingsListItemType.nav,
     isSection: true,
     enabled: !pending,

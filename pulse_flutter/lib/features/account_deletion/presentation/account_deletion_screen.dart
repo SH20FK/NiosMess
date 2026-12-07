@@ -258,10 +258,14 @@ class _AccountDeletionScreenState extends ConsumerState<AccountDeletionScreen> {
               children: [
                 SettingsListItem(
                   key: const ValueKey('account-deletion-send-code'),
-                  type: SettingsListItemType.action,
+                  type: SettingsListItemType.danger,
                   icon: Icons.mark_email_unread_outlined,
                   title: l10n.accountDeleteSendCode,
                   subtitle: _codeSent ? l10n.accountDeleteCodeSent : null,
+                  trailing: Icon(
+                    Icons.chevron_right_rounded,
+                    color: scheme.error,
+                  ),
                   pending: _busy && !_codeSent,
                   enabled: !_busy,
                   onTap: _sendCode,

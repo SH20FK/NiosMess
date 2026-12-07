@@ -1,8 +1,10 @@
+import 'package:flutter_m3shapes/flutter_m3shapes.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pulse_flutter/core/localization/l10n.dart';
 import 'package:pulse_flutter/core/motion/m3_motion.dart';
 import 'package:pulse_flutter/core/motion/m3_spring_constants.dart';
+import 'package:pulse_flutter/core/theme/expressive_tokens.dart';
 import 'package:pulse_flutter/core/utils/system_utils.dart';
 import 'package:pulse_flutter/features/security/application/app_lock_controller.dart';
 import 'package:pulse_flutter/features/security/domain/app_lock_policy.dart';
@@ -133,17 +135,17 @@ class _AppLockGateState extends ConsumerState<AppLockGate> {
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: <Widget>[
-                        Container(
-                          width: 88,
-                          height: 88,
-                          decoration: BoxDecoration(
-                            color: scheme.primaryContainer,
-                            borderRadius: BorderRadius.circular(28.0),
-                          ),
-                          child: Icon(
-                            Icons.lock_rounded,
-                            size: 44,
-                            color: scheme.onPrimaryContainer,
+                        M3Container(
+                          Shapes.c9_sided_cookie,
+                          width: 92,
+                          height: 92,
+                          color: scheme.primaryContainer,
+                          child: Center(
+                            child: Icon(
+                              Icons.lock_rounded,
+                              size: 42,
+                              color: scheme.onPrimaryContainer,
+                            ),
                           ),
                         ),
                         const SizedBox(height: 32),
@@ -170,8 +172,8 @@ class _AppLockGateState extends ConsumerState<AppLockGate> {
                             style: FilledButton.styleFrom(
                               elevation: 0,
                               minimumSize: const Size(0, 52),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(16),
+                              shape: RoundedSuperellipseBorder(
+                                borderRadius: AppRadii.lgRadius,
                               ),
                             ),
                             onPressed: lockState.isAuthenticating
@@ -203,8 +205,8 @@ class _AppLockGateState extends ConsumerState<AppLockGate> {
                           child: TextButton.icon(
                             style: TextButton.styleFrom(
                               minimumSize: const Size(0, 48),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(14),
+                              shape: RoundedSuperellipseBorder(
+                                borderRadius: AppRadii.mdRadius,
                               ),
                             ),
                             onPressed: () => SystemUtils.minimizeApp(),

@@ -752,7 +752,7 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen>
     if (_inputController.text.trim().isEmpty) return;
     final (AiAction, String? targetLanguage)? selection =
         await showAiActionsSheet(context);
-    if (selection == null) return;
+    if (!mounted || selection == null) return;
     final (AiAction action, String? targetLanguage) = selection;
     unawaited(_processTextWithAi(action, targetLanguage: targetLanguage));
   }

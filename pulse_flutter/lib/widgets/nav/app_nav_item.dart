@@ -246,7 +246,9 @@ class _AppNavItemState extends State<AppNavItem>
           PositionedDirectional(
             start: floatingPill ? 13 : 14,
             top: -5,
-            child: _NavUnreadBadge(animate: widget.animate),
+            child: RepaintBoundary(
+              child: _NavUnreadBadge(animate: widget.animate),
+            ),
           ),
         ],
       );
@@ -554,6 +556,14 @@ class _TabMorphIconState extends State<TabMorphIcon>
             widget.outlineIcon == widget.filledIcon &&
             widget.outlineIcon.fontFamily == 'MaterialSymbolsRounded';
 
+        final double clampedT = t.clamp(0.0, 1.0);
+        // Quantize variable-font axes so Skia/Impeller reuses a small fixed
+        // set of cached glyphs instead of rasterizing a unique variation on
+        // every animation frame during tab switching.
+        final double quantizedFill = (clampedT * 8.0).round() / 8.0;
+        final double quantizedWeight =
+            (lerpDouble(400.0, 600.0, clampedT)! / 50.0).round() * 50.0;
+
         return Transform.translate(
           offset: Offset(0, -3.5 * pulse),
           child: Transform.scale(
@@ -565,15 +575,15 @@ class _TabMorphIconState extends State<TabMorphIcon>
                       widget.outlineIcon,
                       size: widget.size,
                       color: widget.color,
-                      fill: t.clamp(0.0, 1.0),
-                      weight: lerpDouble(400.0, 600.0, t.clamp(0.0, 1.0)),
+                      fill: quantizedFill,
+                      weight: quantizedWeight,
                       opticalSize: widget.size.clamp(20.0, 48.0),
                     )
                   : Stack(
                       alignment: Alignment.center,
                       children: <Widget>[
                         Opacity(
-                          opacity: (1.0 - t).clamp(0.0, 1.0),
+                          opacity: (1.0 - clampedT).clamp(0.0, 1.0),
                           child: Icon(
                             widget.outlineIcon,
                             size: widget.size,
@@ -581,7 +591,7 @@ class _TabMorphIconState extends State<TabMorphIcon>
                           ),
                         ),
                         Opacity(
-                          opacity: t.clamp(0.0, 1.0),
+                          opacity: clampedT,
                           child: Icon(
                             widget.filledIcon,
                             size: widget.size,

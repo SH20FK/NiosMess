@@ -434,9 +434,8 @@ final Provider<GoRouter> appRouterProvider = Provider<GoRouter>((Ref ref) {
       GoRoute(
         path: '/media-viewer',
         pageBuilder: (context, state) {
-          final String url = Uri.decodeComponent(
-            state.uri.queryParameters['url'] ?? '',
-          );
+          // state.uri.queryParameters are already percent-decoded by Uri.
+          final String url = state.uri.queryParameters['url'] ?? '';
           final String typeRaw = state.uri.queryParameters['type'] ?? '';
           final MediaType mediaType = typeRaw == 'image'
               ? MediaType.image
@@ -501,9 +500,7 @@ final Provider<GoRouter> appRouterProvider = Provider<GoRouter>((Ref ref) {
                 },
             child: MediaViewerScreen(
               url: url,
-              title: Uri.decodeComponent(
-                state.uri.queryParameters['title'] ?? 'Attachment',
-              ),
+              title: state.uri.queryParameters['title'] ?? '',
               mediaType: mediaType,
               e2eeFileKey: e2eeKey,
               heroTag: heroTag,

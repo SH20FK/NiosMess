@@ -6,16 +6,19 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.res.ColorStateList
+import android.graphics.Color
 import android.os.Build
+import android.os.Bundle
 import android.view.View
 import android.widget.RemoteViews
+import androidx.core.graphics.ColorUtils
 import org.json.JSONArray
 import org.json.JSONObject
 
 /**
  * Persists recent chat summaries and optional custom theme tint for both
- * Material You Home Screen widgets ([NiosRecentChatsWidgetProvider] 4x2 and
- * [NiosQuickContactsWidgetProvider] 4x1). Uses system Material You colors by
+ * Material You Home Screen widgets ([NiosRecentChatsWidgetProvider] and
+ * [NiosQuickContactsWidgetProvider]). Uses system Material You colors by
  * default and switches to custom seed tint when the user configures a custom
  * palette in NiosMess Appearance settings.
  */
@@ -46,13 +49,10 @@ object NiosWidgetStore {
             val chatId = (raw["chatId"] as? Number)?.toLong() ?: continue
             if (chatId <= 0L) continue
             val isSecret = raw["isSecret"] as? Boolean ?: false
+            if (isSecret) continue
             val title = (raw["title"] as? String)?.trim().orEmpty()
             if (title.isEmpty()) continue
-            val preview = if (isSecret) {
-                "Секретное сообщение"
-            } else {
-                (raw["preview"] as? String)?.trim().orEmpty()
-            }
+            val preview = (raw["preview"] as? String)?.trim().orEmpty()
             val unread = (raw["unread"] as? Number)?.toInt() ?: 0
             arr.put(
                 JSONObject()
@@ -60,7 +60,7 @@ object NiosWidgetStore {
                     .put("title", title)
                     .put("preview", preview)
                     .put("unread", unread)
-                    .put("isSecret", isSecret)
+                    .put("isSecret", false)
             )
         }
 
@@ -96,7 +96,8 @@ object NiosWidgetStore {
         )
         if (recentIds.isNotEmpty()) {
             for (id in recentIds) {
-                manager.updateAppWidget(id, buildRecentChatsViews(context))
+                val options = manager.getAppWidgetOptions(id)
+                manager.updateAppWidget(id, buildRecentChatsViews(context, options))
             }
         }
         val quickIds = manager.getAppWidgetIds(
@@ -104,7 +105,8 @@ object NiosWidgetStore {
         )
         if (quickIds.isNotEmpty()) {
             for (id in quickIds) {
-                manager.updateAppWidget(id, buildQuickContactsViews(context))
+                val options = manager.getAppWidgetOptions(id)
+                manager.updateAppWidget(id, buildQuickContactsViews(context, options))
             }
         }
     }
@@ -117,13 +119,15 @@ object NiosWidgetStore {
             val list = mutableListOf<WidgetChat>()
             for (i in 0 until arr.length()) {
                 val obj = arr.optJSONObject(i) ?: continue
+                val isSecret = obj.optBoolean("isSecret", false)
+                if (isSecret) continue
                 list.add(
                     WidgetChat(
                         chatId = obj.optLong("chatId", 0L),
                         title = obj.optString("title", ""),
                         preview = obj.optString("preview", ""),
                         unread = obj.optInt("unread", 0),
-                        isSecret = obj.optBoolean("isSecret", false),
+                        isSecret = false,
                     )
                 )
             }
@@ -142,7 +146,9 @@ object NiosWidgetStore {
 
     private fun openRouteIntent(context: Context, route: String, requestCode: Int): PendingIntent {
         val intent = Intent(context, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or
+                Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                Intent.FLAG_ACTIVITY_CLEAR_TOP
             putExtra("nios_route", route)
         }
         return PendingIntent.getActivity(
@@ -153,18 +159,36 @@ object NiosWidgetStore {
         )
     }
 
+    private fun contrastTextColorFor(backgroundArgb: Int): Int {
+        val luminance = ColorUtils.calculateLuminance(backgroundArgb)
+        return if (luminance > 0.45) Color.parseColor("#10201A") else Color.WHITE
+    }
+
     private fun applyAccentTintIfCustom(views: RemoteViews, viewId: Int, customAccent: Int?) {
         if (customAccent != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             views.setColorStateList(viewId, "setBackgroundTintList", ColorStateList.valueOf(customAccent))
+            views.setTextColor(viewId, contrastTextColorFor(customAccent))
         }
     }
 
-    fun buildRecentChatsViews(context: Context): RemoteViews {
+    private fun maxVisibleRecentRows(options: Bundle?): Int {
+        val minHeightDp = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0) ?: 0
+        if (minHeightDp <= 0) return 2
+        return when {
+            minHeightDp < 115 -> 1
+            minHeightDp < 190 -> 2
+            else -> 3
+        }
+    }
+
+    fun buildRecentChatsViews(context: Context, options: Bundle? = null): RemoteViews {
         val views = RemoteViews(context.packageName, R.layout.widget_recent_chats)
         val chats = readChats(context)
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val totalUnread = prefs.getInt(KEY_TOTAL_UNREAD, 0)
         val customAccent = customAccentIfConfigured(context)
+        val maxRows = maxVisibleRecentRows(options)
+        val fallbackPreview = context.getString(R.string.widget_new_message)
 
         views.setOnClickPendingIntent(
             R.id.widget_header,
@@ -174,7 +198,10 @@ object NiosWidgetStore {
 
         if (totalUnread > 0) {
             views.setViewVisibility(R.id.widget_unread_pill, View.VISIBLE)
-            views.setTextViewText(R.id.widget_unread_pill, "$totalUnread")
+            views.setTextViewText(
+                R.id.widget_unread_pill,
+                if (totalUnread > 99) "99+" else "$totalUnread",
+            )
         } else {
             views.setViewVisibility(R.id.widget_unread_pill, View.GONE)
         }
@@ -196,14 +223,15 @@ object NiosWidgetStore {
         }
 
         views.setViewVisibility(R.id.widget_empty, View.GONE)
+        val visibleLimit = minOf(maxRows, rowIds.size)
         for (i in rowIds.indices) {
-            if (i < chats.size) {
+            if (i < visibleLimit && i < chats.size) {
                 val c = chats[i]
                 views.setViewVisibility(rowIds[i], View.VISIBLE)
                 val initial = c.title.firstOrNull { it.isLetterOrDigit() }?.uppercaseChar()?.toString() ?: "N"
                 views.setTextViewText(avIds[i], initial)
                 views.setTextViewText(nameIds[i], c.title)
-                views.setTextViewText(previewIds[i], c.preview.ifEmpty { "Новое сообщение" })
+                views.setTextViewText(previewIds[i], c.preview.ifEmpty { fallbackPreview })
                 if (c.unread > 0) {
                     views.setViewVisibility(badgeIds[i], View.VISIBLE)
                     views.setTextViewText(badgeIds[i], if (c.unread > 99) "99+" else "${c.unread}")
@@ -222,10 +250,14 @@ object NiosWidgetStore {
         return views
     }
 
-    fun buildQuickContactsViews(context: Context): RemoteViews {
+    fun buildQuickContactsViews(context: Context, options: Bundle? = null): RemoteViews {
         val views = RemoteViews(context.packageName, R.layout.widget_quick_contacts)
         val chats = readChats(context)
         val customAccent = customAccentIfConfigured(context)
+        val minHeightDp = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0) ?: 0
+        val minWidthDp = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0) ?: 0
+        val showNames = minHeightDp == 0 || minHeightDp >= 64
+        val maxSlots = if (minWidthDp in 1..179) 3 else 4
 
         val slotIds = intArrayOf(R.id.quick_slot_0, R.id.quick_slot_1, R.id.quick_slot_2, R.id.quick_slot_3)
         val avIds = intArrayOf(R.id.quick_av_0, R.id.quick_av_1, R.id.quick_av_2, R.id.quick_av_3)
@@ -243,13 +275,15 @@ object NiosWidgetStore {
         }
 
         views.setViewVisibility(R.id.quick_empty, View.GONE)
+        val visibleLimit = minOf(maxSlots, slotIds.size)
         for (i in slotIds.indices) {
-            if (i < chats.size) {
+            if (i < visibleLimit && i < chats.size) {
                 val c = chats[i]
                 views.setViewVisibility(slotIds[i], View.VISIBLE)
                 val initial = c.title.firstOrNull { it.isLetterOrDigit() }?.uppercaseChar()?.toString() ?: "N"
                 views.setTextViewText(avIds[i], initial)
                 views.setTextViewText(nameIds[i], c.title)
+                views.setViewVisibility(nameIds[i], if (showNames) View.VISIBLE else View.GONE)
                 if (c.unread > 0) {
                     views.setViewVisibility(badgeIds[i], View.VISIBLE)
                     views.setTextViewText(badgeIds[i], if (c.unread > 99) "99+" else "${c.unread}")

@@ -288,7 +288,7 @@ class _SettingsPasswordScreenState
         _text(l10n.settingsPasswordCodeIntro(email)),
         SettingsListItem(
           key: const ValueKey('settings-password-send-code'),
-          type: SettingsListItemType.action,
+          type: SettingsListItemType.nav,
           icon: Icons.mark_email_unread_outlined,
           title: l10n.settingsPasswordRequest,
           enabled: !_busy,

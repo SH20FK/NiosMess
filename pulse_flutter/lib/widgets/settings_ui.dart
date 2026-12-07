@@ -39,6 +39,7 @@ class SettingsSection extends StatelessWidget {
     this.accentIcon,
     this.accentColor,
     this.accentForeground,
+    this.titleColor,
     this.accentLabel,
     this.semanticLabel,
     super.key,
@@ -71,6 +72,11 @@ class SettingsSection extends StatelessWidget {
   /// Ink of the accent badge and pill; the `on` role of the fill the theme
   /// pairs with [accentColor], or [ColorScheme.onPrimaryContainer] by default.
   final Color? accentForeground;
+
+  /// Override for the section heading text color. Defaults to
+  /// [ColorScheme.error] when [accentColor] is [ColorScheme.errorContainer],
+  /// otherwise [ColorScheme.primary].
+  final Color? titleColor;
 
   /// Short uppercase text mark next to the heading, such as `NEW`.
   final String? accentLabel;
@@ -131,7 +137,10 @@ class SettingsSection extends StatelessWidget {
                           child: Text(
                             title!,
                             style: text.labelLarge?.copyWith(
-                              color: scheme.primary,
+                              color: titleColor ??
+                                  (accentColor == scheme.errorContainer
+                                      ? scheme.error
+                                      : scheme.primary),
                               fontWeight: FontWeight.w700,
                               letterSpacing: 0.15,
                             ),

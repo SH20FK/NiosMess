@@ -136,9 +136,72 @@ class _PostMediaViewport extends StatefulWidget {
 class _PostMediaViewportState extends State<_PostMediaViewport> {
   int _currentPage = 0;
   final PageController _pageController = PageController();
+  double? _singleImageAspectRatio;
+  ImageStream? _aspectStream;
+  ImageStreamListener? _aspectListener;
+
+  @override
+  void initState() {
+    super.initState();
+    _resolveSingleImageAspectRatio();
+  }
+
+  @override
+  void didUpdateWidget(covariant _PostMediaViewport oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final String? oldFirst = oldWidget.mediaUrls.isNotEmpty
+        ? oldWidget.mediaUrls.first
+        : null;
+    final String? newFirst = widget.mediaUrls.isNotEmpty
+        ? widget.mediaUrls.first
+        : null;
+    if (oldFirst != newFirst ||
+        oldWidget.mediaUrls.length != widget.mediaUrls.length ||
+        oldWidget.post.isVideo != widget.post.isVideo) {
+      _singleImageAspectRatio = null;
+      _resolveSingleImageAspectRatio();
+    }
+  }
+
+  void _disposeAspectListener() {
+    if (_aspectStream != null && _aspectListener != null) {
+      _aspectStream!.removeListener(_aspectListener!);
+    }
+    _aspectStream = null;
+    _aspectListener = null;
+  }
+
+  void _resolveSingleImageAspectRatio() {
+    _disposeAspectListener();
+    if (widget.mediaUrls.length != 1) return;
+    final String firstUrl = widget.mediaUrls.first;
+    if (_isFeedVideo(firstUrl, widget.post, 0)) return;
+
+    final ImageProvider provider = CachedNetworkImageProvider(
+      ApiConstants.resolve(firstUrl),
+    );
+    final ImageStream stream = provider.resolve(ImageConfiguration.empty);
+    final ImageStreamListener listener = ImageStreamListener(
+      (ImageInfo info, bool _) {
+        final int w = info.image.width;
+        final int h = info.image.height;
+        if (w > 0 && h > 0 && mounted) {
+          final double clamped = (w / h).clamp(0.8, 1.9);
+          if (_singleImageAspectRatio != clamped) {
+            setState(() => _singleImageAspectRatio = clamped);
+          }
+        }
+      },
+      onError: (Object _, StackTrace? _) {},
+    );
+    _aspectStream = stream;
+    _aspectListener = listener;
+    stream.addListener(listener);
+  }
 
   @override
   void dispose() {
+    _disposeAspectListener();
     _pageController.dispose();
     super.dispose();
   }
@@ -147,6 +210,10 @@ class _PostMediaViewportState extends State<_PostMediaViewport> {
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     final bool isMultiple = widget.mediaUrls.length > 1;
+    final Color overlayForeground = const ColorScheme.dark().onSurface;
+    final double aspectRatio = widget.post.isVideo
+        ? (16 / 9)
+        : (isMultiple ? 1.0 : (_singleImageAspectRatio ?? (4 / 3)));
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
@@ -160,10 +227,9 @@ class _PostMediaViewportState extends State<_PostMediaViewport> {
               borderRadius: BorderRadius.circular(16),
             ),
             child: AspectRatio(
-              aspectRatio: widget.post.isVideo
-                  ? (16 / 9)
-                  : (isMultiple ? 1.0 : (4 / 3)),
+              aspectRatio: aspectRatio,
               child: Stack(
+                fit: StackFit.expand,
                 children: <Widget>[
                   if (isMultiple)
                     PageView.builder(
@@ -214,7 +280,7 @@ class _PostMediaViewportState extends State<_PostMediaViewport> {
                           vertical: 4,
                         ),
                         decoration: BoxDecoration(
-                          color: scheme.scrim.withValues(alpha: 0.65),
+                          color: scheme.scrim.withValues(alpha: 0.72),
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: Row(
@@ -222,15 +288,15 @@ class _PostMediaViewportState extends State<_PostMediaViewport> {
                           children: <Widget>[
                             Icon(
                               Icons.play_arrow_rounded,
-                              color: scheme.onSurface,
+                              color: overlayForeground,
                               size: 16,
                             ),
                             const SizedBox(width: 4),
                             Text(
-                              'VIDEO',
+                              context.l10n.feedVideoBadge,
                               style: Theme.of(context).textTheme.labelSmall
                                   ?.copyWith(
-                                    color: scheme.onSurface,
+                                    color: overlayForeground,
                                     fontWeight: FontWeight.w700,
                                     fontSize: 10,
                                     letterSpacing: 0.5,
@@ -252,14 +318,14 @@ class _PostMediaViewportState extends State<_PostMediaViewport> {
                           vertical: 4,
                         ),
                         decoration: BoxDecoration(
-                          color: scheme.scrim.withValues(alpha: 0.65),
+                          color: scheme.scrim.withValues(alpha: 0.72),
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: Text(
                           '${_currentPage + 1}/${widget.mediaUrls.length}',
                           style: Theme.of(context).textTheme.labelSmall
                               ?.copyWith(
-                                color: scheme.onSurface,
+                                color: overlayForeground,
                                 fontWeight: FontWeight.w600,
                                 fontSize: 11,
                               ),
@@ -289,7 +355,7 @@ class _PostMediaViewportState extends State<_PostMediaViewport> {
                               decoration: BoxDecoration(
                                 color: active
                                     ? scheme.primary
-                                    : scheme.surface.withValues(alpha: 0.7),
+                                    : overlayForeground.withValues(alpha: 0.7),
                                 borderRadius: BorderRadius.circular(3),
                               ),
                             );

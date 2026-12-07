@@ -137,10 +137,13 @@ class _BlockedUsersScreenState extends ConsumerState<BlockedUsersScreen> {
           isEmbedded: widget.isEmbedded,
           onRefresh: () => ref.read(privacyProvider.notifier).refresh(),
           actions: [
-            IconButton(
-              icon: const Icon(Icons.person_add_rounded),
-              tooltip: context.l10n.blockUserAction,
-              onPressed: pending || _picking ? null : _promptBlockUser,
+            Padding(
+              padding: const EdgeInsetsDirectional.only(end: 8),
+              child: IconButton.filledTonal(
+                icon: const Icon(Icons.person_add_rounded, size: 20),
+                tooltip: context.l10n.blockUserAction,
+                onPressed: pending || _picking ? null : _promptBlockUser,
+              ),
             ),
           ],
           sliversAfter: [
@@ -163,35 +166,37 @@ class _BlockedUsersScreenState extends ConsumerState<BlockedUsersScreen> {
               ),
           ],
           children: [
-            RepaintBoundary(
-              child: TextField(
-                controller: _searchController,
-                decoration: InputDecoration(
-                  hintText: context.l10n.searchBlockedHint,
-                  prefixIcon: const Icon(Icons.search_rounded),
-                  suffixIcon: AnimatedSwitcher(
-                    duration: context.reduceMotion
-                        ? Duration.zero
-                        : M3Durations.short3,
-                    child: _query.isEmpty
-                        ? const SizedBox.shrink()
-                        : IconButton(
-                            key: const ValueKey('clear-blocked-search'),
-                            icon: const Icon(Icons.clear_rounded),
-                            tooltip: MaterialLocalizations.of(
-                              context,
-                            ).deleteButtonTooltip,
-                            onPressed: () {
-                              _searchController.clear();
-                              setState(() => _query = '');
-                            },
-                          ),
+            if (state.blockedUsers.isNotEmpty) ...[
+              RepaintBoundary(
+                child: TextField(
+                  controller: _searchController,
+                  decoration: InputDecoration(
+                    hintText: context.l10n.searchBlockedHint,
+                    prefixIcon: const Icon(Icons.search_rounded),
+                    suffixIcon: AnimatedSwitcher(
+                      duration: context.reduceMotion
+                          ? Duration.zero
+                          : M3Durations.short3,
+                      child: _query.isEmpty
+                          ? const SizedBox.shrink()
+                          : IconButton(
+                              key: const ValueKey('clear-blocked-search'),
+                              icon: const Icon(Icons.clear_rounded),
+                              tooltip: MaterialLocalizations.of(
+                                context,
+                              ).deleteButtonTooltip,
+                              onPressed: () {
+                                _searchController.clear();
+                                setState(() => _query = '');
+                              },
+                            ),
+                    ),
                   ),
+                  onChanged: (value) => setState(() => _query = value.trim()),
                 ),
-                onChanged: (value) => setState(() => _query = value.trim()),
               ),
-            ),
-            const SizedBox(height: AppSpacing.lg),
+              const SizedBox(height: AppSpacing.lg),
+            ],
             if (state.isLoading && state.blockedUsers.isEmpty)
               const SettingsSection(children: [SettingsSkeleton(rows: 4)])
             else if (state.error != null)

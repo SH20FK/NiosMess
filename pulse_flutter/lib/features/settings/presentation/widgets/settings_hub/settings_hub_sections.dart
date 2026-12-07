@@ -9,6 +9,7 @@ extension _SettingsHubSections on _ProfileScreenState {
       isFullScreen: !isWide,
       viewElevation: 0,
       viewBackgroundColor: scheme.surface,
+      dividerColor: Colors.transparent,
       builder: (BuildContext context, SearchController controller) {
         return SearchBar(
           controller: controller,
@@ -62,30 +63,51 @@ extension _SettingsHubSections on _ProfileScreenState {
           ];
         }
 
-        return results.map((SettingsSearchResult result) {
-          return SettingsListItem.nav(
-            icon: result.node.icon,
-            title: result.title,
-            subtitle: result.breadcrumb,
-            isSection: true,
-            onTap: () {
-              controller.closeView(result.title);
-              if (result.anchor != null && result.anchor!.isNotEmpty) {
-                ref
-                    .read(settingsAnchorControllerProvider.notifier)
-                    .request(route: result.targetRoute, anchor: result.anchor!);
-              }
-              if ((_browser || isWide) && result.targetSectionId != null) {
-                _selectSection(result.targetSectionId!);
-                if (_subpageFor(result.targetRoute) != null) {
-                  _openSubpage(result.targetSectionId!, result.targetRoute);
-                }
-              } else {
-                context.push(result.targetRoute);
-              }
-            },
-          );
-        }).toList();
+        return <Widget>[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.lg,
+              AppSpacing.sm,
+              AppSpacing.lg,
+              AppSpacing.lg,
+            ),
+            child: SettingsSection(
+              animateEntrance: false,
+              children: results.map((SettingsSearchResult result) {
+                return SettingsListItem.nav(
+                  icon: result.node.icon,
+                  title: result.title,
+                  subtitle: result.breadcrumb,
+                  isSection: true,
+                  onTap: () {
+                    controller.closeView('');
+                    controller.clear();
+                    if (result.anchor != null && result.anchor!.isNotEmpty) {
+                      ref
+                          .read(settingsAnchorControllerProvider.notifier)
+                          .request(
+                            route: result.targetRoute,
+                            anchor: result.anchor!,
+                          );
+                    }
+                    if ((_browser || isWide) &&
+                        result.targetSectionId != null) {
+                      _selectSection(result.targetSectionId!);
+                      if (_subpageFor(result.targetRoute) != null) {
+                        _openSubpage(
+                          result.targetSectionId!,
+                          result.targetRoute,
+                        );
+                      }
+                    } else {
+                      context.push(result.targetRoute);
+                    }
+                  },
+                );
+              }).toList(),
+            ),
+          ),
+        ];
       },
     );
   }
@@ -173,7 +195,8 @@ extension _SettingsHubSections on _ProfileScreenState {
             );
       return SettingsSection(
         title: title,
-        stagger: stagger,
+        stagger: false,
+        animateEntrance: false,
         // The open section rounds off on every side, not only recolours.
         selectedIndex: selectedIndex < 0 ? null : selectedIndex,
         children: <Widget>[
@@ -198,6 +221,14 @@ extension _SettingsHubSections on _ProfileScreenState {
                     scheme,
                     brightness,
                   );
+                  final String? rawSubtitle = dense
+                      ? null
+                      : node.subtitle?.call(l10n);
+                  final String? cleanSubtitle = rawSubtitle != null &&
+                          rawSubtitle.endsWith('.') &&
+                          !rawSubtitle.endsWith('...')
+                      ? rawSubtitle.substring(0, rawSubtitle.length - 1)
+                      : rawSubtitle;
                   return SettingsListItem.nav(
                     key: ValueKey('settings-destination-${node.id}'),
                     icon: node.icon,
@@ -207,7 +238,7 @@ extension _SettingsHubSections on _ProfileScreenState {
                     // The hints belong to the single-column hub, where each row
                     // is a card of its own; beside an open section the list is
                     // navigation and stays low, as the comment above promises.
-                    subtitle: dense ? null : node.subtitle?.call(l10n),
+                    subtitle: cleanSubtitle,
                     value: _getSectionBadgeValue(node, themeMode, snapshot),
                     isSection: true,
                     isSelected: selected != null && node.sectionId == selected,
@@ -358,68 +389,65 @@ extension _SettingsHubSections on _ProfileScreenState {
       onTap: () => _openAccount(wide: wide),
     );
     if (wide) {
-      return M3Entrance(offsetY: 12, child: profileTile);
+      return profileTile;
     }
 
     final ColorScheme scheme = Theme.of(context).colorScheme;
     final TextTheme text = Theme.of(context).textTheme;
     final double radius = SettingsSection.outerRadius(context);
 
-    return M3Entrance(
-      offsetY: 12,
-      child: IntrinsicHeight(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            Expanded(child: profileTile),
-            const SizedBox(width: AppSpacing.sm),
-            Semantics(
-              button: true,
-              label: context.l10n.profileShareQr,
-              child: PressableSurface(
-                key: const ValueKey<String>('settings-hub-qr-tile'),
-                color: scheme.primaryContainer,
-                borderRadius: BorderRadius.circular(radius),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.md,
-                  vertical: AppSpacing.sm,
-                ),
-                onTap: () {
-                  HapticService.tap();
-                  MyQrCodeSheet.show(
-                    context,
-                    username: username,
-                    displayName: displayName,
-                    avatarUrl: avatarUrl,
-                  );
-                },
-                child: SizedBox(
-                  width: 56,
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: <Widget>[
-                      Icon(
-                        Icons.qr_code_2_rounded,
-                        size: 26,
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Expanded(child: profileTile),
+          const SizedBox(width: AppSpacing.sm),
+          Semantics(
+            button: true,
+            label: context.l10n.profileShareQr,
+            excludeSemantics: true,
+            child: PressableSurface(
+              key: const ValueKey<String>('settings-hub-qr-tile'),
+              color: scheme.primaryContainer,
+              borderRadius: BorderRadius.circular(radius),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.md,
+                vertical: AppSpacing.sm,
+              ),
+              onTap: () {
+                MyQrCodeSheet.show(
+                  context,
+                  username: username,
+                  displayName: displayName,
+                  avatarUrl: avatarUrl,
+                );
+              },
+              child: SizedBox(
+                width: 56,
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: <Widget>[
+                    Icon(
+                      Icons.qr_code_2_rounded,
+                      size: 26,
+                      color: scheme.onPrimaryContainer,
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'QR',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: text.labelSmall?.copyWith(
                         color: scheme.onPrimaryContainer,
+                        fontWeight: FontWeight.w700,
                       ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'QR',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: text.labelSmall?.copyWith(
-                          color: scheme.onPrimaryContainer,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -439,34 +467,41 @@ extension _SettingsHubSections on _ProfileScreenState {
         key: const PageStorageKey('settings-overview-scroll'),
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
+          SliverAppBar.large(
+            expandedHeight: 112,
+            toolbarHeight: (MediaQuery.textScalerOf(context).scale(20) + 28)
+                .clamp(64, 112),
+            automaticallyImplyLeading: false,
+            centerTitle: false,
+            pinned: true,
+            backgroundColor: scheme.surfaceContainerLowest,
+            surfaceTintColor: scheme.primary,
+            shadowColor: Colors.transparent,
+            scrolledUnderElevation: 1.0,
+            title: Text(
+              context.l10n.tabSettings,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 19,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.4,
+                color: scheme.onSurface,
+              ),
+            ),
+          ),
           SliverSafeArea(
+            top: false,
             bottom: false,
             sliver: SliverPadding(
               padding: EdgeInsets.fromLTRB(
                 AppSpacing.lg,
-                AppSpacing.lg,
+                AppSpacing.sm,
                 AppSpacing.lg,
                 108 + MediaQuery.viewPaddingOf(context).bottom,
               ),
               sliver: SliverList(
                 delegate: SliverChildListDelegate.fixed([
-                  Padding(
-                    padding: const EdgeInsets.only(
-                      left: AppSpacing.sm,
-                      bottom: AppSpacing.lg,
-                    ),
-                    child: Semantics(
-                      header: true,
-                      child: Text(
-                        context.l10n.tabSettings,
-                        style: Theme.of(context).textTheme.headlineMedium
-                            ?.copyWith(
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: -0.4,
-                            ),
-                      ),
-                    ),
-                  ),
                   _profileCard(avatarUrl, displayName, username, wide: false),
                   const SizedBox(height: AppSpacing.lg),
                   _buildSearchAnchor(isWide: false),
