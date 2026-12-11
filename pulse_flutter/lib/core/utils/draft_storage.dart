@@ -2,10 +2,10 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:nios_core_ffi/nios_core_ffi.dart';
 import 'package:pulse_flutter/providers/auth_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:pulse_flutter/core/storage/secure_storage.dart';
 
 class ChatDraftEntry {
   const ChatDraftEntry({required this.chatId, required this.text});
@@ -22,7 +22,7 @@ class DraftStorage {
 
   final int? accountId;
   final int _generation;
-  static const _secure = FlutterSecureStorage();
+  static const _secure = defaultSecureStorage;
   static final _generations = <int?, int>{};
   static final _writes = <int, Future<void>>{};
   static final _changes = StreamController<void>.broadcast();

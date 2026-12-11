@@ -4,6 +4,7 @@ import 'package:cryptography/cryptography.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:uuid/uuid.dart';
 import 'ordinary_e2ee_codec.dart';
+import 'package:pulse_flutter/core/storage/secure_storage.dart';
 export 'enrollment_proof.dart';
 
 class EnrollmentOffer {
@@ -14,7 +15,7 @@ class EnrollmentOffer {
 }
 
 class EnrollmentStore {
-  const EnrollmentStore({this.storage = const FlutterSecureStorage()});
+  const EnrollmentStore({this.storage = defaultSecureStorage});
   final FlutterSecureStorage storage;
   static const key = 'niosmess.ordinary.auto-enrollment.v1';
   static Future<void> _pending = Future<void>.value();

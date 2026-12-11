@@ -6,6 +6,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_file_dialog/flutter_file_dialog.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:universal_io/io.dart';
 import 'package:pulse_flutter/core/localization/l10n.dart';
 import 'package:pulse_flutter/core/network/ws_media_fetcher.dart';
 import 'package:pulse_flutter/core/network/web_socket_client.dart';
@@ -380,9 +382,14 @@ Future<void> saveM3File({
         filePath: mediaUrl,
         e2eeFileKey: base64Decode(e2eeFileKey),
         consume: (path) async {
-          await FlutterFileDialog.saveFile(
-            params: SaveFileDialogParams(sourceFilePath: path, fileName: fileName),
-          );
+          if (kIsWeb || Platform.isAndroid || Platform.isIOS) {
+            await FlutterFileDialog.saveFile(
+              params: SaveFileDialogParams(sourceFilePath: path, fileName: fileName),
+            );
+          } else {
+            final String targetPath = await _desktopDownloadPath(fileName);
+            await File(path).copy(targetPath);
+          }
         },
       );
       if (context.mounted) AppToast.showSuccess(context, context.l10n.filePreviewSaved);
@@ -412,8 +419,11 @@ Future<void> saveM3File({
 
     if (kIsWeb) {
       downloadBrowserBytes(data, fileName);
-    } else {
+    } else if (Platform.isAndroid || Platform.isIOS) {
       await FlutterFileDialog.saveFile(params: SaveFileDialogParams(data: data, fileName: fileName));
+    } else {
+      final String targetPath = await _desktopDownloadPath(fileName);
+      await File(targetPath).writeAsBytes(data, flush: true);
     }
     if (!context.mounted) return;
     AppToast.showSuccess(context, kIsWeb ? context.l10n.webDownloadStarted : context.l10n.filePreviewSaved);
@@ -421,6 +431,14 @@ Future<void> saveM3File({
     if (!context.mounted) return;
     AppToast.showError(context, context.l10n.filePreviewSaveError(error));
   }
+}
+
+/// Desktop save location: the user's Downloads folder, or the app documents
+/// directory when Downloads is unavailable.
+Future<String> _desktopDownloadPath(String fileName) async {
+  final Directory dir =
+      await getDownloadsDirectory() ?? await getApplicationDocumentsDirectory();
+  return '${dir.path}${Platform.pathSeparator}$fileName';
 }
 
 Future<void> showM3FilePreview({

@@ -2,11 +2,12 @@ import 'dart:convert';
 import 'package:cryptography/cryptography.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:pulse_flutter/core/storage/secure_storage.dart';
 
 class Ed25519IdentityService {
   static const String _storageKey = 'e2ee.ed25519_private';
 
-  final FlutterSecureStorage _storage = const FlutterSecureStorage();
+  final FlutterSecureStorage _storage = defaultSecureStorage;
   final Ed25519 _ed25519 = Ed25519();
 
   KeyPair? _cachedKeyPair;

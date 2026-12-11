@@ -1,7 +1,7 @@
 import 'dart:convert';
 
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:pulse_flutter/models/api/post_model.dart';
+import 'package:pulse_flutter/core/storage/secure_storage.dart';
 
 /// Saved feed snapshots are local to an account and are not a server bookmark.
 class NiosgramSavedStore {
@@ -10,7 +10,7 @@ class NiosgramSavedStore {
 
   final int accountId;
   final int _generation;
-  static const _storage = FlutterSecureStorage();
+  static const _storage = defaultSecureStorage;
   static final _generations = <int, int>{};
   static final _tails = <int, Future<void>>{};
   String get _key => 'niosgram.saved.v1.$accountId';

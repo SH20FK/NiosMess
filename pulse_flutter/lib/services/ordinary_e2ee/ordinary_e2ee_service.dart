@@ -18,6 +18,7 @@ import 'package:pulse_flutter/providers/connectivity_provider.dart';
 import 'package:pulse_flutter/models/api/message_model.dart';
 import 'ordinary_e2ee_codec.dart';
 import 'automatic_enrollment.dart';
+import 'package:pulse_flutter/core/storage/secure_storage.dart';
 
 typedef E2eRequest =
     Future<dynamic> Function(String action, {Map<String, dynamic>? payload});
@@ -31,7 +32,7 @@ class OrdinaryE2eeService extends ChangeNotifier {
     bool Function()? isOnline,
     bool Function()? meshEnabled,
     this.offlineSessionTag,
-  }) : storage = storage ?? const FlutterSecureStorage(),
+  }) : storage = storage ?? defaultSecureStorage,
        isOnline = isOnline ?? (() => true),
        meshEnabled = meshEnabled ?? (() => false),
        enrollmentVerifier = enrollmentVerifier ?? EnrollmentVerifier();

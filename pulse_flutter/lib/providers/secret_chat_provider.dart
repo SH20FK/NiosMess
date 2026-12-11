@@ -4,7 +4,6 @@ import 'dart:typed_data';
 
 import 'package:cryptography/cryptography.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:nios_core_ffi/nios_core_ffi.dart';
 import 'package:uuid/uuid.dart';
@@ -35,6 +34,7 @@ import 'package:pulse_flutter/core/media/media_playback_source.dart';
 import 'package:pulse_flutter/core/network/api_constants.dart';
 import 'package:pulse_flutter/services/protocol/nios_protocol_accounts.dart';
 import 'package:pulse_flutter/services/protocol/nios_protocol_enrollment.dart';
+import 'package:pulse_flutter/core/storage/secure_storage.dart';
 
 export 'package:pulse_flutter/services/secret_chat/secret_journal.dart'
     show SecretJson, secretMap;
@@ -47,7 +47,7 @@ class SecretChatCoordinator
   final String username;
   final WebSocketClient ws;
   final ChatRepository repository;
-  static const _secure = FlutterSecureStorage();
+  static const _secure = defaultSecureStorage;
   static final Map<int, SecretChatCoordinator> _active = {};
   static final Map<int, int> _accountEpochs = {};
   static final Map<int, Future<void>> _accountOperations = {};

@@ -4,6 +4,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:pulse_flutter/core/platform/client_capabilities.dart';
 import 'package:pulse_flutter/core/services/biometric_service.dart';
 import 'package:pulse_flutter/features/security/domain/app_lock_policy.dart';
+import 'package:pulse_flutter/core/storage/secure_storage.dart';
 
 const String _appLockEnabledKey = 'app_lock.enabled';
 const String _appLockTimeoutKey = 'app_lock.timeout';
@@ -189,7 +190,7 @@ class AppLockNotifier extends Notifier<AppLockState> {
 }
 
 final appLockStorageProvider = Provider<FlutterSecureStorage>(
-  (_) => const FlutterSecureStorage(),
+  (_) => defaultSecureStorage,
 );
 
 final NotifierProvider<AppLockNotifier, AppLockState> appLockProvider =

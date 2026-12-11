@@ -33,6 +33,7 @@ import 'package:pulse_flutter/core/notifications/notification_history_store.dart
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:universal_io/io.dart';
+import 'package:pulse_flutter/core/storage/secure_storage.dart';
 
 class AuthState {
   const AuthState({
@@ -617,7 +618,7 @@ class AuthNotifier extends Notifier<AuthState> {
           await DraftStorage.eraseAccount(accountId);
           await EncryptedMessageCache.clearAccount(accountId, chatIds);
           // Legacy keys belong to the installation's proven source account.
-          if (await const FlutterSecureStorage().read(
+          if (await defaultSecureStorage.read(
                 key: 'e2ee.legacy_owner',
               ) ==
               '$accountId') {
@@ -865,7 +866,7 @@ final authPreferencesLoaderProvider =
     );
 
 final authSecureStorageProvider = Provider<FlutterSecureStorage>(
-  (ref) => const FlutterSecureStorage(),
+  (ref) => defaultSecureStorage,
 );
 
 final NotifierProvider<AuthNotifier, AuthState> authProvider =

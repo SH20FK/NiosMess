@@ -7,6 +7,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:nios_core_ffi/nios_core_ffi.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
+import 'package:pulse_flutter/core/storage/secure_storage.dart';
 
 /// Lifecycle coordinator for the unified `nios_core` Native SQLite / Web-2 IndexedDB store.
 class NiosCoreStorageService {
@@ -15,7 +16,7 @@ class NiosCoreStorageService {
   static const String _keyAlias = 'niosmess_msg_cache_key_v1';
   static const String _dbFileName = 'nios_core_v2.db';
   static const String _webDbName = 'nios_core_v2';
-  static const FlutterSecureStorage _secureStorage = FlutterSecureStorage();
+  static const FlutterSecureStorage _secureStorage = defaultSecureStorage;
 
   static Future<bool>? _initialization;
   static NiosStorageStats? _stats;

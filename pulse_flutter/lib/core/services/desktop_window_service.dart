@@ -73,7 +73,21 @@ class DesktopWindowService with WindowListener, TrayListener {
           iconPath = 'windows/runner/resources/app_icon.ico';
         }
       } else {
-        iconPath = 'assets/NiosMess_icon.png';
+        // macOS and Linux load tray icons from an absolute path.
+        try {
+          final ByteData data = await rootBundle.load(
+            'assets/NiosMess_icon.png',
+          );
+          final Directory tempDir = await getTemporaryDirectory();
+          final File iconFile = File('${tempDir.path}/niosmess_tray.png');
+          await iconFile.writeAsBytes(
+            data.buffer.asUint8List(),
+            flush: true,
+          );
+          iconPath = iconFile.path;
+        } catch (_) {
+          iconPath = 'assets/NiosMess_icon.png';
+        }
       }
 
       await trayManager.setIcon(iconPath);

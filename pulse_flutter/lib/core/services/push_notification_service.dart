@@ -16,6 +16,7 @@ import 'package:pulse_flutter/core/localization/l10n.dart';
 import 'package:pulse_flutter/core/theme/app_colors.dart';
 import 'package:pulse_flutter/providers/notification_preferences_provider.dart';
 import 'package:pulse_flutter/services/ordinary_e2ee/ordinary_e2ee_codec.dart';
+import 'package:pulse_flutter/core/storage/secure_storage.dart';
 
 @pragma('vm:entry-point')
 Future<void> _onBackgroundMessage(RemoteMessage message) async {
@@ -362,7 +363,7 @@ class PushNotificationService {
         .trim();
     if (rawPacket == null || rawPacket.isEmpty) return null;
 
-    final secure = storage ?? const FlutterSecureStorage();
+    final secure = storage ?? defaultSecureStorage;
     try {
       final prefix =
           await secure.read(key: 'niosmess.ordinary.$accountId.active_prefix') ??

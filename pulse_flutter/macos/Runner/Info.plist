@@ -14,12 +14,16 @@
 	<string>6.0</string>
 	<key>CFBundleName</key>
 	<string>$(PRODUCT_NAME)</string>
+	<key>CFBundleDisplayName</key>
+	<string>$(PRODUCT_NAME)</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
 	<string>$(FLUTTER_BUILD_NAME)</string>
 	<key>CFBundleVersion</key>
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
+	<key>LSApplicationCategoryType</key>
+	<string>public.app-category.social-networking</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>$(MACOSX_DEPLOYMENT_TARGET)</string>
 	<key>NSHumanReadableCopyright</key>
@@ -30,5 +34,21 @@
 	<string>NSApplication</string>
 	<key>NSLocationUsageDescription</key>
 	<string>Геопозиция передаётся выбранному собеседнику только после вашего разрешения.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Геопозиция передаётся выбранному собеседнику только после вашего разрешения.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Камера нужна для видео-сообщений, кружков и видеозвонков.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Микрофон нужен для голосовых сообщений и звонков.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Доступ к медиатеке нужен, чтобы отправлять фотографии и видео.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Приложение сохраняет полученные фотографии и видео в вашу медиатеку.</string>
+	<key>NSDocumentsFolderUsageDescription</key>
+	<string>Доступ к папке «Документы» нужен для сохранения вложений.</string>
+	<key>NSDownloadsFolderUsageDescription</key>
+	<string>Доступ к папке «Загрузки» нужен для сохранения вложений.</string>
+	<key>NSDesktopFolderUsageDescription</key>
+	<string>Доступ к рабочему столу нужен для сохранения вложений.</string>
 </dict>
 </plist>
