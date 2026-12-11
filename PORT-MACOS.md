@@ -47,6 +47,12 @@ macOS (desktop). Исходники: <https://github.com/SH20FK/NiosMess>.
   кнопкой в системном просмотрщике (Preview) вместо `flutter_pdfview`.
 - `lib/core/services/desktop_window_service.dart`: иконка трея на macOS
   извлекается во временный файл (tray_manager требует абсолютный путь).
+- `lib/core/storage/secure_storage.dart`: весь `FlutterSecureStorage` на macOS
+  работает через legacy login keychain (`usesDataProtectionKeychain: false`).
+  Ad-hoc-подпись без команды Apple Developer даёт `errSecMissingEntitlement
+  (-34018)` на data protection keychain — из-за этого падал самый первый шаг
+  входа («Не удалось начать авторизацию»). Для дистрибутива с Apple Developer
+  team можно вернуть `true`.
 - Firebase на desktop не инициализируется — код уже был gated на
   Android/iOS/Web, поэтому push-уведомления на macOS не используются.
 
@@ -60,8 +66,12 @@ macOS (desktop). Исходники: <https://github.com/SH20FK/NiosMess>.
 - Flutter 3.50.1 (Dart 3.14.0), Rust 1.100.1.
 - SPM-резолв зависимостей занял ~7 минут, сама сборка — несколько минут.
 - Результат: `build/macos/Build/Products/Debug/NiosMess.app` (335 МБ, x86_64,
-  ad-hoc подпись). `nios_core.framework` и `WebRTC.framework` загружаются,
-  ошибок в системном логе нет.
+  ad-hoc подпись) и `build/macos/Build/Products/Release/NiosMess.app`
+  (188 МБ, universal x86_64+arm64, ad-hoc). `nios_core.framework` и
+  `WebRTC.framework` загружаются в обоих, ошибок в системном логе и
+  крэш-репортов нет.
+- Проверен вход через Nios ID device flow (браузер + код устройства),
+  сессия сохраняется в keychain (`auth.session`).
 - CocoaPods не понадобился: все плагины с macOS-таргетом поддерживают SPM.
   Установленный CocoaPods 1.17 (Ruby 3.3.10 в `~/.rubies`) остаётся на случай
   добавления плагина без SPM.
