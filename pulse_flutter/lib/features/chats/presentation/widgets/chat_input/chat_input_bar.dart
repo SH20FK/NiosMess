@@ -6,6 +6,7 @@ import 'package:pulse_flutter/widgets/chat/expression_panel_frame.dart';
 import 'package:pulse_flutter/widgets/chat/expression_picker_panel.dart';
 import 'package:pulse_flutter/providers/backend_chat_provider.dart';
 import 'package:pulse_flutter/core/platform/client_capabilities.dart';
+import 'package:pulse_flutter/core/platform/platform_support.dart';
 import 'dart:async';
 import 'dart:math' as math;
 import 'package:file_picker/file_picker.dart';

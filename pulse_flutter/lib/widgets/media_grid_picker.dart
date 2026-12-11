@@ -1,5 +1,6 @@
 import 'package:pulse_flutter/core/motion/m3_motion.dart';
 import 'package:pulse_flutter/core/motion/m3_spring_constants.dart';
+import 'package:pulse_flutter/core/platform/platform_support.dart';
 import 'package:pulse_flutter/widgets/chat/custom_emoji_text.dart';
 import 'dart:async';
 
@@ -739,7 +740,8 @@ class _MediaGridPickerState extends State<MediaGridPicker>
     final ColorScheme scheme = Theme.of(context).colorScheme;
     final TextTheme textTheme = Theme.of(context).textTheme;
 
-    final bool showCameraTile = _recentAlbum?.isAll ?? true;
+    final bool showCameraTile =
+        (_recentAlbum?.isAll ?? true) && isCameraCaptureSupported;
 
     final Widget body;
     if (_loading) {
@@ -826,11 +828,12 @@ class _MediaGridPickerState extends State<MediaGridPicker>
                       ),
                       label: Text(context.l10n.filePickerPickPhoto),
                     ),
-                  FilledButton.tonalIcon(
-                    onPressed: _openCameraCapture,
-                    icon: const Icon(Icons.photo_camera_rounded, size: 16),
-                    label: Text(context.l10n.filePickerCamera),
-                  ),
+                  if (isCameraCaptureSupported)
+                    FilledButton.tonalIcon(
+                      onPressed: _openCameraCapture,
+                      icon: const Icon(Icons.photo_camera_rounded, size: 16),
+                      label: Text(context.l10n.filePickerCamera),
+                    ),
                   FilledButton.icon(
                     onPressed: _openFilePicker,
                     icon: const Icon(Icons.folder_open_rounded, size: 16),

@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 import 'package:pulse_flutter/core/network/api_constants.dart';
+import 'package:pulse_flutter/core/storage/secure_storage.dart';
 
 class NiosAuthLocalCredential {
   const NiosAuthLocalCredential({
@@ -32,7 +33,7 @@ class NiosAuthLocalCredential {
 
 class NiosIdSecurityService {
   static const String _storageKey = 'niosid_authenticator_cred_v1';
-  static const FlutterSecureStorage _storage = FlutterSecureStorage();
+  static const FlutterSecureStorage _storage = defaultSecureStorage;
 
   static bool get isMobileSupported =>
       !kIsWeb &&

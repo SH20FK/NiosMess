@@ -1,5 +1,6 @@
 import 'package:pulse_flutter/core/motion/m3_motion.dart';
 import 'package:pulse_flutter/core/motion/m3_spring_constants.dart';
+import 'package:pulse_flutter/core/platform/platform_support.dart';
 import 'dart:math' as math;
 import 'package:camera/camera.dart';
 import 'package:material_ui/material_ui.dart';
@@ -13,6 +14,7 @@ class QuickCameraCaptureScreen extends StatefulWidget {
   const QuickCameraCaptureScreen({super.key});
 
   static Future<String?> capturePhoto(BuildContext context) {
+    if (!isCameraCaptureSupported) return Future<String?>.value();
     return pushAppRoute<String>(
       context,
       '/camera/capture',

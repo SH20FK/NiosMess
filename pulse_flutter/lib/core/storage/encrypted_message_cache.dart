@@ -11,6 +11,7 @@ import 'package:pulse_flutter/core/storage/chat_history_anchor.dart';
 import 'package:pulse_flutter/core/storage/hive_bootstrap.dart';
 import 'package:pulse_flutter/core/storage/hive_to_nios_migrator.dart';
 import 'package:pulse_flutter/models/api/message_model.dart';
+import 'package:pulse_flutter/core/storage/secure_storage.dart';
 
 part 'encrypted_history_archive.dart';
 
@@ -20,7 +21,7 @@ class EncryptedMessageCache {
   static const String _legacySenderBoxName = 'enc_sender_plaintext_v1';
   static Future<void>? _initialization;
   static const String _keyAlias = 'niosmess_msg_cache_key_v1';
-  static const FlutterSecureStorage _secureStorage = FlutterSecureStorage();
+  static const FlutterSecureStorage _secureStorage = defaultSecureStorage;
 
   static final AesGcm _aes = AesGcm.with256bits();
 

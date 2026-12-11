@@ -1,6 +1,6 @@
 import 'dart:convert';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:hive_flutter/hive_flutter.dart';
+import 'package:pulse_flutter/core/storage/secure_storage.dart';
 
 /// Old notifications never recorded an account. Assigning them to whoever signs
 /// in next would leak another user's history. Preserve them in an encrypted,
@@ -14,7 +14,7 @@ Future<void> archiveUnassignedNotifications() async {
       ? Hive.box<String>(oldName)
       : await Hive.openBox<String>(oldName);
   if (old.isEmpty) return;
-  const secure = FlutterSecureStorage();
+  const secure = defaultSecureStorage;
   var key = await secure.read(key: keyName);
   if (key == null) {
     if (await Hive.boxExists(archiveName)) {

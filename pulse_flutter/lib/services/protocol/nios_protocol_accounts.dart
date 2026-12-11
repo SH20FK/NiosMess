@@ -6,7 +6,6 @@ import 'package:crypto/crypto.dart' as hashing;
 import 'package:cryptography/cryptography.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:nios_sdk/link.dart';
 import 'package:nios_sdk/media.dart';
 import 'package:nios_sdk/stream.dart';
@@ -14,6 +13,7 @@ import 'package:nios_sdk/trust.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:universal_io/io.dart';
+import 'package:pulse_flutter/core/storage/secure_storage.dart';
 
 /// Lazy account owner. Existing chat protocols are unaffected: a caller must
 /// negotiate v1 and provide authenticated keys/transports before starting it.
@@ -31,7 +31,7 @@ abstract interface class ProtocolSecretStore {
 
 final class _PlatformSecretStore implements ProtocolSecretStore {
   const _PlatformSecretStore();
-  static const _storage = FlutterSecureStorage();
+  static const _storage = defaultSecureStorage;
   @override
   Future<String?> read(String name) => _storage.read(key: name);
   @override

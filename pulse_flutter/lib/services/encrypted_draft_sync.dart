@@ -5,6 +5,7 @@ import 'package:crypto/crypto.dart' as hashing;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:pulse_flutter/core/utils/draft_storage.dart';
 import 'package:pulse_flutter/services/ordinary_e2ee/ordinary_e2ee_service.dart';
+import 'package:pulse_flutter/core/storage/secure_storage.dart';
 
 enum DraftMerge { unchanged, upload, download, conflict }
 
@@ -27,7 +28,7 @@ class EncryptedDraftSync {
     FlutterSecureStorage? secure,
     Future<String?> Function(String key)? readMetadata,
     Future<void> Function(String key, String value)? writeMetadata,
-  }) : secure = secure ?? const FlutterSecureStorage(),
+  }) : secure = secure ?? defaultSecureStorage,
        _readMetadata = readMetadata,
        _writeMetadata = writeMetadata {
     _instances.putIfAbsent(userId, () => {}).add(this);

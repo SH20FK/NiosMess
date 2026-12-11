@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:pulse_flutter/core/motion/m3_motion.dart';
 import 'package:pulse_flutter/core/motion/m3_spring_constants.dart';
+import 'package:pulse_flutter/core/platform/platform_support.dart';
 import 'package:pulse_flutter/widgets/chat/custom_emoji_text.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
@@ -977,14 +978,15 @@ class _M3AttachmentBottomSheetState extends State<M3AttachmentBottomSheet>
                                         context.l10n.filePickerPickPhoto,
                                       ),
                                     ),
-                                  FilledButton.tonalIcon(
-                                    onPressed: _openCamera,
-                                    icon: const Icon(
-                                      Icons.camera_alt_rounded,
-                                      size: 16,
+                                  if (isCameraCaptureSupported)
+                                    FilledButton.tonalIcon(
+                                      onPressed: _openCamera,
+                                      icon: const Icon(
+                                        Icons.camera_alt_rounded,
+                                        size: 16,
+                                      ),
+                                      label: Text(context.l10n.filePickerCamera),
                                     ),
-                                    label: Text(context.l10n.filePickerCamera),
-                                  ),
                                   FilledButton.icon(
                                     onPressed: () => _pickFile(
                                       type: FileType.media,
@@ -1019,16 +1021,19 @@ class _M3AttachmentBottomSheetState extends State<M3AttachmentBottomSheet>
                               mainAxisSpacing: 6,
                               crossAxisSpacing: 6,
                             ),
-                        // Camera tile at index 0, followed by recent assets
-                        itemCount: _recentAssets.length + 1,
+                        // Camera tile at index 0, followed by recent assets.
+                        // The camera plugin has no desktop implementation.
+                        itemCount: _recentAssets.length +
+                            (isCameraCaptureSupported ? 1 : 0),
                         itemBuilder: (BuildContext context, int index) {
-                          if (index == 0) {
+                          if (isCameraCaptureSupported && index == 0) {
                             return _CameraCaptureTile(
                               scheme: scheme,
                               onTap: _openCamera,
                             );
                           }
-                          final int assetIndex = index - 1;
+                          final int assetIndex =
+                              isCameraCaptureSupported ? index - 1 : index;
                           final AssetEntity asset = _recentAssets[assetIndex];
                           final int selectedIndex = _selectedAssets.indexWhere(
                             (a) => a.id == asset.id,

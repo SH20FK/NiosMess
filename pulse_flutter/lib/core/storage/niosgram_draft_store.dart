@@ -2,10 +2,10 @@ import 'dart:convert';
 import 'dart:math';
 import 'dart:typed_data';
 
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:hive/hive.dart';
 import 'package:pulse_flutter/core/storage/hive_bootstrap.dart';
 import 'package:pulse_flutter/core/utils/e2ee_file_crypto.dart';
+import 'package:pulse_flutter/core/storage/secure_storage.dart';
 
 class NiosgramDraftFile {
   const NiosgramDraftFile({
@@ -87,7 +87,7 @@ class NiosgramDraftStore {
 
   final int accountId;
   final int _generation;
-  static const _storage = FlutterSecureStorage();
+  static const _storage = defaultSecureStorage;
   static const _boxName = 'niosgram_draft_media_v1';
   static final _generations = <int, int>{};
   static final _tails = <int, Future<void>>{};

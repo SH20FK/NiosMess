@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:pulse_flutter/services/double_ratchet_service.dart';
 import 'package:pulse_flutter/services/ed25519_identity_service.dart';
+import 'package:pulse_flutter/core/storage/secure_storage.dart';
 
 enum E2eeSessionStatus { none, connecting, secured, compromised }
 
@@ -34,7 +35,7 @@ class E2eeService {
     ready = loadVerifiedPeers();
   }
 
-  final FlutterSecureStorage _storage = const FlutterSecureStorage();
+  final FlutterSecureStorage _storage = defaultSecureStorage;
   final X25519 _x25519 = X25519();
   final DoubleRatchetService _dr = DoubleRatchetService();
   final Ed25519IdentityService _ed = Ed25519IdentityService();

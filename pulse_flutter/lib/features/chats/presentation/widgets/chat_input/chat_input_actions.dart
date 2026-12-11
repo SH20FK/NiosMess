@@ -220,6 +220,9 @@ extension _ChatInputActions on _ChatInputBarState {
   }
 
   Future<void> _openCircleVideo({bool autoStart = false}) async {
+    // No camera plugin on desktop: hide the entry point instead of opening a
+    // screen that can only fail.
+    if (!isCameraCaptureSupported) return;
     final void Function(String filePath)? onCircleSend = widget.onCircleSend;
     // Without a circle handler the recorded file has no destination. Sending
     // it through the voice path would post a video as a voice message.

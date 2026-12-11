@@ -1303,7 +1303,14 @@ class _PdfViewerState extends State<_PdfViewer> {
 
     return Stack(
       children: <Widget>[
-        PDFView(
+        if (!kIsWeb &&
+            (Platform.isMacOS || Platform.isWindows || Platform.isLinux))
+          _DesktopPdfPlaceholder(
+            path: _localPath!,
+            fileName: _localPath!.split(Platform.pathSeparator).last,
+          )
+        else
+          PDFView(
           filePath: _localPath,
           onRender: (pages) {
             setState(() {
@@ -1354,9 +1361,69 @@ class _PdfViewerState extends State<_PdfViewer> {
   }
 }
 
+// ── Desktop PDF fallback ──────────────────────────────────────
+/// flutter_pdfview has no macOS/Windows/Linux implementation. On desktop we
+/// open the already-downloaded file in the system PDF viewer instead.
+class _DesktopPdfPlaceholder extends StatelessWidget {
+  const _DesktopPdfPlaceholder({required this.path, required this.fileName});
+
+  final String path;
+  final String fileName;
+
+  Future<void> _openExternally() async {
+    try {
+      if (Platform.isMacOS) {
+        await Process.run('open', <String>[path]);
+      } else if (Platform.isWindows) {
+        await Process.run('cmd', <String>['/c', 'start', '', path]);
+      } else {
+        await Process.run('xdg-open', <String>[path]);
+      }
+    } catch (error) {
+      debugPrint('[PDF] Failed to open $path: $error');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final TextTheme textTheme = Theme.of(context).textTheme;
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Icon(Icons.picture_as_pdf_rounded, size: 64, color: scheme.primary),
+            const SizedBox(height: 16),
+            Text(
+              fileName,
+              style: textTheme.titleMedium,
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Открыть PDF во встроенном просмотрщике на этой платформе нельзя.',
+              style: textTheme.bodyMedium?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 16),
+            FilledButton.icon(
+              onPressed: _openExternally,
+              icon: const Icon(Icons.open_in_new_rounded),
+              label: const Text('Открыть в системном просмотрщике'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 // ── Music Player ──────────────────────────────────────────────
-class _MusicPlayer extends StatefulWidget {
-  const _MusicPlayer({required this.fileName, this.url, this.localPath, this.bytes});
+class _MusicPlayer extends StatefulWidget {  const _MusicPlayer({required this.fileName, this.url, this.localPath, this.bytes});
 
   final String fileName;
   final String? url;

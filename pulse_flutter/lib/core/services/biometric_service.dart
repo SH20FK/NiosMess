@@ -2,12 +2,13 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:local_auth/local_auth.dart';
+import 'package:pulse_flutter/core/storage/secure_storage.dart';
 
 class BiometricService {
   BiometricService();
 
   final LocalAuthentication _auth = LocalAuthentication();
-  static const FlutterSecureStorage _storage = FlutterSecureStorage();
+  static const FlutterSecureStorage _storage = defaultSecureStorage;
   static const String _enabledKey = 'biometric.enabled';
 
   Future<bool> get isBiometricEnabled async {

@@ -14,7 +14,8 @@ extension _ChatInputButtons on _ChatInputBarState {
             defaultTargetPlatform == TargetPlatform.macOS);
     // Video mode is only meaningful with a circle handler; otherwise the
     // toggle would offer a recorder whose result goes nowhere.
-    final bool circleEnabled = widget.onCircleSend != null;
+    final bool circleEnabled =
+        widget.onCircleSend != null && isCameraCaptureSupported;
     final bool videoMode = _isVideoMode && circleEnabled;
 
     final String tooltipMessage = isDesktop

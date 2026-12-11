@@ -1,9 +1,9 @@
 import 'dart:convert';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:pulse_flutter/core/storage/hive_bootstrap.dart';
 import 'notification_event.dart';
 import 'legacy_notification_archive.dart';
+import 'package:pulse_flutter/core/storage/secure_storage.dart';
 
 /// An account owns its key and box. Logout drains writes before erasing both.
 class NotificationHistoryStore {
@@ -19,7 +19,7 @@ class NotificationHistoryStore {
 
   final int accountId;
   static Future<void>? _legacyArchive;
-  static const _secure = FlutterSecureStorage();
+  static const _secure = defaultSecureStorage;
   Future<Box<String>>? _opening;
   Future<void> _writes = Future.value();
   bool _closed = false;
