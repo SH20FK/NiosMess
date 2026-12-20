@@ -214,9 +214,17 @@ fn golden_russian_facets_meet_precision_and_query_budget() {
     db.write_messages(&keys, 1, 1, &batch, &[], now_ms).unwrap();
 
     let counts = db.get_facet_counts(&keys, 1, 1).unwrap();
-    assert_eq!(counts.amount_count, 500);
-    assert_eq!(counts.link_count, 666);
-    assert_eq!(counts.date_count, 400);
+    // Branches are exclusive (amount > link > date), so expected counts follow from the generator.
+    let expected_amount = (1..=10_000i64).filter(|i| i % 20 == 0).count() as u32;
+    let expected_link = (1..=10_000i64)
+        .filter(|i| i % 20 != 0 && i % 15 == 0)
+        .count() as u32;
+    let expected_date = (1..=10_000i64)
+        .filter(|i| i % 20 != 0 && i % 15 != 0 && i % 25 == 0)
+        .count() as u32;
+    assert_eq!(counts.amount_count, expected_amount);
+    assert_eq!(counts.link_count, expected_link);
+    assert_eq!(counts.date_count, expected_date);
 
     let started = Instant::now();
     let hits = db
