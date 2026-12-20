@@ -5722,4 +5722,78 @@ class AppLocalizationsRu extends AppLocalizations {
   String get supportReplyHint => 'Дополнить обращение...';
   @override
   String get inboxBackToAttachments => 'К вложениям';
+  @override
+  String get sanitizedBadgeShort => 'Без GPS и камеры';
+  @override
+  String get sanitizedBadgeClean => 'Метаданные чистые';
+  @override
+  String get sanitizedPdfSignedBadge => 'Подпись сохранена, метаданные не тронуты';
+  @override
+  String get sanitizedKeepOriginal => 'Отправить с оригиналами метаданных';
+  @override
+  String get sanitizedKeepOriginalActive => 'Отправится с оригиналами метаданных';
+  @override
+  String get sanitizedSheetTitle => 'Метаданные вложения';
+  @override
+  String get sanitizedSheetSignedDesc =>
+      'Этот PDF подписан электронной подписью. Очистка метаданных сломала бы подпись, поэтому файл уйдёт байт-в-байт без изменений.';
+  @override
+  String get sanitizedSheetKeepSignature => 'Оставить подпись';
+  @override
+  String get sanitizedSheetRemovedLabel => 'Автоматически удаляется перед отправкой:';
+  @override
+  String get sanitizedTagGps => 'GPS-координаты';
+  @override
+  String get sanitizedTagCamera => 'Модель камеры';
+  @override
+  String get sanitizedTagTimestamp => 'Дата съёмки';
+  @override
+  String get sanitizedTagXmp => 'XMP / IPTC';
+  @override
+  String get sanitizedTagPdfInfo => 'Автор / поля PDF';
+  @override
+  String get sanitizedKeptOriginalToast => 'Оригинальные метаданные оставлены для этого файла';
+  @override
+  String get sanitizedRestoredToast => 'Очистка метаданных снова включена для этого файла';
+  @override
+  String get privacySenderLinkPreviewTitle => 'Превью ссылок на стороне отправителя';
+  @override
+  String get privacySenderLinkPreviewSubtitle =>
+      'Загружать превью с вашего устройства вместо сервера (выключено по умолчанию)';
+  @override
+  String get directBridgeRouteLan => 'LAN';
+  @override
+  String get directBridgeRouteDirect => 'Direct';
+  @override
+  String get directBridgeRouteRelay => 'Релей';
+  @override
+  String get directBridgeRouteWebCloud => 'E2EE · Облако';
+  @override
+  String get directBridgeFallbackLanUnavailable => 'Локальная сеть недоступна';
+  @override
+  String get directBridgePasteFromDevice => 'Вставить с устройства';
+  @override
+  String get directBridgeCancel => 'Отмена';
+  @override
+  String get directBridgePermissionDenied =>
+      'Нет разрешения на поиск Wi-Fi рядом — включён резервный маршрут';
+  @override
+  String get directBridgeFirewallHint =>
+      'Разрешите UDP/TCP в брандмауэре Windows для прямой скорости в LAN';
+  @override
+  String get directBridgeClipboardEmpty => 'Буфер обмена пуст';
+  @override
+  String get directBridgeClipboardTooLarge => 'Буфер обмена больше лимита 256 КБ';
+  @override
+  String get searchFacetLinks => 'Ссылки';
+  @override
+  String get searchFacetAmounts => 'Суммы';
+  @override
+  String get searchFacetDates => 'Даты';
+  @override
+  String get searchFacetEmpty => 'Подходящих сообщений нет';
+  @override
+  String get searchFacetError => 'Не удалось выполнить локальный поиск';
+  @override
+  String get searchFacetHint => 'Поиск в чате...';
 }

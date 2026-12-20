@@ -9,11 +9,18 @@ use wasm_bindgen::{JsCast, JsValue};
 use super::crypto_envelope::{
     format_aad, StorageKeys, STORAGE_KEY_CHECK_AAD, STORAGE_KEY_CHECK_PLAINTEXT,
 };
+use super::fact_extractor::{extract_facts, FACET_HAS_AMOUNT, FACET_HAS_DATE, FACET_HAS_LINK};
+use super::facet_index::{
+    deserialize_bitmap, fact_kind_for_mask, msg_id_to_u32, serialize_bitmap, ALL_FACETS,
+    StorageFacetCounts, StorageFacetHit,
+};
 use super::memory_store::{encode_anchor_json, parse_anchor_json, MemoryStore};
 use super::order_key::{build_order_key, encode_signed_number, resolve_client_id};
 use super::search_index::{
-    extract_index_hashes, extract_query_hashes, extract_searchable_fields, verified_query_match,
+    extract_index_hashes, extract_query_hashes, extract_searchable_fields,
+    extract_stem_query_hashes, verified_query_match, verified_stem_match,
 };
+use roaring::RoaringBitmap;
 use super::types::{
     StorageCacheKind, StorageChatRecord, StorageDraftEntry, StorageHistoryPage, StorageKvEntry,
     StorageMessageRecord, StorageMessageRow, StorageRuntimeStats, StorageScrollAnchor,
@@ -21,7 +28,7 @@ use super::types::{
 };
 use super::StorageError;
 
-pub const WEB_SCHEMA_VERSION: u32 = 1;
+pub const WEB_SCHEMA_VERSION: u32 = 2;
 
 const STORE_META: &str = "meta";
 const STORE_CHATS: &str = "chats";
@@ -30,6 +37,8 @@ const STORE_SEARCH_TOKENS: &str = "search_tokens";
 const STORE_CHAT_STATE: &str = "chat_state";
 const STORE_DRAFTS: &str = "drafts";
 const STORE_CACHE_KV: &str = "cache_kv";
+const STORE_MESSAGE_FACETS: &str = "message_facets";
+const STORE_MESSAGE_FACT_ROWS: &str = "message_fact_rows";
 
 const IDX_BY_ACCOUNT: &str = "by_account";
 const IDX_BY_MSG: &str = "by_msg";
@@ -90,6 +99,17 @@ impl WebStorageStore {
                 ObjectStore::new(STORE_CACHE_KV)
                     .key_path("k")
                     .add_index(Index::new(IDX_BY_ACCOUNT, "acc")),
+            )
+            .add_object_store(
+                ObjectStore::new(STORE_MESSAGE_FACETS)
+                    .key_path("k")
+                    .add_index(Index::new(IDX_BY_ACCOUNT, "acc")),
+            )
+            .add_object_store(
+                ObjectStore::new(STORE_MESSAGE_FACT_ROWS)
+                    .key_path("k")
+                    .add_index(Index::new(IDX_BY_ACCOUNT, "acc"))
+                    .add_index(Index::new(IDX_BY_MSG, "msg_key")),
             )
             .build()
             .await;
@@ -1243,6 +1263,55 @@ impl WebStorageStore {
         };
 
         let query_hashes = extract_query_hashes(keys.search_key(), query);
+        if !query_hashes.is_empty() {
+            let exact = self
+                .search_idb_by_hashes(
+                    rexie,
+                    keys,
+                    account_id,
+                    query,
+                    &query_hashes,
+                    chat_id_filter,
+                    limit,
+                    now_ms,
+                    false,
+                )
+                .await?;
+            if !exact.is_empty() {
+                return Ok(exact);
+            }
+        }
+        let stem_hashes = extract_stem_query_hashes(keys.search_key(), query);
+        if stem_hashes.is_empty() {
+            return Ok(Vec::new());
+        }
+        self.search_idb_by_hashes(
+            rexie,
+            keys,
+            account_id,
+            query,
+            &stem_hashes,
+            chat_id_filter,
+            limit,
+            now_ms,
+            true,
+        )
+        .await
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    async fn search_idb_by_hashes(
+        &self,
+        rexie: &Rexie,
+        keys: &StorageKeys,
+        account_id: i64,
+        query: &str,
+        query_hashes: &[i64],
+        chat_id_filter: Option<i64>,
+        limit: u32,
+        now_ms: i64,
+        use_stem_verify: bool,
+    ) -> Result<Vec<StorageSearchHit>, StorageError> {
         if query_hashes.is_empty() {
             return Ok(Vec::new());
         }
@@ -1253,7 +1322,7 @@ impl WebStorageStore {
         let tok_store = tx.store(STORE_SEARCH_TOKENS).map_err(map_rexie)?;
 
         let mut intersecting: Option<HashSet<(i64, i64, i64)>> = None;
-        for token in query_hashes {
+        for &token in query_hashes {
             let t_hex = format!("{:016x}", token as u64);
             let lower = format!("{account_id}:{t_hex}:");
             let upper = format!("{account_id}:{t_hex}:\u{ffff}");
@@ -1327,7 +1396,12 @@ impl WebStorageStore {
                 StorageError::InvalidInput(format!("Invalid UTF-8 message JSON: {e}"))
             })?;
             let searchable = extract_searchable_fields(&payload_json);
-            if verified_query_match(&searchable, query) {
+            let matched = if use_stem_verify {
+                verified_stem_match(&searchable, query)
+            } else {
+                verified_query_match(&searchable, query)
+            };
+            if matched {
                 hits.push(StorageSearchHit {
                     chat_id: cid,
                     msg_id,
@@ -1338,6 +1412,295 @@ impl WebStorageStore {
         }
         tx.done().await.map_err(map_rexie)?;
         Ok(hits)
+    }
+
+    pub async fn get_facet_counts(
+        &self,
+        keys: &StorageKeys,
+        account_id: i64,
+        chat_id: i64,
+    ) -> Result<StorageFacetCounts, StorageError> {
+        let WebBackend::IndexedDb(rexie) = &self.backend else {
+            let WebBackend::Memory(mem) = &self.backend else {
+                unreachable!();
+            };
+            return Ok(mem.get_facet_counts(account_id, chat_id));
+        };
+        let tx = rexie
+            .transaction(&[STORE_MESSAGE_FACETS], TransactionMode::ReadOnly)
+            .map_err(map_rexie)?;
+        let store = tx.store(STORE_MESSAGE_FACETS).map_err(map_rexie)?;
+        let mut counts = StorageFacetCounts::default();
+        for &(bit, key) in ALL_FACETS {
+            let fk = format!("{account_id}:{chat_id}:{key}");
+            let len = if let Some(obj) = store.get(JsValue::from_str(&fk)).await.map_err(map_rexie)? {
+                let blob = get_bytes(&obj, "bitmap_blob")?;
+                let aad = format_aad("facet_bitmap", account_id, &format!("{chat_id}:{key}"));
+                let plain = keys.open(&blob, &aad)?;
+                deserialize_bitmap(&plain)?.len() as u32
+            } else {
+                0
+            };
+            match bit {
+                FACET_HAS_LINK => counts.link_count = len,
+                FACET_HAS_AMOUNT => counts.amount_count = len,
+                FACET_HAS_DATE => counts.date_count = len,
+                _ => {}
+            }
+        }
+        tx.done().await.map_err(map_rexie)?;
+        Ok(counts)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub async fn query_facets(
+        &self,
+        keys: &StorageKeys,
+        account_id: i64,
+        chat_id: i64,
+        filter_mask: u32,
+        cursor_msg_id: Option<i64>,
+        limit: u32,
+        now_ms: i64,
+    ) -> Result<Vec<StorageFacetHit>, StorageError> {
+        let WebBackend::IndexedDb(rexie) = &self.backend else {
+            let WebBackend::Memory(mem) = &self.backend else {
+                unreachable!();
+            };
+            return mem.query_facets(keys, account_id, chat_id, filter_mask, cursor_msg_id, limit, now_ms);
+        };
+        let clamped_limit = limit.clamp(1, 50) as usize;
+        if filter_mask == 0 {
+            return Ok(Vec::new());
+        }
+        let tx = rexie
+            .transaction(
+                &[STORE_MESSAGE_FACETS, STORE_MESSAGE_FACT_ROWS, STORE_MESSAGES],
+                TransactionMode::ReadOnly,
+            )
+            .map_err(map_rexie)?;
+        let f_store = tx.store(STORE_MESSAGE_FACETS).map_err(map_rexie)?;
+        let mut intersection: Option<RoaringBitmap> = None;
+        for &(bit, key) in ALL_FACETS {
+            if (filter_mask & bit) == 0 {
+                continue;
+            }
+            let fk = format!("{account_id}:{chat_id}:{key}");
+            let Some(obj) = f_store.get(JsValue::from_str(&fk)).await.map_err(map_rexie)? else {
+                tx.done().await.map_err(map_rexie)?;
+                return Ok(Vec::new());
+            };
+            let blob = get_bytes(&obj, "bitmap_blob")?;
+            let aad = format_aad("facet_bitmap", account_id, &format!("{chat_id}:{key}"));
+            let plain = keys.open(&blob, &aad)?;
+            let bm = deserialize_bitmap(&plain)?;
+            intersection = Some(match intersection {
+                None => bm,
+                Some(prev) => prev & bm,
+            });
+            if intersection.as_ref().is_some_and(RoaringBitmap::is_empty) {
+                tx.done().await.map_err(map_rexie)?;
+                return Ok(Vec::new());
+            }
+        }
+        let Some(bm) = intersection else {
+            tx.done().await.map_err(map_rexie)?;
+            return Ok(Vec::new());
+        };
+        let cursor = cursor_msg_id.and_then(msg_id_to_u32);
+        let preferred_kind = fact_kind_for_mask(filter_mask);
+        let msg_index = tx
+            .store(STORE_MESSAGES)
+            .map_err(map_rexie)?
+            .index(IDX_BY_MSG)
+            .map_err(map_rexie)?;
+        let fact_index = tx
+            .store(STORE_MESSAGE_FACT_ROWS)
+            .map_err(map_rexie)?
+            .index(IDX_BY_MSG)
+            .map_err(map_rexie)?;
+        let mut hits = Vec::with_capacity(clamped_limit);
+        for id_u32 in bm.iter().rev() {
+            if let Some(c) = cursor {
+                if id_u32 >= c {
+                    continue;
+                }
+            }
+            let msg_id = i64::from(id_u32);
+            let msg_key = format!("{account_id}:{chat_id}:{msg_id}");
+            let Some(obj) = msg_index.get(JsValue::from_str(&msg_key)).await.map_err(map_rexie)? else {
+                continue;
+            };
+            if !is_idb_row_visible(&obj, now_ms) {
+                continue;
+            }
+            let blob = get_bytes(&obj, "payload_blob")?;
+            let aad = format_aad("messages", account_id, &format!("{chat_id}:{msg_id}"));
+            let plain = keys.open(&blob, &aad)?;
+            let payload_json = String::from_utf8(plain).map_err(|e| {
+                StorageError::InvalidInput(format!("Invalid UTF-8 message JSON: {e}"))
+            })?;
+            let sent_micros = get_f64(&obj, "sent_micros").unwrap_or(0.0) as i64;
+            let f_rows = fact_index
+                .get_all(Some(KeyRange::only(&JsValue::from_str(&msg_key)).map_err(map_idb)?), None)
+                .await
+                .map_err(map_rexie)?;
+            let mut fact_kind = 0u8;
+            let mut norm_version = 1u8;
+            let mut norm_display = String::new();
+            for fr in f_rows {
+                let k = get_f64(&fr, "kind").unwrap_or(0.0) as u8;
+                if preferred_kind.is_none_or(|pk| pk == k) {
+                    fact_kind = k;
+                    norm_version = get_f64(&fr, "norm_version").unwrap_or(1.0) as u8;
+                    if let Ok(db) = get_bytes(&fr, "norm_display_blob") {
+                        let daad = format_aad("fact_disp", account_id, &format!("{chat_id}:{msg_id}:{k}"));
+                        if let Ok(dp) = keys.open(&db, &daad) {
+                            norm_display = String::from_utf8(dp).unwrap_or_default();
+                        }
+                    }
+                    break;
+                }
+            }
+            hits.push(StorageFacetHit {
+                chat_id,
+                msg_id,
+                sent_micros,
+                facet_mask: filter_mask,
+                fact_kind,
+                norm_version,
+                norm_display,
+                payload_json,
+            });
+            if hits.len() >= clamped_limit {
+                break;
+            }
+        }
+        tx.done().await.map_err(map_rexie)?;
+        Ok(hits)
+    }
+
+    pub async fn backfill_facets_step(
+        &mut self,
+        keys: &StorageKeys,
+        account_id: i64,
+        chat_id_filter: Option<i64>,
+        max_batch: u32,
+        now_ms: i64,
+    ) -> Result<u32, StorageError> {
+        let WebBackend::IndexedDb(rexie) = &self.backend else {
+            let WebBackend::Memory(mem) = &mut self.backend else {
+                unreachable!();
+            };
+            return mem.backfill_facets_step(keys, account_id, chat_id_filter, max_batch, now_ms);
+        };
+        let Some(target_chat) = chat_id_filter else {
+            return Ok(0);
+        };
+        let batch_limit = max_batch.clamp(1, 64);
+        let tx = rexie
+            .transaction(
+                &[STORE_MESSAGES, STORE_MESSAGE_FACETS, STORE_MESSAGE_FACT_ROWS],
+                TransactionMode::ReadWrite,
+            )
+            .map_err(map_rexie)?;
+        let msg_store = tx.store(STORE_MESSAGES).map_err(map_rexie)?;
+        let f_store = tx.store(STORE_MESSAGE_FACETS).map_err(map_rexie)?;
+        let row_store = tx.store(STORE_MESSAGE_FACT_ROWS).map_err(map_rexie)?;
+        let lower = format!("m:{account_id}:{target_chat}:");
+        let upper = format!("m:{account_id}:{target_chat}:\u{ffff}");
+        let range = KeyRange::bound(
+            &JsValue::from_str(&lower),
+            &JsValue::from_str(&upper),
+            Some(false),
+            Some(true),
+        )
+        .map_err(map_idb)?;
+        let pairs = msg_store
+            .scan(Some(range), Some(batch_limit), None, Some(Direction::Prev))
+            .await
+            .map_err(map_rexie)?;
+        let mut bitmaps: HashMap<&'static str, RoaringBitmap> = HashMap::new();
+        for &(_, key) in ALL_FACETS {
+            let fk = format!("{account_id}:{target_chat}:{key}");
+            let bm = if let Some(obj) = f_store.get(JsValue::from_str(&fk)).await.map_err(map_rexie)? {
+                let blob = get_bytes(&obj, "bitmap_blob")?;
+                let aad = format_aad("facet_bitmap", account_id, &format!("{target_chat}:{key}"));
+                deserialize_bitmap(&keys.open(&blob, &aad)?)?
+            } else {
+                RoaringBitmap::new()
+            };
+            bitmaps.insert(key, bm);
+        }
+        let mut dirty = false;
+        let processed = pairs.len() as u32;
+        for (_, obj) in pairs {
+            if !is_idb_row_visible(&obj, now_ms) {
+                continue;
+            }
+            let msg_id = get_str(&obj, "msg_id_str")
+                .ok()
+                .and_then(|s| s.parse::<i64>().ok())
+                .unwrap_or(0);
+            let sent_micros = get_f64(&obj, "sent_micros").unwrap_or(0.0) as i64;
+            let blob = get_bytes(&obj, "payload_blob")?;
+            let aad = format_aad("messages", account_id, &format!("{target_chat}:{msg_id}"));
+            let Ok(plain) = keys.open(&blob, &aad) else {
+                continue;
+            };
+            let Ok(payload_json) = String::from_utf8(plain) else {
+                continue;
+            };
+            let source = extract_searchable_fields(&payload_json).join(" ");
+            let extracted = extract_facts(&source, sent_micros / 1000);
+            if extracted.facts.is_empty() {
+                continue;
+            }
+            if let Some(u) = msg_id_to_u32(msg_id) {
+                for &(bit, key) in ALL_FACETS {
+                    if (extracted.facet_mask & bit) != 0 {
+                        if let Some(bm) = bitmaps.get_mut(key) {
+                            if bm.insert(u) {
+                                dirty = true;
+                            }
+                        }
+                    }
+                }
+            }
+            let msg_key = format!("{account_id}:{target_chat}:{msg_id}");
+            for (idx, fact) in extracted.facts.iter().enumerate() {
+                let daad = format_aad("fact_disp", account_id, &format!("{target_chat}:{msg_id}:{}", fact.kind));
+                let disp_sealed = keys.seal(fact.norm_display.as_bytes(), &daad)?;
+                let rk = format!("{account_id}:{target_chat}:{msg_id}:{idx}");
+                let robj = js_obj(&[
+                    ("k", JsValue::from_str(&rk)),
+                    ("acc", JsValue::from_str(&account_id.to_string())),
+                    ("msg_key", JsValue::from_str(&msg_key)),
+                    ("kind", JsValue::from_f64(f64::from(fact.kind))),
+                    ("norm_version", JsValue::from_f64(f64::from(fact.norm_version))),
+                    ("norm_display_blob", bytes_to_js(&disp_sealed)),
+                ]);
+                row_store.put(&robj, None).await.map_err(map_rexie)?;
+            }
+        }
+        if dirty {
+            for &(_, key) in ALL_FACETS {
+                if let Some(bm) = bitmaps.get(key) {
+                    let raw = serialize_bitmap(bm)?;
+                    let aad = format_aad("facet_bitmap", account_id, &format!("{target_chat}:{key}"));
+                    let sealed = keys.seal(&raw, &aad)?;
+                    let fk = format!("{account_id}:{target_chat}:{key}");
+                    let fobj = js_obj(&[
+                        ("k", JsValue::from_str(&fk)),
+                        ("acc", JsValue::from_str(&account_id.to_string())),
+                        ("bitmap_blob", bytes_to_js(&sealed)),
+                    ]);
+                    f_store.put(&fobj, None).await.map_err(map_rexie)?;
+                }
+            }
+        }
+        tx.commit().await.map_err(map_rexie)?;
+        Ok(processed)
     }
 
     pub async fn get_draft(
@@ -1522,7 +1885,14 @@ impl WebStorageStore {
         if let WebBackend::IndexedDb(rexie) = &self.backend {
             let tx = rexie
                 .transaction(
-                    &[STORE_MESSAGES, STORE_SEARCH_TOKENS, STORE_CHAT_STATE, STORE_DRAFTS],
+                    &[
+                        STORE_MESSAGES,
+                        STORE_SEARCH_TOKENS,
+                        STORE_CHAT_STATE,
+                        STORE_DRAFTS,
+                        STORE_MESSAGE_FACETS,
+                        STORE_MESSAGE_FACT_ROWS,
+                    ],
                     TransactionMode::ReadWrite,
                 )
                 .map_err(map_rexie)?;
@@ -1570,6 +1940,30 @@ impl WebStorageStore {
                 .delete(chat_key)
                 .await
                 .map_err(map_rexie)?;
+            let facet_store = tx.store(STORE_MESSAGE_FACETS).map_err(map_rexie)?;
+            for &(_, key) in ALL_FACETS {
+                facet_store
+                    .delete(JsValue::from_str(&format!("{account_id}:{chat_id}:{key}")))
+                    .await
+                    .map_err(map_rexie)?;
+            }
+            let fact_store = tx.store(STORE_MESSAGE_FACT_ROWS).map_err(map_rexie)?;
+            let fact_range = KeyRange::bound(
+                &JsValue::from_str(&tok_prefix),
+                &JsValue::from_str(&tok_upper),
+                Some(false),
+                Some(true),
+            )
+            .map_err(map_idb)?;
+            for k in fact_store
+                .index(IDX_BY_MSG)
+                .map_err(map_rexie)?
+                .get_all_keys(Some(fact_range), None)
+                .await
+                .map_err(map_rexie)?
+            {
+                fact_store.delete(k).await.map_err(map_rexie)?;
+            }
             tx.commit().await.map_err(map_rexie)?;
         } else if let WebBackend::Memory(mem) = &mut self.backend {
             mem.purge_chat(account_id, chat_id);
@@ -1608,6 +2002,8 @@ impl WebStorageStore {
                         STORE_CHAT_STATE,
                         STORE_DRAFTS,
                         STORE_CACHE_KV,
+                        STORE_MESSAGE_FACETS,
+                        STORE_MESSAGE_FACT_ROWS,
                     ],
                     TransactionMode::ReadWrite,
                 )
@@ -1619,6 +2015,8 @@ impl WebStorageStore {
                 STORE_CHAT_STATE,
                 STORE_DRAFTS,
                 STORE_CACHE_KV,
+                STORE_MESSAGE_FACETS,
+                STORE_MESSAGE_FACT_ROWS,
             ] {
                 let store = tx.store(name).map_err(map_rexie)?;
                 let keys_to_del = store

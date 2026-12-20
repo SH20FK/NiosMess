@@ -1,5 +1,6 @@
 import 'package:pulse_flutter/services/ordinary_e2ee/ordinary_e2ee_service.dart';
 import 'package:pulse_flutter/core/utils/e2ee_file_crypto.dart';
+import 'package:pulse_flutter/services/privacy_hygiene_service.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:universal_io/io.dart';
 import 'package:uuid/uuid.dart';
@@ -225,6 +226,16 @@ class UploadQueueNotifier extends Notifier<Map<String, UploadTask>> {
       var wirePath = task.filePath.isNotEmpty ? task.filePath : null;
       var wireBytes = task.bytes;
       var wireSize = task.fileSize;
+      // Feature #14: Lossless Privacy Hygiene before E2EE encryption/upload.
+      if (wireBytes != null && wireBytes.isNotEmpty) {
+        final String kind = PrivacyHygieneService.detectMediaKind(wireBytes);
+        if (kind == 'jpeg' || kind == 'png' || kind == 'webp' || kind == 'pdf') {
+          final SanitizedBytesOutcome cleaned =
+              await PrivacyHygieneService.stripBytes(wireBytes);
+          wireBytes = cleaned.bytes;
+          wireSize = wireBytes.length;
+        }
+      }
       final ordinary = ref.read(ordinaryE2eeProvider);
       final chat = ref.read(chatByIdProvider(task.chatId));
       final bool encryptLocally =

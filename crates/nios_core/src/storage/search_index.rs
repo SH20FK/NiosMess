@@ -1,9 +1,33 @@
 use std::collections::BTreeSet;
 
+use rust_stemmers::{Algorithm, Stemmer};
+
 use crate::crypto::E2EE_KEY_BYTES;
 
 const MAX_TOKENS_PER_MESSAGE: usize = 96;
 const MAX_QUERY_TOKENS: usize = 8;
+
+fn stem_word(word: &str) -> Option<String> {
+    let chars = word.chars().count();
+    if chars < 4 {
+        return None;
+    }
+    let has_cyrillic = word.chars().any(|c| ('\u{0400}'..='\u{04FF}').contains(&c));
+    let has_latin = word.chars().any(|c| c.is_ascii_alphabetic());
+    let algorithm = if has_cyrillic {
+        Algorithm::Russian
+    } else if has_latin {
+        Algorithm::English
+    } else {
+        return None;
+    };
+    let stemmer = Stemmer::create(algorithm);
+    let stemmed = stemmer.stem(word).into_owned();
+    if stemmed.chars().count() < 2 {
+        return None;
+    }
+    Some(stemmed)
+}
 
 /// Computes a deterministic 64-bit keyed BLAKE3 blind-index tag for a normalized feature.
 /// Stored as signed `i64` to fit SQLite's native 8-byte integer B-tree index cleanly.
@@ -68,6 +92,12 @@ pub fn extract_index_hashes(search_key: &[u8; E2EE_KEY_BYTES], text: &str) -> Ve
                 }
                 let trigram: String = win.iter().collect();
                 seen.insert(hash_feature(search_key, &format!("t:{trigram}")));
+            }
+        }
+        // Additive Snowball stemmer token (used strictly as fallback when exact search returns 0 hits).
+        if seen.len() < MAX_TOKENS_PER_MESSAGE {
+            if let Some(stem) = stem_word(word) {
+                seen.insert(hash_feature(search_key, &format!("s:{stem}")));
             }
         }
     }
@@ -188,4 +218,49 @@ pub fn verified_query_match(fields: &[String], query: &str) -> bool {
     words
         .iter()
         .all(|word| fields.iter().any(|field| field.contains(word.as_str())))
+}
+
+/// Extracts additive stem query tags (`s:<stem>`) used only when exact blind-index lookup yields 0 hits.
+pub fn extract_stem_query_hashes(search_key: &[u8; E2EE_KEY_BYTES], query: &str) -> Vec<i64> {
+    let trimmed = query.trim();
+    if trimmed.is_empty() {
+        return Vec::new();
+    }
+    let mut tags = BTreeSet::new();
+    for word in tokenize_alnum_words(trimmed) {
+        if tags.len() >= MAX_QUERY_TOKENS {
+            break;
+        }
+        if let Some(stem) = stem_word(&word) {
+            tags.insert(hash_feature(search_key, &format!("s:{stem}")));
+        }
+    }
+    tags.into_iter().collect()
+}
+
+/// Post-decrypt verification for additive stemmer fallback queries.
+pub fn verified_stem_match(fields: &[String], query: &str) -> bool {
+    let q_norm = normalize_for_match(query);
+    if q_norm.is_empty() || fields.is_empty() {
+        return false;
+    }
+    let q_words = tokenize_alnum_words(&q_norm);
+    if q_words.is_empty() {
+        return false;
+    }
+    let field_stems: Vec<BTreeSet<String>> = fields
+        .iter()
+        .map(|f| {
+            tokenize_alnum_words(f)
+                .into_iter()
+                .filter_map(|w| stem_word(&w))
+                .collect()
+        })
+        .collect();
+    q_words.iter().all(|w| {
+        let Some(q_stem) = stem_word(w) else {
+            return fields.iter().any(|f| f.contains(w.as_str()));
+        };
+        field_stems.iter().any(|stems| stems.contains(&q_stem))
+    })
 }

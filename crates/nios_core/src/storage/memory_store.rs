@@ -1,10 +1,16 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use super::crypto_envelope::{format_aad, StorageKeys};
+use super::fact_extractor::{extract_facts, FACET_HAS_AMOUNT, FACET_HAS_DATE, FACET_HAS_LINK};
+use super::facet_index::{
+    fact_kind_for_mask, msg_id_to_u32, ALL_FACETS, StorageFacetCounts, StorageFacetHit,
+};
 use super::order_key::{build_order_key, resolve_client_id};
 use super::search_index::{
-    extract_index_hashes, extract_query_hashes, extract_searchable_fields, verified_query_match,
+    extract_index_hashes, extract_query_hashes, extract_searchable_fields,
+    extract_stem_query_hashes, verified_query_match, verified_stem_match,
 };
+use roaring::RoaringBitmap;
 use super::types::{
     StorageCacheKind, StorageChatRecord, StorageDraftEntry, StorageHistoryPage, StorageKvEntry,
     StorageMessageRecord, StorageMessageRow, StorageScrollAnchor, StorageSearchHit,
@@ -61,6 +67,8 @@ pub struct MemoryStore {
     chat_states: HashMap<(i64, i64), EncChatState>,
     drafts: HashMap<(i64, i64), EncDraftRow>,
     kv: HashMap<(i64, &'static str), BTreeMap<String, EncKvRow>>,
+    facet_bitmaps: HashMap<(i64, i64, &'static str), RoaringBitmap>,
+    fact_rows: HashMap<(i64, i64, i64), Vec<(u8, u8, String)>>,
 }
 
 impl MemoryStore {
@@ -297,6 +305,14 @@ impl MemoryStore {
             }
 
             self.delete_message_internal(account_id, chat_id, record.msg_id);
+            self.fact_rows.remove(&(account_id, chat_id, record.msg_id));
+            if let Some(u) = msg_id_to_u32(record.msg_id) {
+                for &(_, key) in ALL_FACETS {
+                    if let Some(bm) = self.facet_bitmaps.get_mut(&(account_id, chat_id, key)) {
+                        bm.remove(u);
+                    }
+                }
+            }
 
             let order_key = build_order_key(
                 account_id,
@@ -334,6 +350,27 @@ impl MemoryStore {
                     }
                     self.msg_tokens
                         .insert((account_id, chat_id, record.msg_id), token_refs);
+                }
+                let extracted = extract_facts(&source, record.sent_micros / 1000);
+                if !extracted.facts.is_empty() {
+                    if let Some(u) = msg_id_to_u32(record.msg_id) {
+                        for &(bit, key) in ALL_FACETS {
+                            if (extracted.facet_mask & bit) != 0 {
+                                self.facet_bitmaps
+                                    .entry((account_id, chat_id, key))
+                                    .or_default()
+                                    .insert(u);
+                            }
+                        }
+                    }
+                    self.fact_rows.insert(
+                        (account_id, chat_id, record.msg_id),
+                        extracted
+                            .facts
+                            .into_iter()
+                            .map(|f| (f.kind, f.norm_version, f.norm_display))
+                            .collect(),
+                    );
                 }
             }
 
@@ -602,12 +639,55 @@ impl MemoryStore {
         now_ms: i64,
     ) -> Result<Vec<StorageSearchHit>, StorageError> {
         let query_hashes = extract_query_hashes(keys.search_key(), query);
+        if !query_hashes.is_empty() {
+            let exact = self.search_by_hashes(
+                keys,
+                account_id,
+                query,
+                &query_hashes,
+                chat_id_filter,
+                limit,
+                now_ms,
+                false,
+            )?;
+            if !exact.is_empty() {
+                return Ok(exact);
+            }
+        }
+        let stem_hashes = extract_stem_query_hashes(keys.search_key(), query);
+        if stem_hashes.is_empty() {
+            return Ok(Vec::new());
+        }
+        self.search_by_hashes(
+            keys,
+            account_id,
+            query,
+            &stem_hashes,
+            chat_id_filter,
+            limit,
+            now_ms,
+            true,
+        )
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn search_by_hashes(
+        &self,
+        keys: &StorageKeys,
+        account_id: i64,
+        query: &str,
+        query_hashes: &[i64],
+        chat_id_filter: Option<i64>,
+        limit: u32,
+        now_ms: i64,
+        use_stem_verify: bool,
+    ) -> Result<Vec<StorageSearchHit>, StorageError> {
         if query_hashes.is_empty() {
             return Ok(Vec::new());
         }
         let max_candidates = ((limit as usize) * 6).clamp(64, 512);
         let mut intersecting: Option<HashSet<(i64, i64, i64)>> = None;
-        for token in query_hashes {
+        for &token in query_hashes {
             let Some(bucket) = self.search_tokens.get(&(account_id, token)) else {
                 return Ok(Vec::new());
             };
@@ -650,7 +730,12 @@ impl MemoryStore {
                         StorageError::InvalidInput(format!("Invalid UTF-8 message JSON: {e}"))
                     })?;
                     let searchable = extract_searchable_fields(&payload_json);
-                    if verified_query_match(&searchable, query) {
+                    let matched = if use_stem_verify {
+                        verified_stem_match(&searchable, query)
+                    } else {
+                        verified_query_match(&searchable, query)
+                    };
+                    if matched {
                         hits.push(StorageSearchHit {
                             chat_id: cid,
                             msg_id,
@@ -662,6 +747,185 @@ impl MemoryStore {
             }
         }
         Ok(hits)
+    }
+
+    pub fn get_facet_counts(&self, account_id: i64, chat_id: i64) -> StorageFacetCounts {
+        let mut counts = StorageFacetCounts::default();
+        for &(bit, key) in ALL_FACETS {
+            let len = self
+                .facet_bitmaps
+                .get(&(account_id, chat_id, key))
+                .map_or(0, |bm| bm.len() as u32);
+            match bit {
+                FACET_HAS_LINK => counts.link_count = len,
+                FACET_HAS_AMOUNT => counts.amount_count = len,
+                FACET_HAS_DATE => counts.date_count = len,
+                _ => {}
+            }
+        }
+        counts.total_indexed = self
+            .messages
+            .get(&(account_id, chat_id))
+            .map_or(0, |m| m.values().filter(|r| !r.is_deleted).count() as u32);
+        counts
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn query_facets(
+        &self,
+        keys: &StorageKeys,
+        account_id: i64,
+        chat_id: i64,
+        filter_mask: u32,
+        cursor_msg_id: Option<i64>,
+        limit: u32,
+        now_ms: i64,
+    ) -> Result<Vec<StorageFacetHit>, StorageError> {
+        let clamped_limit = limit.clamp(1, 50) as usize;
+        if filter_mask == 0 {
+            return Ok(Vec::new());
+        }
+        let mut intersection: Option<RoaringBitmap> = None;
+        for &(bit, key) in ALL_FACETS {
+            if (filter_mask & bit) == 0 {
+                continue;
+            }
+            let Some(bm) = self.facet_bitmaps.get(&(account_id, chat_id, key)) else {
+                return Ok(Vec::new());
+            };
+            intersection = Some(match intersection {
+                None => bm.clone(),
+                Some(prev) => prev & bm,
+            });
+            if intersection.as_ref().is_some_and(RoaringBitmap::is_empty) {
+                return Ok(Vec::new());
+            }
+        }
+        let Some(bm) = intersection else {
+            return Ok(Vec::new());
+        };
+        let cursor = cursor_msg_id.and_then(msg_id_to_u32);
+        let preferred_kind = fact_kind_for_mask(filter_mask);
+        let mut hits = Vec::with_capacity(clamped_limit);
+        for id_u32 in bm.iter().rev() {
+            if let Some(c) = cursor {
+                if id_u32 >= c {
+                    continue;
+                }
+            }
+            let msg_id = i64::from(id_u32);
+            let Some(order_key) = self.msg_id_index.get(&(account_id, chat_id, msg_id)) else {
+                continue;
+            };
+            let Some(row) = self
+                .messages
+                .get(&(account_id, chat_id))
+                .and_then(|m| m.get(order_key))
+            else {
+                continue;
+            };
+            if !is_visible(row, now_ms) {
+                continue;
+            }
+            let aad = format_aad("messages", account_id, &format!("{chat_id}:{msg_id}"));
+            let plain = keys.open(&row.payload_blob, &aad)?;
+            let payload_json = String::from_utf8(plain).map_err(|e| {
+                StorageError::InvalidInput(format!("Invalid UTF-8 message JSON: {e}"))
+            })?;
+            let (fact_kind, norm_version, norm_display) = self
+                .fact_rows
+                .get(&(account_id, chat_id, msg_id))
+                .and_then(|facts| {
+                    if let Some(pk) = preferred_kind {
+                        facts.iter().find(|f| f.0 == pk).or_else(|| facts.first())
+                    } else {
+                        facts.first()
+                    }
+                })
+                .map(|(k, v, d)| (*k, *v, d.clone()))
+                .unwrap_or((0u8, 1u8, String::new()));
+
+            hits.push(StorageFacetHit {
+                chat_id,
+                msg_id,
+                sent_micros: 0,
+                facet_mask: filter_mask,
+                fact_kind,
+                norm_version,
+                norm_display,
+                payload_json,
+            });
+            if hits.len() >= clamped_limit {
+                break;
+            }
+        }
+        Ok(hits)
+    }
+
+    pub fn backfill_facets_step(
+        &mut self,
+        keys: &StorageKeys,
+        account_id: i64,
+        chat_id_filter: Option<i64>,
+        max_batch: u32,
+        now_ms: i64,
+    ) -> Result<u32, StorageError> {
+        let limit = max_batch.clamp(1, 64) as usize;
+        let mut todo: Vec<(i64, i64, Vec<u8>)> = Vec::new();
+        for (&(acc, cid), rows) in &self.messages {
+            if acc != account_id || chat_id_filter.is_some_and(|f| f != cid) {
+                continue;
+            }
+            for row in rows.values() {
+                if !is_visible(row, now_ms) {
+                    continue;
+                }
+                if self.fact_rows.contains_key(&(acc, cid, row.msg_id)) {
+                    continue;
+                }
+                todo.push((cid, row.msg_id, row.payload_blob.clone()));
+                if todo.len() >= limit {
+                    break;
+                }
+            }
+            if todo.len() >= limit {
+                break;
+            }
+        }
+        let processed = todo.len() as u32;
+        for (cid, msg_id, blob) in todo {
+            let aad = format_aad("messages", account_id, &format!("{cid}:{msg_id}"));
+            let Ok(plain) = keys.open(&blob, &aad) else {
+                continue;
+            };
+            let Ok(payload_json) = String::from_utf8(plain) else {
+                continue;
+            };
+            let source = extract_searchable_fields(&payload_json).join(" ");
+            let extracted = extract_facts(&source, now_ms);
+            if extracted.facts.is_empty() {
+                continue;
+            }
+            if let Some(u) = msg_id_to_u32(msg_id) {
+                for &(bit, key) in ALL_FACETS {
+                    if (extracted.facet_mask & bit) != 0 {
+                        self.facet_bitmaps
+                            .entry((account_id, cid, key))
+                            .or_default()
+                            .insert(u);
+                    }
+                }
+            }
+            self.fact_rows.insert(
+                (account_id, cid, msg_id),
+                extracted
+                    .facts
+                    .into_iter()
+                    .map(|f| (f.kind, f.norm_version, f.norm_display))
+                    .collect(),
+            );
+        }
+        Ok(processed)
     }
 
     pub fn get_draft(
@@ -771,6 +1035,8 @@ impl MemoryStore {
         }
         self.chat_states.remove(&(account_id, chat_id));
         self.drafts.remove(&(account_id, chat_id));
+        self.facet_bitmaps.retain(|&(a, c, _), _| !(a == account_id && c == chat_id));
+        self.fact_rows.retain(|&(a, c, _), _| !(a == account_id && c == chat_id));
         let prefix = format!("{account_id}_{chat_id}_");
         self.delete_kv_prefix(account_id, StorageCacheKind::SenderPlaintexts, &prefix);
         let legacy_prefix = format!("0_{chat_id}_");
@@ -795,6 +1061,8 @@ impl MemoryStore {
         self.chat_states.retain(|&(a, _), _| a != account_id);
         self.drafts.retain(|&(a, _), _| a != account_id);
         self.kv.retain(|&(a, _), _| a != account_id);
+        self.facet_bitmaps.retain(|&(a, _, _), _| a != account_id);
+        self.fact_rows.retain(|&(a, _, _), _| a != account_id);
     }
 }
 

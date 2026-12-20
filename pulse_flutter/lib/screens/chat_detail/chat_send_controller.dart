@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:pulse_flutter/core/localization/l10n.dart';
 import 'package:pulse_flutter/core/utils/haptic_service.dart';
+import 'package:pulse_flutter/services/privacy_hygiene_service.dart';
 import 'package:pulse_flutter/models/api/chat_summary_model.dart';
 import 'package:pulse_flutter/models/api/message_model.dart';
 import 'package:pulse_flutter/widgets/chat/spamblock_banner.dart';
@@ -129,10 +130,12 @@ class ChatSendController {
       return;
     }
 
-    final String text = _textController.text.trim();
-    if (text.isEmpty) {
+    final String rawText = _textController.text.trim();
+    if (rawText.isEmpty) {
       return;
     }
+    // Feature #14: Deterministically strip URL tracking parameters before sending.
+    final String text = PrivacyHygieneService.cleanUrlsInText(rawText).text;
 
     ApiChatSummary? currentChat = _chat(chatId);
     if (currentChat == null && !_isSecret()) {

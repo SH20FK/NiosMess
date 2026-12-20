@@ -1,3 +1,7 @@
+pub mod sanitize;
+pub mod sanitize_image;
+pub mod sanitize_pdf;
+
 use std::io::Cursor;
 
 use fast_image_resize::images::Image;

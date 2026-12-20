@@ -5683,4 +5683,78 @@ class AppLocalizationsEn extends AppLocalizations {
   String get supportReplyHint => 'Add a reply...';
   @override
   String get inboxBackToAttachments => 'Back to attachments';
+  @override
+  String get sanitizedBadgeShort => 'No GPS or camera';
+  @override
+  String get sanitizedBadgeClean => 'Metadata clean';
+  @override
+  String get sanitizedPdfSignedBadge => 'Signature preserved, metadata untouched';
+  @override
+  String get sanitizedKeepOriginal => 'Send with original metadata';
+  @override
+  String get sanitizedKeepOriginalActive => 'Sending original metadata';
+  @override
+  String get sanitizedSheetTitle => 'Attachment metadata';
+  @override
+  String get sanitizedSheetSignedDesc =>
+      'This PDF contains a digital signature. Stripping metadata would invalidate the signature, so the file will be sent byte-for-byte unchanged.';
+  @override
+  String get sanitizedSheetKeepSignature => 'Keep signature';
+  @override
+  String get sanitizedSheetRemovedLabel => 'Automatically removed before sending:';
+  @override
+  String get sanitizedTagGps => 'GPS coordinates';
+  @override
+  String get sanitizedTagCamera => 'Camera model';
+  @override
+  String get sanitizedTagTimestamp => 'Capture date';
+  @override
+  String get sanitizedTagXmp => 'XMP / IPTC';
+  @override
+  String get sanitizedTagPdfInfo => 'PDF author / info';
+  @override
+  String get sanitizedKeptOriginalToast => 'Original metadata kept for this file';
+  @override
+  String get sanitizedRestoredToast => 'Metadata stripping enabled for this file';
+  @override
+  String get privacySenderLinkPreviewTitle => 'Sender-side link previews';
+  @override
+  String get privacySenderLinkPreviewSubtitle =>
+      'Fetch link previews from your device instead of the server (disabled by default)';
+  @override
+  String get directBridgeRouteLan => 'LAN';
+  @override
+  String get directBridgeRouteDirect => 'Direct';
+  @override
+  String get directBridgeRouteRelay => 'Relay';
+  @override
+  String get directBridgeRouteWebCloud => 'E2EE · Cloud';
+  @override
+  String get directBridgeFallbackLanUnavailable => 'Local network unavailable';
+  @override
+  String get directBridgePasteFromDevice => 'Paste from device';
+  @override
+  String get directBridgeCancel => 'Cancel';
+  @override
+  String get directBridgePermissionDenied =>
+      'Nearby Wi-Fi permission denied; using fallback route';
+  @override
+  String get directBridgeFirewallHint =>
+      'Allow UDP/TCP in Windows Firewall for direct LAN speed';
+  @override
+  String get directBridgeClipboardEmpty => 'Clipboard is empty';
+  @override
+  String get directBridgeClipboardTooLarge => 'Clipboard exceeds 256 KB limit';
+  @override
+  String get searchFacetLinks => 'Links';
+  @override
+  String get searchFacetAmounts => 'Amounts';
+  @override
+  String get searchFacetDates => 'Dates';
+  @override
+  String get searchFacetEmpty => 'No matching messages';
+  @override
+  String get searchFacetError => 'Could not search local archive';
+  @override
+  String get searchFacetHint => 'Search in chat...';
 }

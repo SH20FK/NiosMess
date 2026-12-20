@@ -530,6 +530,52 @@ pub async fn storage_write_scroll_anchor(
     .map_err(map_storage_err)
 }
 
+#[derive(Debug, Clone)]
+pub struct ApiFacetCounts {
+    pub link_count: u32,
+    pub amount_count: u32,
+    pub date_count: u32,
+    pub total_indexed: u32,
+}
+
+impl From<storage::facet_index::StorageFacetCounts> for ApiFacetCounts {
+    fn from(v: storage::facet_index::StorageFacetCounts) -> Self {
+        Self {
+            link_count: v.link_count,
+            amount_count: v.amount_count,
+            date_count: v.date_count,
+            total_indexed: v.total_indexed,
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct ApiFacetHit {
+    pub chat_id: i64,
+    pub msg_id: i64,
+    pub sent_micros: i64,
+    pub facet_mask: u32,
+    pub fact_kind: u8,
+    pub norm_version: u8,
+    pub norm_display: String,
+    pub payload_json: String,
+}
+
+impl From<storage::facet_index::StorageFacetHit> for ApiFacetHit {
+    fn from(v: storage::facet_index::StorageFacetHit) -> Self {
+        Self {
+            chat_id: v.chat_id,
+            msg_id: v.msg_id,
+            sent_micros: v.sent_micros,
+            facet_mask: v.facet_mask,
+            fact_kind: v.fact_kind,
+            norm_version: v.norm_version,
+            norm_display: v.norm_display,
+            payload_json: v.payload_json,
+        }
+    }
+}
+
 pub async fn storage_search_messages(
     account_id: i64,
     query: String,
@@ -548,6 +594,62 @@ pub async fn storage_search_messages(
     )
     .await
     .map(|rows| rows.into_iter().map(Into::into).collect())
+    .map_err(map_storage_err)
+}
+
+pub async fn storage_get_facet_counts(
+    account_id: i64,
+    chat_id: i64,
+    expected_account_gen: Option<i64>,
+) -> Result<ApiFacetCounts, NiosCoreError> {
+    storage::get_facet_counts(
+        account_id,
+        chat_id,
+        expected_account_gen.map(|g| g.max(0) as u64),
+    )
+    .await
+    .map(Into::into)
+    .map_err(map_storage_err)
+}
+
+pub async fn storage_query_facets(
+    account_id: i64,
+    chat_id: i64,
+    filter_mask: u32,
+    cursor_msg_id: Option<i64>,
+    limit: u32,
+    now_ms: i64,
+    expected_account_gen: Option<i64>,
+) -> Result<Vec<ApiFacetHit>, NiosCoreError> {
+    storage::query_facets(
+        account_id,
+        chat_id,
+        filter_mask,
+        cursor_msg_id,
+        limit,
+        now_ms,
+        expected_account_gen.map(|g| g.max(0) as u64),
+    )
+    .await
+    .map(|rows| rows.into_iter().map(Into::into).collect())
+    .map_err(map_storage_err)
+}
+
+pub async fn storage_backfill_facets_step(
+    account_id: i64,
+    chat_id_filter: Option<i64>,
+    max_batch: u32,
+    now_ms: i64,
+    expected_account_gen: Option<i64>,
+) -> Result<u32, NiosCoreError> {
+    storage::backfill_facets_step(
+        account_id,
+        chat_id_filter,
+        max_batch,
+        now_ms,
+        expected_account_gen.map(|g| g.max(0) as u64),
+    )
+    .await
     .map_err(map_storage_err)
 }
 

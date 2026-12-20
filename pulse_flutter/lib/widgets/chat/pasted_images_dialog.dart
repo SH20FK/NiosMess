@@ -5,7 +5,10 @@ import 'package:pulse_flutter/core/clipboard/pasted_image.dart';
 import 'package:pulse_flutter/core/localization/l10n.dart';
 import 'package:pulse_flutter/core/modal/app_modal.dart';
 import 'package:pulse_flutter/core/utils/app_toast.dart';
+import 'package:pulse_flutter/models/sanitized_attachment_report.dart';
+import 'package:pulse_flutter/services/privacy_hygiene_service.dart';
 import 'package:pulse_flutter/widgets/pulse_loading_indicator.dart';
+import 'package:pulse_flutter/widgets/sanitized_meta_chip.dart';
 
 Future<void> showPastedImagesDialog(
   BuildContext context, {
@@ -44,9 +47,34 @@ class PastedImagesDialog extends StatefulWidget {
 class _PastedImagesDialogState extends State<PastedImagesDialog> {
   late final _caption = CustomEmojiTextController(text: widget.initialCaption);
   late final _remaining = List<PastedImage>.of(widget.images);
+  final Map<int, SanitizedAttachmentReport> _reports =
+      <int, SanitizedAttachmentReport>{};
   bool _busy = false;
   bool _album = true;
   int _preview = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _inspectCurrentPreview();
+  }
+
+  Future<void> _inspectCurrentPreview() async {
+    if (_remaining.isEmpty) return;
+    final int idx = _preview.clamp(0, _remaining.length - 1);
+    if (_reports.containsKey(idx)) return;
+    final report = await PrivacyHygieneService.inspectBytes(_remaining[idx].bytes);
+    if (!mounted) return;
+    setState(() => _reports[idx] = report);
+  }
+
+  void _toggleKeepOriginal(int idx) {
+    final existing = _reports[idx];
+    if (existing == null || existing.isSignedPdf) return;
+    setState(() {
+      _reports[idx] = existing.copyWith(keepOriginal: !existing.keepOriginal);
+    });
+  }
   bool get _canAlbum =>
       widget.onSendAlbum != null &&
       _remaining.length > 1 &&
@@ -72,10 +100,23 @@ class _PastedImagesDialogState extends State<PastedImagesDialog> {
       }
       while (_remaining.isNotEmpty) {
         final image = _remaining.first;
-        await widget.onSend(image, _caption.text);
+        final bool keepOrig = _reports[0]?.keepOriginal == true;
+        final cleaned = await PrivacyHygieneService.stripBytes(
+          image.bytes,
+          keepOriginal: keepOrig,
+        );
+        final PastedImage toSend = cleaned.report.modified
+            ? PastedImage(
+                name: image.name,
+                bytes: cleaned.bytes,
+                mimeType: image.mimeType,
+              )
+            : image;
+        await widget.onSend(toSend, _caption.text);
         if (!mounted) return;
         setState(() {
           _remaining.removeAt(0);
+          _reports.remove(0);
           _caption.clear();
         });
       }
@@ -156,6 +197,24 @@ class _PastedImagesDialogState extends State<PastedImagesDialog> {
                   ),
                 ),
               const SizedBox(height: 12),
+              if (_remaining.isNotEmpty)
+                Builder(
+                  builder: (BuildContext ctx) {
+                    final int idx = _preview.clamp(0, _remaining.length - 1);
+                    final SanitizedAttachmentReport report = _reports[idx] ??
+                        const SanitizedAttachmentReport.loading();
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: SanitizedMetaChip(
+                          report: report,
+                          onToggleKeepOriginal: () => _toggleKeepOriginal(idx),
+                        ),
+                      ),
+                    );
+                  },
+                ),
               if (_remaining.length > 1)
                 SizedBox(
                   height: 80,

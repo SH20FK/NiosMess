@@ -6,11 +6,18 @@ use rusqlite::{params, Connection, OpenFlags, OptionalExtension, TransactionBeha
 use super::crypto_envelope::{
     format_aad, StorageKeys, STORAGE_KEY_CHECK_AAD, STORAGE_KEY_CHECK_PLAINTEXT,
 };
+use super::fact_extractor::{extract_facts, FACET_HAS_AMOUNT, FACET_HAS_DATE, FACET_HAS_LINK};
+use super::facet_index::{
+    deserialize_bitmap, fact_kind_for_mask, msg_id_to_u32, serialize_bitmap, ALL_FACETS,
+    StorageFacetCounts, StorageFacetHit,
+};
 use super::memory_store::{encode_anchor_json, parse_anchor_json};
 use super::order_key::{build_order_key, resolve_client_id};
 use super::search_index::{
-    extract_index_hashes, extract_query_hashes, extract_searchable_fields, verified_query_match,
+    extract_index_hashes, extract_query_hashes, extract_searchable_fields,
+    extract_stem_query_hashes, verified_query_match, verified_stem_match,
 };
+use roaring::RoaringBitmap;
 use super::types::{
     StorageCacheKind, StorageChatRecord, StorageDraftEntry, StorageHistoryPage, StorageKvEntry,
     StorageMessageRecord, StorageMessageRow, StorageRuntimeStats, StorageScrollAnchor,
@@ -94,6 +101,30 @@ CREATE TABLE IF NOT EXISTS cache_kv (
     payload_blob BLOB NOT NULL,
     PRIMARY KEY (account_id, kind, entry_key)
 );
+
+CREATE TABLE IF NOT EXISTS message_facets (
+    account_id INTEGER NOT NULL,
+    chat_id INTEGER NOT NULL,
+    facet_key TEXT NOT NULL,
+    bitmap_blob BLOB NOT NULL,
+    updated_at INTEGER NOT NULL,
+    PRIMARY KEY (account_id, chat_id, facet_key)
+);
+
+CREATE TABLE IF NOT EXISTS message_fact_rows (
+    account_id INTEGER NOT NULL,
+    chat_id INTEGER NOT NULL,
+    msg_id INTEGER NOT NULL,
+    kind INTEGER NOT NULL,
+    norm_version INTEGER NOT NULL,
+    norm_blob BLOB NOT NULL,
+    norm_display_blob BLOB NOT NULL,
+    created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_fact_rows_chat_kind
+    ON message_fact_rows(account_id, chat_id, kind, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_fact_rows_msg
+    ON message_fact_rows(account_id, chat_id, msg_id);
 "#;
 
 pub struct NativeSqliteStore {
@@ -500,9 +531,47 @@ impl NativeSqliteStore {
                     "DELETE FROM message_search_tokens WHERE account_id = ?1 AND chat_id = ?2 AND msg_id = ?3",
                 )
                 .map_err(map_sql_err)?;
+            let mut del_facts = tx
+                .prepare_cached(
+                    "DELETE FROM message_fact_rows WHERE account_id = ?1 AND chat_id = ?2 AND msg_id = ?3",
+                )
+                .map_err(map_sql_err)?;
             for &id in remove_ids {
                 del_msg.execute(params![account_id, chat_id, id]).map_err(map_sql_err)?;
                 del_tok.execute(params![account_id, chat_id, id]).map_err(map_sql_err)?;
+                del_facts.execute(params![account_id, chat_id, id]).map_err(map_sql_err)?;
+            }
+        }
+
+        let mut facet_bitmaps: HashMap<&'static str, RoaringBitmap> = HashMap::new();
+        for &(_, key) in ALL_FACETS {
+            let blob: Option<Vec<u8>> = tx
+                .query_row(
+                    "SELECT bitmap_blob FROM message_facets
+                     WHERE account_id = ?1 AND chat_id = ?2 AND facet_key = ?3",
+                    params![account_id, chat_id, key],
+                    |r| r.get(0),
+                )
+                .optional()
+                .map_err(map_sql_err)?;
+            let bm = match blob {
+                Some(b) => {
+                    let aad = format_aad("facet_bitmap", account_id, &format!("{chat_id}:{key}"));
+                    let plain = keys.open(&b, &aad)?;
+                    deserialize_bitmap(&plain)?
+                }
+                None => RoaringBitmap::new(),
+            };
+            facet_bitmaps.insert(key, bm);
+        }
+        let mut facets_dirty = false;
+        for &id in remove_ids {
+            if let Some(u) = msg_id_to_u32(id) {
+                for bm in facet_bitmaps.values_mut() {
+                    if bm.remove(u) {
+                        facets_dirty = true;
+                    }
+                }
             }
         }
 
@@ -601,6 +670,18 @@ impl NativeSqliteStore {
                     .map_err(map_sql_err)?;
 
                 let not_expired = record.expires_at_ms.is_none_or(|exp| exp > now_ms);
+                tx.execute(
+                    "DELETE FROM message_fact_rows WHERE account_id = ?1 AND chat_id = ?2 AND msg_id = ?3",
+                    params![account_id, chat_id, record.msg_id],
+                )
+                .map_err(map_sql_err)?;
+                if let Some(u) = msg_id_to_u32(record.msg_id) {
+                    for bm in facet_bitmaps.values_mut() {
+                        if bm.remove(u) {
+                            facets_dirty = true;
+                        }
+                    }
+                }
                 if !record.is_deleted && not_expired {
                     let source = if record.search_text.trim().is_empty() {
                         extract_searchable_fields(&record.payload_json).join(" ")
@@ -618,6 +699,47 @@ impl NativeSqliteStore {
                             ])
                             .map_err(map_sql_err)?;
                     }
+                    let extracted = extract_facts(&source, record.sent_micros / 1000);
+                    if let Some(u) = msg_id_to_u32(record.msg_id) {
+                        for &(bit, key) in ALL_FACETS {
+                            if (extracted.facet_mask & bit) != 0 {
+                                if let Some(bm) = facet_bitmaps.get_mut(key) {
+                                    if bm.insert(u) {
+                                        facets_dirty = true;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    for fact in &extracted.facts {
+                        let norm_aad = format_aad(
+                            "fact_norm",
+                            account_id,
+                            &format!("{chat_id}:{}:{}", record.msg_id, fact.kind),
+                        );
+                        let disp_aad = format_aad(
+                            "fact_disp",
+                            account_id,
+                            &format!("{chat_id}:{}:{}", record.msg_id, fact.kind),
+                        );
+                        let norm_sealed = keys.seal(&fact.norm_blob, &norm_aad)?;
+                        let disp_sealed = keys.seal(fact.norm_display.as_bytes(), &disp_aad)?;
+                        tx.execute(
+                            "INSERT INTO message_fact_rows(account_id, chat_id, msg_id, kind, norm_version, norm_blob, norm_display_blob, created_at)
+                             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+                            params![
+                                account_id,
+                                chat_id,
+                                record.msg_id,
+                                i64::from(fact.kind),
+                                i64::from(fact.norm_version),
+                                norm_sealed,
+                                disp_sealed,
+                                record.sent_micros,
+                            ],
+                        )
+                        .map_err(map_sql_err)?;
+                    }
                 }
             }
         }
@@ -631,6 +753,22 @@ impl NativeSqliteStore {
                 params![account_id, chat_id, max_new_server_id],
             )
             .map_err(map_sql_err)?;
+        }
+
+        if facets_dirty {
+            for &(_, key) in ALL_FACETS {
+                if let Some(bm) = facet_bitmaps.get(key) {
+                    let raw = serialize_bitmap(bm)?;
+                    let aad = format_aad("facet_bitmap", account_id, &format!("{chat_id}:{key}"));
+                    let sealed = keys.seal(&raw, &aad)?;
+                    tx.execute(
+                        "INSERT OR REPLACE INTO message_facets(account_id, chat_id, facet_key, bitmap_blob, updated_at)
+                         VALUES (?1, ?2, ?3, ?4, ?5)",
+                        params![account_id, chat_id, key, sealed, now_ms],
+                    )
+                    .map_err(map_sql_err)?;
+                }
+            }
         }
 
         tx.commit().map_err(map_sql_err)?;
@@ -976,6 +1114,50 @@ impl NativeSqliteStore {
         now_ms: i64,
     ) -> Result<Vec<StorageSearchHit>, StorageError> {
         let query_hashes = extract_query_hashes(keys.search_key(), query);
+        if !query_hashes.is_empty() {
+            let exact = self.search_by_hashes(
+                keys,
+                account_id,
+                query,
+                &query_hashes,
+                chat_id_filter,
+                limit,
+                now_ms,
+                false,
+            )?;
+            if !exact.is_empty() {
+                return Ok(exact);
+            }
+        }
+        // Additive Snowball stemmer fallback ONLY when exact search returned 0 hits.
+        let stem_hashes = extract_stem_query_hashes(keys.search_key(), query);
+        if stem_hashes.is_empty() {
+            return Ok(Vec::new());
+        }
+        self.search_by_hashes(
+            keys,
+            account_id,
+            query,
+            &stem_hashes,
+            chat_id_filter,
+            limit,
+            now_ms,
+            true,
+        )
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn search_by_hashes(
+        &self,
+        keys: &StorageKeys,
+        account_id: i64,
+        query: &str,
+        query_hashes: &[i64],
+        chat_id_filter: Option<i64>,
+        limit: u32,
+        now_ms: i64,
+        use_stem_verify: bool,
+    ) -> Result<Vec<StorageSearchHit>, StorageError> {
         if query_hashes.is_empty() {
             return Ok(Vec::new());
         }
@@ -1046,7 +1228,12 @@ impl NativeSqliteStore {
                 StorageError::InvalidInput(format!("Invalid UTF-8 message JSON: {e}"))
             })?;
             let searchable = extract_searchable_fields(&payload_json);
-            if verified_query_match(&searchable, query) {
+            let matched = if use_stem_verify {
+                verified_stem_match(&searchable, query)
+            } else {
+                verified_query_match(&searchable, query)
+            };
+            if matched {
                 hits.push(StorageSearchHit {
                     chat_id: cid,
                     msg_id,
@@ -1056,6 +1243,346 @@ impl NativeSqliteStore {
             }
         }
         Ok(hits)
+    }
+
+    pub fn get_facet_counts(
+        &self,
+        keys: &StorageKeys,
+        account_id: i64,
+        chat_id: i64,
+    ) -> Result<StorageFacetCounts, StorageError> {
+        let mut counts = StorageFacetCounts::default();
+        for &(bit, key) in ALL_FACETS {
+            let blob: Option<Vec<u8>> = self
+                .conn
+                .prepare_cached(
+                    "SELECT bitmap_blob FROM message_facets
+                     WHERE account_id = ?1 AND chat_id = ?2 AND facet_key = ?3",
+                )
+                .map_err(map_sql_err)?
+                .query_row(params![account_id, chat_id, key], |r| r.get(0))
+                .optional()
+                .map_err(map_sql_err)?;
+            let len = match blob {
+                Some(b) => {
+                    let aad = format_aad("facet_bitmap", account_id, &format!("{chat_id}:{key}"));
+                    let plain = keys.open(&b, &aad)?;
+                    deserialize_bitmap(&plain)?.len() as u32
+                }
+                None => 0,
+            };
+            match bit {
+                FACET_HAS_LINK => counts.link_count = len,
+                FACET_HAS_AMOUNT => counts.amount_count = len,
+                FACET_HAS_DATE => counts.date_count = len,
+                _ => {}
+            }
+        }
+        counts.total_indexed = self
+            .conn
+            .query_row(
+                "SELECT COUNT(*) FROM messages WHERE account_id = ?1 AND chat_id = ?2 AND is_deleted = 0",
+                params![account_id, chat_id],
+                |r| r.get::<_, i64>(0),
+            )
+            .map_err(map_sql_err)? as u32;
+        Ok(counts)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn query_facets(
+        &self,
+        keys: &StorageKeys,
+        account_id: i64,
+        chat_id: i64,
+        filter_mask: u32,
+        cursor_msg_id: Option<i64>,
+        limit: u32,
+        now_ms: i64,
+    ) -> Result<Vec<StorageFacetHit>, StorageError> {
+        let clamped_limit = limit.clamp(1, 50) as usize;
+        if filter_mask == 0 {
+            return Ok(Vec::new());
+        }
+
+        let mut intersection: Option<RoaringBitmap> = None;
+        for &(bit, key) in ALL_FACETS {
+            if (filter_mask & bit) == 0 {
+                continue;
+            }
+            let blob: Option<Vec<u8>> = self
+                .conn
+                .prepare_cached(
+                    "SELECT bitmap_blob FROM message_facets
+                     WHERE account_id = ?1 AND chat_id = ?2 AND facet_key = ?3",
+                )
+                .map_err(map_sql_err)?
+                .query_row(params![account_id, chat_id, key], |r| r.get(0))
+                .optional()
+                .map_err(map_sql_err)?;
+            let bm = match blob {
+                Some(b) => {
+                    let aad = format_aad("facet_bitmap", account_id, &format!("{chat_id}:{key}"));
+                    let plain = keys.open(&b, &aad)?;
+                    deserialize_bitmap(&plain)?
+                }
+                None => return Ok(Vec::new()),
+            };
+            intersection = Some(match intersection {
+                None => bm,
+                Some(prev) => prev & bm,
+            });
+            if intersection.as_ref().is_some_and(RoaringBitmap::is_empty) {
+                return Ok(Vec::new());
+            }
+        }
+
+        let Some(bm) = intersection else {
+            return Ok(Vec::new());
+        };
+        let cursor = cursor_msg_id.and_then(msg_id_to_u32);
+        let preferred_kind = fact_kind_for_mask(filter_mask);
+
+        let mut hits = Vec::with_capacity(clamped_limit);
+        for id_u32 in bm.iter().rev() {
+            if let Some(c) = cursor {
+                if id_u32 >= c {
+                    continue;
+                }
+            }
+            let msg_id = i64::from(id_u32);
+            let msg_row: Option<(i64, Vec<u8>)> = self
+                .conn
+                .prepare_cached(
+                    "SELECT sent_micros, payload_blob FROM messages
+                     WHERE account_id = ?1 AND chat_id = ?2 AND msg_id = ?3
+                       AND is_deleted = 0 AND (expires_at_ms IS NULL OR expires_at_ms > ?4)",
+                )
+                .map_err(map_sql_err)?
+                .query_row(params![account_id, chat_id, msg_id, now_ms], |r| {
+                    Ok((r.get(0)?, r.get(1)?))
+                })
+                .optional()
+                .map_err(map_sql_err)?;
+            let Some((sent_micros, blob)) = msg_row else {
+                continue;
+            };
+            let aad = format_aad("messages", account_id, &format!("{chat_id}:{msg_id}"));
+            let plain = keys.open(&blob, &aad)?;
+            let payload_json = String::from_utf8(plain).map_err(|e| {
+                StorageError::InvalidInput(format!("Invalid UTF-8 message JSON: {e}"))
+            })?;
+
+            let fact_row: Option<(i64, i64, Vec<u8>)> = if let Some(kind) = preferred_kind {
+                self.conn
+                    .prepare_cached(
+                        "SELECT kind, norm_version, norm_display_blob FROM message_fact_rows
+                         WHERE account_id = ?1 AND chat_id = ?2 AND msg_id = ?3 AND kind = ?4 LIMIT 1",
+                    )
+                    .map_err(map_sql_err)?
+                    .query_row(params![account_id, chat_id, msg_id, i64::from(kind)], |r| {
+                        Ok((r.get(0)?, r.get(1)?, r.get(2)?))
+                    })
+                    .optional()
+                    .map_err(map_sql_err)?
+            } else {
+                self.conn
+                    .prepare_cached(
+                        "SELECT kind, norm_version, norm_display_blob FROM message_fact_rows
+                         WHERE account_id = ?1 AND chat_id = ?2 AND msg_id = ?3 AND kind > 0 LIMIT 1",
+                    )
+                    .map_err(map_sql_err)?
+                    .query_row(params![account_id, chat_id, msg_id], |r| {
+                        Ok((r.get(0)?, r.get(1)?, r.get(2)?))
+                    })
+                    .optional()
+                    .map_err(map_sql_err)?
+            };
+
+            let (fact_kind, norm_version, norm_display) = match fact_row {
+                Some((k, ver, disp_blob)) => {
+                    let disp_aad = format_aad(
+                        "fact_disp",
+                        account_id,
+                        &format!("{chat_id}:{msg_id}:{k}"),
+                    );
+                    let disp = keys
+                        .open(&disp_blob, &disp_aad)
+                        .ok()
+                        .and_then(|b| String::from_utf8(b).ok())
+                        .unwrap_or_default();
+                    (k as u8, ver as u8, disp)
+                }
+                None => (0u8, 1u8, String::new()),
+            };
+
+            hits.push(StorageFacetHit {
+                chat_id,
+                msg_id,
+                sent_micros,
+                facet_mask: filter_mask,
+                fact_kind,
+                norm_version,
+                norm_display,
+                payload_json,
+            });
+            if hits.len() >= clamped_limit {
+                break;
+            }
+        }
+        Ok(hits)
+    }
+
+    /// Cooperative batched facet backfill committing all `<= max_batch` messages in ONE transaction.
+    pub fn backfill_facets_step(
+        &mut self,
+        keys: &StorageKeys,
+        account_id: i64,
+        chat_id_filter: Option<i64>,
+        max_batch: u32,
+        now_ms: i64,
+    ) -> Result<u32, StorageError> {
+        let batch_limit = i64::from(max_batch.clamp(1, 64));
+        let tx = self
+            .conn
+            .transaction_with_behavior(TransactionBehavior::Immediate)
+            .map_err(map_sql_err)?;
+
+        let mut rows: Vec<(i64, i64, i64, Vec<u8>)> = Vec::new();
+        {
+            let mut stmt = tx
+                .prepare_cached(
+                    "SELECT m.chat_id, m.msg_id, m.sent_micros, m.payload_blob
+                     FROM messages m
+                     LEFT JOIN message_fact_rows f
+                       ON f.account_id = m.account_id AND f.chat_id = m.chat_id AND f.msg_id = m.msg_id
+                     WHERE m.account_id = ?1
+                       AND (?2 IS NULL OR m.chat_id = ?2)
+                       AND m.is_deleted = 0
+                       AND f.msg_id IS NULL
+                     ORDER BY m.sent_micros DESC
+                     LIMIT ?3",
+                )
+                .map_err(map_sql_err)?;
+            let mut iter = stmt
+                .query(params![account_id, chat_id_filter, batch_limit])
+                .map_err(map_sql_err)?;
+            while let Some(r) = iter.next().map_err(map_sql_err)? {
+                rows.push((
+                    r.get(0).map_err(map_sql_err)?,
+                    r.get(1).map_err(map_sql_err)?,
+                    r.get(2).map_err(map_sql_err)?,
+                    r.get(3).map_err(map_sql_err)?,
+                ));
+            }
+        }
+
+        if rows.is_empty() {
+            return Ok(0);
+        }
+
+        let mut bitmaps_by_chat: HashMap<(i64, &'static str), RoaringBitmap> = HashMap::new();
+        let mut dirty_chats: HashMap<i64, ()> = HashMap::new();
+        let processed = rows.len() as u32;
+
+        for (cid, msg_id, sent_micros, blob) in rows {
+            let aad = format_aad("messages", account_id, &format!("{cid}:{msg_id}"));
+            let Ok(plain) = keys.open(&blob, &aad) else {
+                continue;
+            };
+            let Ok(payload_json) = String::from_utf8(plain) else {
+                continue;
+            };
+            let source = extract_searchable_fields(&payload_json).join(" ");
+            let extracted = extract_facts(&source, sent_micros / 1000);
+            if extracted.facts.is_empty() {
+                tx.execute(
+                    "INSERT INTO message_fact_rows(account_id, chat_id, msg_id, kind, norm_version, norm_blob, norm_display_blob, created_at)
+                     VALUES (?1, ?2, ?3, 0, 1, ?4, ?4, ?5)",
+                    params![account_id, cid, msg_id, Vec::<u8>::new(), sent_micros],
+                )
+                .map_err(map_sql_err)?;
+                continue;
+            }
+            if let Some(u) = msg_id_to_u32(msg_id) {
+                for &(bit, key) in ALL_FACETS {
+                    if (extracted.facet_mask & bit) == 0 {
+                        continue;
+                    }
+                    let entry = bitmaps_by_chat.entry((cid, key));
+                    let bm = match entry {
+                        std::collections::hash_map::Entry::Occupied(o) => o.into_mut(),
+                        std::collections::hash_map::Entry::Vacant(v) => {
+                            let existing_blob: Option<Vec<u8>> = tx
+                                .query_row(
+                                    "SELECT bitmap_blob FROM message_facets
+                                     WHERE account_id = ?1 AND chat_id = ?2 AND facet_key = ?3",
+                                    params![account_id, cid, key],
+                                    |r| r.get(0),
+                                )
+                                .optional()
+                                .map_err(map_sql_err)?;
+                            let loaded = match existing_blob {
+                                Some(b) => {
+                                    let baad = format_aad(
+                                        "facet_bitmap",
+                                        account_id,
+                                        &format!("{cid}:{key}"),
+                                    );
+                                    let bp = keys.open(&b, &baad)?;
+                                    deserialize_bitmap(&bp)?
+                                }
+                                None => RoaringBitmap::new(),
+                            };
+                            v.insert(loaded)
+                        }
+                    };
+                    if bm.insert(u) {
+                        dirty_chats.insert(cid, ());
+                    }
+                }
+            }
+            for fact in &extracted.facts {
+                let norm_aad = format_aad("fact_norm", account_id, &format!("{cid}:{msg_id}:{}", fact.kind));
+                let disp_aad = format_aad("fact_disp", account_id, &format!("{cid}:{msg_id}:{}", fact.kind));
+                let norm_sealed = keys.seal(&fact.norm_blob, &norm_aad)?;
+                let disp_sealed = keys.seal(fact.norm_display.as_bytes(), &disp_aad)?;
+                tx.execute(
+                    "INSERT INTO message_fact_rows(account_id, chat_id, msg_id, kind, norm_version, norm_blob, norm_display_blob, created_at)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+                    params![
+                        account_id,
+                        cid,
+                        msg_id,
+                        i64::from(fact.kind),
+                        i64::from(fact.norm_version),
+                        norm_sealed,
+                        disp_sealed,
+                        sent_micros,
+                    ],
+                )
+                .map_err(map_sql_err)?;
+            }
+        }
+
+        for cid in dirty_chats.keys() {
+            for &(_, key) in ALL_FACETS {
+                if let Some(bm) = bitmaps_by_chat.get(&(*cid, key)) {
+                    let raw = serialize_bitmap(bm)?;
+                    let aad = format_aad("facet_bitmap", account_id, &format!("{cid}:{key}"));
+                    let sealed = keys.seal(&raw, &aad)?;
+                    tx.execute(
+                        "INSERT OR REPLACE INTO message_facets(account_id, chat_id, facet_key, bitmap_blob, updated_at)
+                         VALUES (?1, ?2, ?3, ?4, ?5)",
+                        params![account_id, cid, key, sealed, now_ms],
+                    )
+                    .map_err(map_sql_err)?;
+                }
+            }
+        }
+
+        tx.commit().map_err(map_sql_err)?;
+        Ok(processed)
     }
 
     pub fn get_draft(
@@ -1209,6 +1736,16 @@ impl NativeSqliteStore {
         )
         .map_err(map_sql_err)?;
         tx.execute(
+            "DELETE FROM message_fact_rows WHERE account_id = ?1 AND chat_id = ?2",
+            params![account_id, chat_id],
+        )
+        .map_err(map_sql_err)?;
+        tx.execute(
+            "DELETE FROM message_facets WHERE account_id = ?1 AND chat_id = ?2",
+            params![account_id, chat_id],
+        )
+        .map_err(map_sql_err)?;
+        tx.execute(
             "DELETE FROM messages WHERE account_id = ?1 AND chat_id = ?2",
             params![account_id, chat_id],
         )
@@ -1275,6 +1812,8 @@ impl NativeSqliteStore {
             .map_err(map_sql_err)?;
         for sql in [
             "DELETE FROM message_search_tokens WHERE account_id = ?1",
+            "DELETE FROM message_fact_rows WHERE account_id = ?1",
+            "DELETE FROM message_facets WHERE account_id = ?1",
             "DELETE FROM messages WHERE account_id = ?1",
             "DELETE FROM chat_state WHERE account_id = ?1",
             "DELETE FROM chats WHERE account_id = ?1",

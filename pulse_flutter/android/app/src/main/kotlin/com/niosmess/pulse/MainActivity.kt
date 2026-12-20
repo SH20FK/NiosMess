@@ -33,6 +33,7 @@ import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterFragmentActivity() {
     private var bluetoothMesh: BluetoothMeshPlugin? = null
+    private var directBridge: DirectBridgePlugin? = null
     private var displayListener: DisplayManager.DisplayListener? = null
     private var systemMethodChannel: MethodChannel? = null
     private var screenCaptureCallback: Any? = null
@@ -41,6 +42,7 @@ class MainActivity : FlutterFragmentActivity() {
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         bluetoothMesh?.onPermissionsResult(requestCode)
+        directBridge?.onPermissionsResult(requestCode)
     }
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
@@ -49,6 +51,7 @@ class MainActivity : FlutterFragmentActivity() {
     override fun onDestroy() {
         unregisterDisplayListener()
         bluetoothMesh?.dispose(); bluetoothMesh = null
+        directBridge?.dispose(); directBridge = null
         super.onDestroy()
     }
     private val SECURITY_CHANNEL = "com.niosmess.pulse/security"
@@ -92,6 +95,7 @@ class MainActivity : FlutterFragmentActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         bluetoothMesh = BluetoothMeshPlugin(this, flutterEngine.dartExecutor.binaryMessenger)
+        directBridge = DirectBridgePlugin(this, flutterEngine.dartExecutor.binaryMessenger)
 
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, SECURITY_CHANNEL).setMethodCallHandler { call, result ->
             when (call.method) {

@@ -25,6 +25,10 @@ import 'services/live_location_service_test.dart' as live_location;
 import 'widgets/chat_extras_test.dart' as chat_extras;
 import 'widgets/file_request_menu_test.dart' as file_request;
 import 'widgets/m3_file_save_desktop_test.dart' as m3_file_save_desktop;
+import 'widgets/sanitized_meta_chip_test.dart' as sanitized_meta_chip;
+import 'providers/direct_bridge_provider_test.dart' as direct_bridge_provider;
+import 'widgets/direct_bridge_badge_test.dart' as direct_bridge_badge;
+import 'widgets/chat_search_facets_bar_test.dart' as chat_search_facets_bar;
 import 'widgets/media_local_path_security_test.dart'
     as media_local_path_security;
 import 'widgets/custom_emoji_forms_test.dart' as audit_emoji_forms;
@@ -643,6 +647,10 @@ void main() {
 
     group('push_body_localization', push_body_localization.main);
     group('direct_chat_selection', unit_direct_chat_selection.main);
+    group('sanitized_meta_chip', sanitized_meta_chip.main);
+    group('direct_bridge_provider', direct_bridge_provider.main);
+    group('direct_bridge_badge', direct_bridge_badge.main);
+    group('chat_search_facets_bar', chat_search_facets_bar.main);
     group('nios_core_net', nios_core_net.main);
     group('nios_core_e2ee', nios_core_e2ee.main);
     group('high_refresh_rate', high_refresh_rate.main);

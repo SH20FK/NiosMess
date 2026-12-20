@@ -9,6 +9,7 @@ import 'package:pulse_flutter/features/settings/domain/setting_id.dart';
 import 'package:pulse_flutter/features/settings/domain/settings_control.dart';
 import 'package:pulse_flutter/features/settings/presentation/settings_row.dart';
 import 'package:pulse_flutter/providers/auth_provider.dart';
+import 'package:pulse_flutter/providers/privacy_hygiene_provider.dart';
 import 'package:pulse_flutter/providers/privacy_provider.dart';
 import 'package:pulse_flutter/providers/settings_navigation_provider.dart';
 import 'package:pulse_flutter/providers/ui_settings_provider.dart';
@@ -218,6 +219,22 @@ class SettingsPrivacyScreen extends ConsumerWidget {
                   : l.privacyBlockedCount(privacy.blockedUsers.length),
               control: const NavigationControl(),
               onTap: () => _openBlockedUsers(context),
+            ),
+            SettingsRow(
+              anchor: 'privacy.senderLinkPreview',
+              leading: Icon(Icons.link_off_rounded, color: scheme.primary),
+              title: l.privacySenderLinkPreviewTitle,
+              subtitle: l.privacySenderLinkPreviewSubtitle,
+              control: ToggleControl(
+                value: ref.watch(
+                  privacyHygieneProvider.select(
+                    (PrivacyHygieneState s) => s.senderLinkPreviewEnabled,
+                  ),
+                ),
+                onChanged: ref
+                    .read(privacyHygieneProvider.notifier)
+                    .setSenderLinkPreviewEnabled,
+              ),
             ),
           ],
         ),

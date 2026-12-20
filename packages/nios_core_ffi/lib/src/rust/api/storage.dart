@@ -8,7 +8,7 @@ import 'core.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 // These functions are ignored because they are not marked as `pub`: `map_storage_err`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`
 
 Future<ApiStorageStats> storageOpen({
   required String dbPath,
@@ -253,6 +253,48 @@ Future<List<ApiSearchHit>> storageSearchMessages({
   expectedAccountGen: expectedAccountGen,
 );
 
+Future<ApiFacetCounts> storageGetFacetCounts({
+  required PlatformInt64 accountId,
+  required PlatformInt64 chatId,
+  PlatformInt64? expectedAccountGen,
+}) => RustLib.instance.api.crateApiStorageStorageGetFacetCounts(
+  accountId: accountId,
+  chatId: chatId,
+  expectedAccountGen: expectedAccountGen,
+);
+
+Future<List<ApiFacetHit>> storageQueryFacets({
+  required PlatformInt64 accountId,
+  required PlatformInt64 chatId,
+  required int filterMask,
+  PlatformInt64? cursorMsgId,
+  required int limit,
+  required PlatformInt64 nowMs,
+  PlatformInt64? expectedAccountGen,
+}) => RustLib.instance.api.crateApiStorageStorageQueryFacets(
+  accountId: accountId,
+  chatId: chatId,
+  filterMask: filterMask,
+  cursorMsgId: cursorMsgId,
+  limit: limit,
+  nowMs: nowMs,
+  expectedAccountGen: expectedAccountGen,
+);
+
+Future<int> storageBackfillFacetsStep({
+  required PlatformInt64 accountId,
+  PlatformInt64? chatIdFilter,
+  required int maxBatch,
+  required PlatformInt64 nowMs,
+  PlatformInt64? expectedAccountGen,
+}) => RustLib.instance.api.crateApiStorageStorageBackfillFacetsStep(
+  accountId: accountId,
+  chatIdFilter: chatIdFilter,
+  maxBatch: maxBatch,
+  nowMs: nowMs,
+  expectedAccountGen: expectedAccountGen,
+);
+
 String storageOrderKey({
   required PlatformInt64 accountId,
   required PlatformInt64 chatId,
@@ -404,6 +446,84 @@ class ApiDraftEntry {
           chatId == other.chatId &&
           text == other.text &&
           updatedMs == other.updatedMs;
+}
+
+class ApiFacetCounts {
+  final int linkCount;
+  final int amountCount;
+  final int dateCount;
+  final int totalIndexed;
+
+  const ApiFacetCounts({
+    required this.linkCount,
+    required this.amountCount,
+    required this.dateCount,
+    required this.totalIndexed,
+  });
+
+  @override
+  int get hashCode =>
+      linkCount.hashCode ^
+      amountCount.hashCode ^
+      dateCount.hashCode ^
+      totalIndexed.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ApiFacetCounts &&
+          runtimeType == other.runtimeType &&
+          linkCount == other.linkCount &&
+          amountCount == other.amountCount &&
+          dateCount == other.dateCount &&
+          totalIndexed == other.totalIndexed;
+}
+
+class ApiFacetHit {
+  final PlatformInt64 chatId;
+  final PlatformInt64 msgId;
+  final PlatformInt64 sentMicros;
+  final int facetMask;
+  final int factKind;
+  final int normVersion;
+  final String normDisplay;
+  final String payloadJson;
+
+  const ApiFacetHit({
+    required this.chatId,
+    required this.msgId,
+    required this.sentMicros,
+    required this.facetMask,
+    required this.factKind,
+    required this.normVersion,
+    required this.normDisplay,
+    required this.payloadJson,
+  });
+
+  @override
+  int get hashCode =>
+      chatId.hashCode ^
+      msgId.hashCode ^
+      sentMicros.hashCode ^
+      facetMask.hashCode ^
+      factKind.hashCode ^
+      normVersion.hashCode ^
+      normDisplay.hashCode ^
+      payloadJson.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ApiFacetHit &&
+          runtimeType == other.runtimeType &&
+          chatId == other.chatId &&
+          msgId == other.msgId &&
+          sentMicros == other.sentMicros &&
+          facetMask == other.facetMask &&
+          factKind == other.factKind &&
+          normVersion == other.normVersion &&
+          normDisplay == other.normDisplay &&
+          payloadJson == other.payloadJson;
 }
 
 class ApiHistoryPage {

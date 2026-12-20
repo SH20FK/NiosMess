@@ -1,3 +1,5 @@
+pub mod url_cleaner;
+
 use pulldown_cmark::{Event, Options, Parser, Tag, TagEnd};
 
 /// Normalizes runs of Unicode whitespace into single ASCII spaces and trims ends.

@@ -49,6 +49,7 @@ import 'package:pulse_flutter/providers/live_location_provider.dart';
 import 'package:pulse_flutter/providers/auth_provider.dart';
 import 'package:pulse_flutter/providers/ui_settings_provider.dart';
 import 'package:pulse_flutter/providers/backend_chat_provider.dart';
+import 'package:pulse_flutter/providers/chat_facets_provider.dart';
 import 'package:pulse_flutter/providers/desktop_chat_provider.dart';
 import 'package:pulse_flutter/providers/upload_queue_provider.dart';
 import 'package:pulse_flutter/providers/typing_provider.dart';
@@ -102,6 +103,10 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen>
   late final ChatAiRewriteController _aiRewrite;
 
   late final ChatScreenLifecycle _lifecycle;
+
+  bool _searchOpen = false;
+  int? _activeHighlightMessageId;
+  bool _facetsBackfilled = false;
 
   int? get _chatId => int.tryParse(widget.chatId);
 
@@ -801,11 +806,38 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen>
       }
     });
 
-    final (String? chatType, String chatName, bool isSecretChat) = ref.watch(
-      chatByIdProvider(
-        chatId,
-      ).select((c) => (c?.chatType, c?.name ?? '', c?.isSecret == true)),
+    final (
+      String? chatType,
+      String chatName,
+      bool isSecretChat,
+      bool isSavedChat,
+    ) = ref.watch(
+      chatByIdProvider(chatId).select(
+        (c) => (c?.chatType, c?.name ?? '', c?.isSecret == true, c?.isSaved == true),
+      ),
     );
+
+    if (!_facetsBackfilled) {
+      _facetsBackfilled = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        final int accountId = ref.read(authProvider).profile?.id ?? 0;
+        final List<ApiMessage> loaded =
+            ref.read(chatMessagesProvider(chatId)).value ?? const <ApiMessage>[];
+        unawaited(
+          ref.read(chatFacetsProvider(chatId).notifier).loadFromStorage(
+                accountId: accountId,
+                fallbackMessages: loaded.map(
+                  (ApiMessage m) => (
+                    id: m.id,
+                    text: m.content,
+                    sentAt: m.sentAt,
+                  ),
+                ),
+              ),
+        );
+      });
+    }
 
     final bool isSecret = isSecretChat || _isSecret;
     ref.listen<AsyncValue<Map<int, String>>>(liveDraftMapProvider, (
@@ -835,9 +867,11 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen>
     final Widget content = ChatDetailBody(
       chatId: chatId,
       isSecret: isSecret,
+      isSaved: isSavedChat,
+      searchOpen: _searchOpen,
       isDesktopSplit: widget.isDesktopSplit,
       canRoutePop: canRoutePop,
-      highlightMessageId: widget.highlightMessageId,
+      highlightMessageId: _activeHighlightMessageId ?? widget.highlightMessageId,
       interactionEnabled: _editingMessageId == null && !_isAiProcessing,
       scheme: scheme,
       inputController: _inputController,
@@ -862,6 +896,79 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen>
       onSecurityTap: _showE2eeVerification,
       onShowAi: _showAiBottomSheet,
       onCancelAi: _cancelAiProcessing,
+      onToggleSearch: () {
+        setState(() => _searchOpen = !_searchOpen);
+        if (_searchOpen) {
+          final int accountId = ref.read(authProvider).profile?.id ?? 0;
+          final List<ApiMessage> loaded =
+              ref.read(chatMessagesProvider(chatId)).value ?? const <ApiMessage>[];
+          unawaited(
+            ref.read(chatFacetsProvider(chatId).notifier).loadFromStorage(
+                  accountId: accountId,
+                  fallbackMessages: loaded.map(
+                    (ApiMessage m) => (
+                      id: m.id,
+                      text: m.content,
+                      sentAt: m.sentAt,
+                    ),
+                  ),
+                ),
+          );
+        }
+      },
+      onSearchQueryChanged: (String query) {
+        final notifier = ref.read(chatFacetsProvider(chatId).notifier);
+        notifier.setQuery(query);
+        final int accountId = ref.read(authProvider).profile?.id ?? 0;
+        final List<ApiMessage> loaded =
+            ref.read(chatMessagesProvider(chatId)).value ?? const <ApiMessage>[];
+        unawaited(
+          notifier.runQuery(
+            accountId: accountId,
+            fallbackMessages: loaded.map(
+              (ApiMessage m) => (id: m.id, text: m.content, sentAt: m.sentAt),
+            ),
+          ),
+        );
+      },
+      onSearchFacetToggled: (int bit) {
+        final notifier = ref.read(chatFacetsProvider(chatId).notifier);
+        notifier.toggleFacet(bit);
+        final int accountId = ref.read(authProvider).profile?.id ?? 0;
+        final List<ApiMessage> loaded =
+            ref.read(chatMessagesProvider(chatId)).value ?? const <ApiMessage>[];
+        unawaited(
+          notifier.runQuery(
+            accountId: accountId,
+            fallbackMessages: loaded.map(
+              (ApiMessage m) => (id: m.id, text: m.content, sentAt: m.sentAt),
+            ),
+          ),
+        );
+      },
+      onSelectSearchResult: (int msgId) {
+        setState(() {
+          _activeHighlightMessageId = msgId;
+          _searchOpen = false;
+        });
+      },
+      onPasteFromDevice: () async {
+        final ClipboardData? data = await Clipboard.getData(Clipboard.kTextPlain);
+        final String text = data?.text ?? '';
+        if (!mounted || !context.mounted) return;
+        if (text.isEmpty) {
+          AppToast.showInfo(context, context.l10n.directBridgeClipboardEmpty);
+          return;
+        }
+        if (text.codeUnits.length > 256 * 1024) {
+          AppToast.showError(context, context.l10n.directBridgeClipboardTooLarge);
+          return;
+        }
+        _inputController.text = text;
+        _inputController.selection = TextSelection.fromPosition(
+          TextPosition(offset: text.length),
+        );
+      },
     );
 
     if (scheme == baseScheme) {

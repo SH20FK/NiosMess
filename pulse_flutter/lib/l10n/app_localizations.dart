@@ -8529,6 +8529,44 @@ abstract class AppLocalizations {
   String get supportTicketClosedBanner;
   String get supportReplyHint;
   String get inboxBackToAttachments;
+  // Feature #14: Privacy Hygiene Pipeline
+  String get sanitizedBadgeShort;
+  String get sanitizedBadgeClean;
+  String get sanitizedPdfSignedBadge;
+  String get sanitizedKeepOriginal;
+  String get sanitizedKeepOriginalActive;
+  String get sanitizedSheetTitle;
+  String get sanitizedSheetSignedDesc;
+  String get sanitizedSheetKeepSignature;
+  String get sanitizedSheetRemovedLabel;
+  String get sanitizedTagGps;
+  String get sanitizedTagCamera;
+  String get sanitizedTagTimestamp;
+  String get sanitizedTagXmp;
+  String get sanitizedTagPdfInfo;
+  String get sanitizedKeptOriginalToast;
+  String get sanitizedRestoredToast;
+  String get privacySenderLinkPreviewTitle;
+  String get privacySenderLinkPreviewSubtitle;
+  // Feature #05: Direct Bridge (P2P / LAN)
+  String get directBridgeRouteLan;
+  String get directBridgeRouteDirect;
+  String get directBridgeRouteRelay;
+  String get directBridgeRouteWebCloud;
+  String get directBridgeFallbackLanUnavailable;
+  String get directBridgePasteFromDevice;
+  String get directBridgeCancel;
+  String get directBridgePermissionDenied;
+  String get directBridgeFirewallHint;
+  String get directBridgeClipboardEmpty;
+  String get directBridgeClipboardTooLarge;
+  // Feature #07: Local Search Facets
+  String get searchFacetLinks;
+  String get searchFacetAmounts;
+  String get searchFacetDates;
+  String get searchFacetEmpty;
+  String get searchFacetError;
+  String get searchFacetHint;
 }
 
 class _AppLocalizationsDelegate

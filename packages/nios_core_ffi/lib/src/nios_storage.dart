@@ -541,6 +541,55 @@ class NiosStorage {
     return hits.map(NiosSearchHit._fromApi).toList(growable: false);
   }
 
+  static Future<NiosFacetCounts> getFacetCounts({
+    required int accountId,
+    required int chatId,
+    int? expectedAccountGen,
+  }) async {
+    final api = await rust_storage.storageGetFacetCounts(
+      accountId: _i64(accountId),
+      chatId: _i64(chatId),
+      expectedAccountGen: _i64OrNull(expectedAccountGen),
+    );
+    return NiosFacetCounts._fromApi(api);
+  }
+
+  static Future<List<NiosFacetHit>> queryFacets({
+    required int accountId,
+    required int chatId,
+    required int filterMask,
+    int? cursorMsgId,
+    int limit = 50,
+    int? nowMs,
+    int? expectedAccountGen,
+  }) async {
+    final hits = await rust_storage.storageQueryFacets(
+      accountId: _i64(accountId),
+      chatId: _i64(chatId),
+      filterMask: filterMask,
+      cursorMsgId: _i64OrNull(cursorMsgId),
+      limit: limit,
+      nowMs: _i64(nowMs ?? DateTime.now().toUtc().millisecondsSinceEpoch),
+      expectedAccountGen: _i64OrNull(expectedAccountGen),
+    );
+    return hits.map(NiosFacetHit._fromApi).toList(growable: false);
+  }
+
+  static Future<int> backfillFacetsStep({
+    required int accountId,
+    int? chatIdFilter,
+    int maxBatch = 64,
+    int? nowMs,
+    int? expectedAccountGen,
+  }) =>
+      rust_storage.storageBackfillFacetsStep(
+        accountId: _i64(accountId),
+        chatIdFilter: _i64OrNull(chatIdFilter),
+        maxBatch: maxBatch,
+        nowMs: _i64(nowMs ?? DateTime.now().toUtc().millisecondsSinceEpoch),
+        expectedAccountGen: _i64OrNull(expectedAccountGen),
+      );
+
   static String orderKey({
     required int accountId,
     required int chatId,
@@ -623,4 +672,69 @@ class NiosStorage {
 
   static Future<void> clearLegacyMessagesCache() =>
       rust_storage.storageClearLegacyMessagesCache();
+}
+
+/// Bitmask constants matching `crates/nios_core/src/storage/fact_extractor.rs`.
+abstract final class NiosFacetMask {
+  static const int date = 1 << 0;
+  static const int amount = 1 << 1;
+  static const int link = 1 << 2;
+}
+
+final class NiosFacetCounts {
+  const NiosFacetCounts({
+    required this.linkCount,
+    required this.amountCount,
+    required this.dateCount,
+    required this.totalIndexed,
+  });
+
+  factory NiosFacetCounts._fromApi(rust_storage.ApiFacetCounts api) {
+    return NiosFacetCounts(
+      linkCount: api.linkCount,
+      amountCount: api.amountCount,
+      dateCount: api.dateCount,
+      totalIndexed: api.totalIndexed,
+    );
+  }
+
+  final int linkCount;
+  final int amountCount;
+  final int dateCount;
+  final int totalIndexed;
+}
+
+final class NiosFacetHit {
+  const NiosFacetHit({
+    required this.chatId,
+    required this.msgId,
+    required this.sentMicros,
+    required this.facetMask,
+    required this.factKind,
+    required this.normVersion,
+    required this.normDisplay,
+    required this.payloadJson,
+  });
+
+  factory NiosFacetHit._fromApi(rust_storage.ApiFacetHit api) {
+    return NiosFacetHit(
+      chatId: api.chatId.toInt(),
+      msgId: api.msgId.toInt(),
+      sentMicros: api.sentMicros.toInt(),
+      facetMask: api.facetMask,
+      factKind: api.factKind,
+      normVersion: api.normVersion,
+      normDisplay: api.normDisplay,
+      payloadJson: api.payloadJson,
+    );
+  }
+
+  final int chatId;
+  final int msgId;
+  final int sentMicros;
+  final int facetMask;
+  final int factKind;
+  final int normVersion;
+  final String normDisplay;
+  final String payloadJson;
 }

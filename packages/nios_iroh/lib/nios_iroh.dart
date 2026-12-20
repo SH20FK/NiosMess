@@ -7,3 +7,4 @@ export 'src/identity.dart';
 export 'src/transport.dart';
 export 'src/rendezvous.dart';
 export 'src/mesh_router.dart';
+export 'src/direct_bridge_transport.dart';

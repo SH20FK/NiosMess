@@ -11,6 +11,7 @@ import 'package:pulse_flutter/core/utils/app_toast.dart';
 import 'package:pulse_flutter/models/api/chat_summary_model.dart';
 import 'package:pulse_flutter/models/api/message_model.dart';
 import 'package:pulse_flutter/providers/backend_chat_provider.dart';
+import 'package:pulse_flutter/providers/chat_facets_provider.dart';
 import 'package:pulse_flutter/providers/privacy_provider.dart';
 import 'package:pulse_flutter/screens/calls/outgoing_call_screen.dart';
 import 'package:pulse_flutter/screens/chat_detail/chat_attachment_controller.dart';
@@ -29,9 +30,11 @@ import 'package:pulse_flutter/widgets/chat/browser_image_paste_target.dart';
 import 'package:pulse_flutter/widgets/chat/chat_file_drop_target.dart';
 import 'package:pulse_flutter/widgets/chat/chat_overlay_layer.dart';
 import 'package:pulse_flutter/widgets/chat/chat_scroll_coordinator.dart';
+import 'package:pulse_flutter/widgets/chat/chat_search_facets_bar.dart';
 import 'package:pulse_flutter/widgets/chat/chat_viewport.dart';
 import 'package:pulse_flutter/widgets/chat/desktop_drag_drop_area.dart';
 import 'package:pulse_flutter/widgets/chat/encrypted_draft_conflict_notice.dart';
+import 'package:pulse_flutter/widgets/direct_bridge_header_bar.dart';
 
 /// The screen's `build` body, split out of the `State`.
 ///
@@ -72,10 +75,19 @@ class ChatDetailBody extends ConsumerWidget {
     required this.onSecurityTap,
     required this.onShowAi,
     required this.onCancelAi,
+    this.isSaved = false,
+    this.searchOpen = false,
+    this.onToggleSearch,
+    this.onSearchQueryChanged,
+    this.onSearchFacetToggled,
+    this.onSelectSearchResult,
+    this.onPasteFromDevice,
   });
 
   final int chatId;
   final bool isSecret;
+  final bool isSaved;
+  final bool searchOpen;
   final bool isDesktopSplit;
 
   /// Whether the route can pop right now (read by Esc and [PopScope]).
@@ -107,6 +119,11 @@ class ChatDetailBody extends ConsumerWidget {
   final VoidCallback onSecurityTap;
   final void Function(BuildContext context) onShowAi;
   final VoidCallback onCancelAi;
+  final VoidCallback? onToggleSearch;
+  final ValueChanged<String>? onSearchQueryChanged;
+  final ValueChanged<int>? onSearchFacetToggled;
+  final ValueChanged<int>? onSelectSearchResult;
+  final VoidCallback? onPasteFromDevice;
 
   /// Date chip between message groups; a message-list concern, kept beside
   /// the tree that hands it to [ChatMessagesScope].
@@ -305,6 +322,7 @@ class ChatDetailBody extends ConsumerWidget {
                 onVoiceCall: () => _startCall(context, ref, isVideo: false),
                 onVideoCall: () => _startCall(context, ref, isVideo: true),
                 onSecurityTap: onSecurityTap,
+                onSearchTap: onToggleSearch,
               ),
               body: DesktopDragDropArea(
                 onFilesDropped: attachments.uploadDesktopFiles,
@@ -312,6 +330,19 @@ class ChatDetailBody extends ConsumerWidget {
                   topBanner: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: <Widget>[
+                      if (isSaved)
+                        DirectBridgeHeaderBar(
+                          onPasteFromDevice: onPasteFromDevice,
+                        ),
+                      if (searchOpen)
+                        ChatSearchFacetsBar(
+                          state: ref.watch(chatFacetsProvider(chatId)),
+                          onQueryChanged:
+                              onSearchQueryChanged ?? (String _) {},
+                          onToggleFacet: onSearchFacetToggled ?? (int _) {},
+                          onSelectResult: onSelectSearchResult ?? (int _) {},
+                          onClose: onToggleSearch ?? () {},
+                        ),
                       if (showGroupCall) ActiveGroupCallBanner(chatId: chatId),
                       ChatTopBannerLayer(
                         chatId: chatId,

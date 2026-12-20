@@ -38,6 +38,9 @@ export 'src/nios_storage.dart'
         NiosCacheKind,
         NiosChatRowInput,
         NiosDraftEntry,
+        NiosFacetCounts,
+        NiosFacetHit,
+        NiosFacetMask,
         NiosHistoryPage,
         NiosKvEntry,
         NiosMessageRecordInput,
@@ -47,5 +50,18 @@ export 'src/nios_storage.dart'
         NiosStorage,
         NiosStorageStats,
         NiosWindowBounds;
+export 'src/nios_sanitize.dart'
+    show
+        NiosCleanTextUrlsResult,
+        NiosCleanUrlResult,
+        NiosSanitize,
+        NiosSanitizeReport,
+        NiosSanitizeResult;
+export 'src/nios_direct_bridge.dart'
+    show
+        NiosBridgeProgressEvent,
+        NiosBridgeRouteDecision,
+        NiosBridgeTicket,
+        NiosDirectBridge;
 export 'src/rust/api/core.dart'
     show CoreRuntimeInfo, NiosCoreError, NiosCoreErrorCode;

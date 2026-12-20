@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:pulse_flutter/core/localization/l10n.dart';
 import 'package:pulse_flutter/core/theme/app_colors.dart';
+import 'package:pulse_flutter/core/theme/app_symbols.dart';
 import 'package:pulse_flutter/core/theme/expressive_tokens.dart';
 import 'package:pulse_flutter/core/utils/haptic_service.dart';
 import 'package:pulse_flutter/models/api/status_emoji_model.dart';
@@ -36,6 +37,7 @@ class ChatDetailAppBar extends StatelessWidget implements PreferredSizeWidget {
     this.onVideoCall,
     this.onSecurityTap,
     this.onAutoDeleteTap,
+    this.onSearchTap,
     this.isSaved = false,
   });
 
@@ -60,6 +62,7 @@ class ChatDetailAppBar extends StatelessWidget implements PreferredSizeWidget {
   final VoidCallback? onVideoCall;
   final VoidCallback? onSecurityTap;
   final VoidCallback? onAutoDeleteTap;
+  final VoidCallback? onSearchTap;
   final bool isSaved;
 
   bool get _showCallButtons =>
@@ -294,6 +297,15 @@ class ChatDetailAppBar extends StatelessWidget implements PreferredSizeWidget {
         ),
       ),
       actions: <Widget>[
+        if (onSearchTap != null)
+          IconButton(
+            onPressed: () {
+              HapticService.tap();
+              onSearchTap!();
+            },
+            icon: Icon(AppSymbols.search, size: 22, color: scheme.onSurface),
+            tooltip: context.l10n.chatSearchInChat,
+          ),
         if (isSecret)
           Padding(
             padding: const EdgeInsets.only(right: 8),

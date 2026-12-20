@@ -5,8 +5,10 @@
 
 import 'api/core.dart';
 import 'api/daemon.dart';
+import 'api/direct_bridge.dart';
 import 'api/e2ee.dart';
 import 'api/net.dart';
+import 'api/sanitize_api.dart';
 import 'api/storage.dart';
 import 'dart:async';
 import 'dart:convert';
@@ -26,6 +28,10 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   AnyhowException dco_decode_AnyhowException(dynamic raw);
 
   @protected
+  RustStreamSink<ApiBridgeProgressEvent>
+  dco_decode_StreamSink_api_bridge_progress_event_Sse(dynamic raw);
+
+  @protected
   RustStreamSink<ApiWsEvent> dco_decode_StreamSink_api_ws_event_Sse(
     dynamic raw,
   );
@@ -34,10 +40,25 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   String dco_decode_String(dynamic raw);
 
   @protected
+  ApiBridgeProgressEvent dco_decode_api_bridge_progress_event(dynamic raw);
+
+  @protected
+  ApiBridgeRouteDecision dco_decode_api_bridge_route_decision(dynamic raw);
+
+  @protected
+  ApiBridgeTicket dco_decode_api_bridge_ticket(dynamic raw);
+
+  @protected
   ApiCacheKind dco_decode_api_cache_kind(dynamic raw);
 
   @protected
   ApiChatRowInput dco_decode_api_chat_row_input(dynamic raw);
+
+  @protected
+  ApiCleanTextUrlsResult dco_decode_api_clean_text_urls_result(dynamic raw);
+
+  @protected
+  ApiCleanUrlResult dco_decode_api_clean_url_result(dynamic raw);
 
   @protected
   ApiDaemonError dco_decode_api_daemon_error(dynamic raw);
@@ -73,6 +94,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ApiE2eeErrorCode dco_decode_api_e_2_ee_error_code(dynamic raw);
+
+  @protected
+  ApiFacetCounts dco_decode_api_facet_counts(dynamic raw);
+
+  @protected
+  ApiFacetHit dco_decode_api_facet_hit(dynamic raw);
 
   @protected
   ApiFencedOrdinaryDecryptItem dco_decode_api_fenced_ordinary_decrypt_item(
@@ -118,6 +145,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   ApiOrdinarySecretKeys dco_decode_api_ordinary_secret_keys(dynamic raw);
 
   @protected
+  ApiSanitizedOutput dco_decode_api_sanitized_output(dynamic raw);
+
+  @protected
+  ApiSanitizedReport dco_decode_api_sanitized_report(dynamic raw);
+
+  @protected
   ApiScrollAnchor dco_decode_api_scroll_anchor(dynamic raw);
 
   @protected
@@ -145,6 +178,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   bool dco_decode_bool(dynamic raw);
 
   @protected
+  ApiBridgeTicket dco_decode_box_autoadd_api_bridge_ticket(dynamic raw);
+
+  @protected
   ApiMessageRow dco_decode_box_autoadd_api_message_row(dynamic raw);
 
   @protected
@@ -165,6 +201,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   PlatformInt64 dco_decode_box_autoadd_i_64(dynamic raw);
+
+  @protected
+  int dco_decode_box_autoadd_u_16(dynamic raw);
 
   @protected
   int dco_decode_box_autoadd_u_32(dynamic raw);
@@ -195,6 +234,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<ApiDraftEntry> dco_decode_list_api_draft_entry(dynamic raw);
+
+  @protected
+  List<ApiFacetHit> dco_decode_list_api_facet_hit(dynamic raw);
 
   @protected
   List<ApiFencedOrdinaryDecryptItem>
@@ -257,6 +299,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PlatformInt64? dco_decode_opt_box_autoadd_i_64(dynamic raw);
 
   @protected
+  int? dco_decode_opt_box_autoadd_u_16(dynamic raw);
+
+  @protected
   int? dco_decode_opt_box_autoadd_u_32(dynamic raw);
 
   @protected
@@ -281,6 +326,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   AnyhowException sse_decode_AnyhowException(SseDeserializer deserializer);
 
   @protected
+  RustStreamSink<ApiBridgeProgressEvent>
+  sse_decode_StreamSink_api_bridge_progress_event_Sse(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   RustStreamSink<ApiWsEvent> sse_decode_StreamSink_api_ws_event_Sse(
     SseDeserializer deserializer,
   );
@@ -289,10 +340,33 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   String sse_decode_String(SseDeserializer deserializer);
 
   @protected
+  ApiBridgeProgressEvent sse_decode_api_bridge_progress_event(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ApiBridgeRouteDecision sse_decode_api_bridge_route_decision(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ApiBridgeTicket sse_decode_api_bridge_ticket(SseDeserializer deserializer);
+
+  @protected
   ApiCacheKind sse_decode_api_cache_kind(SseDeserializer deserializer);
 
   @protected
   ApiChatRowInput sse_decode_api_chat_row_input(SseDeserializer deserializer);
+
+  @protected
+  ApiCleanTextUrlsResult sse_decode_api_clean_text_urls_result(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ApiCleanUrlResult sse_decode_api_clean_url_result(
+    SseDeserializer deserializer,
+  );
 
   @protected
   ApiDaemonError sse_decode_api_daemon_error(SseDeserializer deserializer);
@@ -338,6 +412,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   ApiE2eeErrorCode sse_decode_api_e_2_ee_error_code(
     SseDeserializer deserializer,
   );
+
+  @protected
+  ApiFacetCounts sse_decode_api_facet_counts(SseDeserializer deserializer);
+
+  @protected
+  ApiFacetHit sse_decode_api_facet_hit(SseDeserializer deserializer);
 
   @protected
   ApiFencedOrdinaryDecryptItem sse_decode_api_fenced_ordinary_decrypt_item(
@@ -395,6 +475,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  ApiSanitizedOutput sse_decode_api_sanitized_output(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ApiSanitizedReport sse_decode_api_sanitized_report(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   ApiScrollAnchor sse_decode_api_scroll_anchor(SseDeserializer deserializer);
 
   @protected
@@ -426,6 +516,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   bool sse_decode_bool(SseDeserializer deserializer);
 
   @protected
+  ApiBridgeTicket sse_decode_box_autoadd_api_bridge_ticket(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   ApiMessageRow sse_decode_box_autoadd_api_message_row(
     SseDeserializer deserializer,
   );
@@ -452,6 +547,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   PlatformInt64 sse_decode_box_autoadd_i_64(SseDeserializer deserializer);
+
+  @protected
+  int sse_decode_box_autoadd_u_16(SseDeserializer deserializer);
 
   @protected
   int sse_decode_box_autoadd_u_32(SseDeserializer deserializer);
@@ -490,6 +588,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<ApiDraftEntry> sse_decode_list_api_draft_entry(
     SseDeserializer deserializer,
   );
+
+  @protected
+  List<ApiFacetHit> sse_decode_list_api_facet_hit(SseDeserializer deserializer);
 
   @protected
   List<ApiFencedOrdinaryDecryptItem>
@@ -564,6 +665,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PlatformInt64? sse_decode_opt_box_autoadd_i_64(SseDeserializer deserializer);
 
   @protected
+  int? sse_decode_opt_box_autoadd_u_16(SseDeserializer deserializer);
+
+  @protected
   int? sse_decode_opt_box_autoadd_u_32(SseDeserializer deserializer);
 
   @protected
@@ -591,6 +695,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_StreamSink_api_bridge_progress_event_Sse(
+    RustStreamSink<ApiBridgeProgressEvent> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_StreamSink_api_ws_event_Sse(
     RustStreamSink<ApiWsEvent> self,
     SseSerializer serializer,
@@ -600,11 +710,41 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_String(String self, SseSerializer serializer);
 
   @protected
+  void sse_encode_api_bridge_progress_event(
+    ApiBridgeProgressEvent self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_api_bridge_route_decision(
+    ApiBridgeRouteDecision self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_api_bridge_ticket(
+    ApiBridgeTicket self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_api_cache_kind(ApiCacheKind self, SseSerializer serializer);
 
   @protected
   void sse_encode_api_chat_row_input(
     ApiChatRowInput self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_api_clean_text_urls_result(
+    ApiCleanTextUrlsResult self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_api_clean_url_result(
+    ApiCleanUrlResult self,
     SseSerializer serializer,
   );
 
@@ -667,6 +807,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
     ApiE2eeErrorCode self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_api_facet_counts(
+    ApiFacetCounts self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_api_facet_hit(ApiFacetHit self, SseSerializer serializer);
 
   @protected
   void sse_encode_api_fenced_ordinary_decrypt_item(
@@ -738,6 +887,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_api_sanitized_output(
+    ApiSanitizedOutput self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_api_sanitized_report(
+    ApiSanitizedReport self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_api_scroll_anchor(
     ApiScrollAnchor self,
     SseSerializer serializer,
@@ -783,6 +944,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_bool(bool self, SseSerializer serializer);
 
   @protected
+  void sse_encode_box_autoadd_api_bridge_ticket(
+    ApiBridgeTicket self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_api_message_row(
     ApiMessageRow self,
     SseSerializer serializer,
@@ -817,6 +984,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
     PlatformInt64 self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_box_autoadd_u_16(int self, SseSerializer serializer);
 
   @protected
   void sse_encode_box_autoadd_u_32(int self, SseSerializer serializer);
@@ -860,6 +1030,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_api_draft_entry(
     List<ApiDraftEntry> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_api_facet_hit(
+    List<ApiFacetHit> self,
     SseSerializer serializer,
   );
 
@@ -955,6 +1131,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
     PlatformInt64? self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_opt_box_autoadd_u_16(int? self, SseSerializer serializer);
 
   @protected
   void sse_encode_opt_box_autoadd_u_32(int? self, SseSerializer serializer);

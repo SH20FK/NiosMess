@@ -27,6 +27,7 @@ class ChatHeaderScope extends ConsumerWidget implements PreferredSizeWidget {
     required this.onVoiceCall,
     required this.onVideoCall,
     required this.onSecurityTap,
+    this.onSearchTap,
   });
 
   final int chatId;
@@ -36,6 +37,7 @@ class ChatHeaderScope extends ConsumerWidget implements PreferredSizeWidget {
   final VoidCallback? onVoiceCall;
   final VoidCallback? onVideoCall;
   final VoidCallback? onSecurityTap;
+  final VoidCallback? onSearchTap;
 
   @override
   Size get preferredSize => const Size.fromHeight(kToolbarHeight);
@@ -162,6 +164,7 @@ class ChatHeaderScope extends ConsumerWidget implements PreferredSizeWidget {
       onVoiceCall: onVoiceCall,
       onVideoCall: onVideoCall,
       onSecurityTap: onSecurityTap,
+      onSearchTap: onSearchTap,
       onAutoDeleteTap: () {
         AutoDeleteBottomSheet.show(
           context,

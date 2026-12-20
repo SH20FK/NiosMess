@@ -2,6 +2,8 @@
 //! and Web-2 (IndexedDB `rexie` without COOP/COEP + encrypted memory fallback).
 
 pub mod crypto_envelope;
+pub mod fact_extractor;
+pub mod facet_index;
 pub mod memory_store;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod native_sqlite;
@@ -455,6 +457,65 @@ mod imp {
             with_db(|keys, db| {
                 verify_fence(account_id, expected_account_gen, None)?;
                 db.search_messages(keys, account_id, &query, chat_id_filter, limit, now_ms)
+            })
+        })
+        .await
+    }
+
+    pub async fn get_facet_counts(
+        account_id: i64,
+        chat_id: i64,
+        expected_account_gen: Option<u64>,
+    ) -> Result<facet_index::StorageFacetCounts, StorageError> {
+        verify_fence(account_id, expected_account_gen, None)?;
+        hal::run_blocking(move || {
+            with_db(|keys, db| {
+                verify_fence(account_id, expected_account_gen, None)?;
+                db.get_facet_counts(keys, account_id, chat_id)
+            })
+        })
+        .await
+    }
+
+    pub async fn query_facets(
+        account_id: i64,
+        chat_id: i64,
+        filter_mask: u32,
+        cursor_msg_id: Option<i64>,
+        limit: u32,
+        now_ms: i64,
+        expected_account_gen: Option<u64>,
+    ) -> Result<Vec<facet_index::StorageFacetHit>, StorageError> {
+        verify_fence(account_id, expected_account_gen, None)?;
+        hal::run_blocking(move || {
+            with_db(|keys, db| {
+                verify_fence(account_id, expected_account_gen, None)?;
+                db.query_facets(
+                    keys,
+                    account_id,
+                    chat_id,
+                    filter_mask,
+                    cursor_msg_id,
+                    limit,
+                    now_ms,
+                )
+            })
+        })
+        .await
+    }
+
+    pub async fn backfill_facets_step(
+        account_id: i64,
+        chat_id_filter: Option<i64>,
+        max_batch: u32,
+        now_ms: i64,
+        expected_account_gen: Option<u64>,
+    ) -> Result<u32, StorageError> {
+        verify_fence(account_id, expected_account_gen, None)?;
+        hal::run_blocking(move || {
+            with_db(|keys, db| {
+                verify_fence(account_id, expected_account_gen, None)?;
+                db.backfill_facets_step(keys, account_id, chat_id_filter, max_batch, now_ms)
             })
         })
         .await
@@ -1261,6 +1322,68 @@ mod imp {
                 Ok(())
             }
             .await;
+            (state, res)
+        })
+        .await
+    }
+
+    pub async fn get_facet_counts(
+        account_id: i64,
+        chat_id: i64,
+        expected_account_gen: Option<u64>,
+    ) -> Result<facet_index::StorageFacetCounts, StorageError> {
+        verify_fence(account_id, expected_account_gen, None)?;
+        run_serialized(|state| async move {
+            let res = state
+                .store
+                .get_facet_counts(&state.keys, account_id, chat_id)
+                .await;
+            (state, res)
+        })
+        .await
+    }
+
+    pub async fn query_facets(
+        account_id: i64,
+        chat_id: i64,
+        filter_mask: u32,
+        cursor_msg_id: Option<i64>,
+        limit: u32,
+        now_ms: i64,
+        expected_account_gen: Option<u64>,
+    ) -> Result<Vec<facet_index::StorageFacetHit>, StorageError> {
+        verify_fence(account_id, expected_account_gen, None)?;
+        run_serialized(|state| async move {
+            let res = state
+                .store
+                .query_facets(
+                    &state.keys,
+                    account_id,
+                    chat_id,
+                    filter_mask,
+                    cursor_msg_id,
+                    limit,
+                    now_ms,
+                )
+                .await;
+            (state, res)
+        })
+        .await
+    }
+
+    pub async fn backfill_facets_step(
+        account_id: i64,
+        chat_id_filter: Option<i64>,
+        max_batch: u32,
+        now_ms: i64,
+        expected_account_gen: Option<u64>,
+    ) -> Result<u32, StorageError> {
+        verify_fence(account_id, expected_account_gen, None)?;
+        run_serialized(|mut state| async move {
+            let res = state
+                .store
+                .backfill_facets_step(&state.keys, account_id, chat_id_filter, max_batch, now_ms)
+                .await;
             (state, res)
         })
         .await
