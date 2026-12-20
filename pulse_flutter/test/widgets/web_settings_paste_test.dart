@@ -186,6 +186,11 @@ void main() {
       expect(accepted, isEmpty);
       await tester.tap(find.widgetWithText(FilledButton, 'Send'));
       await tester.pump();
+      // Metadata stripping may hop through the native core (real async).
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 300)),
+      );
+      await tester.pump();
       expect(accepted, ['first.png:keep this caption']);
       expect(find.byType(Image), findsOneWidget);
       expect(
@@ -194,6 +199,10 @@ void main() {
       );
       failSecond = false;
       await tester.tap(find.widgetWithText(FilledButton, 'Send'));
+      await tester.pump();
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 300)),
+      );
       await tester.pump();
       expect(accepted, ['first.png:keep this caption', 'second.png:']);
       expect(tester.takeException(), isNull);
