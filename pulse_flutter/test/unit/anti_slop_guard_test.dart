@@ -19,9 +19,6 @@ void main() {
         if (entity is! File) continue;
         final String path = entity.path.replaceAll('\\', '/');
 
-        // Allow identical codepoints for 3 MaterialSymbols variants
-        if (path.endsWith('.codepoints')) continue;
-
         final List<int> bytes = entity.readAsBytesSync();
         final String hash = sha256.convert(bytes).toString();
 

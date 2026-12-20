@@ -69,9 +69,8 @@ const Map<String, String> _bundleFonts = <String, String>{
   'GolosText': 'assets/fonts/golos_text/GolosText-Variable.ttf',
   'BricolageGrotesque':
       'assets/fonts/bricolage_grotesque/BricolageGrotesque-Variable.ttf',
-  'PlusJakartaSans':
-      'assets/fonts/plus_jakarta_sans/PlusJakartaSans-Variable.ttf',
-  'Inter': 'assets/fonts/inter/Inter-Variable.ttf',
+  'MaterialSymbolsRounded':
+      'assets/fonts/material_symbols/MaterialSymbolsRounded.ttf',
   'NotoColorEmoji': 'assets/fonts/noto_color_emoji/NotoColorEmoji.ttf',
 };
 

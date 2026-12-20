@@ -6,10 +6,14 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_file_dialog/flutter_file_dialog.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
+import 'package:universal_io/io.dart';
 import 'package:pulse_flutter/core/localization/l10n.dart';
 import 'package:pulse_flutter/core/network/ws_media_fetcher.dart';
 import 'package:pulse_flutter/core/network/web_socket_client.dart';
 import 'package:pulse_flutter/providers/web_socket_provider.dart';
+import 'package:pulse_flutter/core/utils/app_error_formatter.dart';
 import 'package:pulse_flutter/core/utils/shared_utilities.dart';
 import 'package:pulse_flutter/core/utils/file_opener.dart';
 import 'package:pulse_flutter/core/utils/file_type_detector.dart';
@@ -28,6 +32,8 @@ class M3FilePreviewBottomSheet extends StatelessWidget {
     this.mediaUrl,
     this.e2eeFileKey,
     this.onForward,
+    this.hostContext,
+    @visibleForTesting this.desktopSaveDir,
   });
 
   final Uint8List? fileBytes;
@@ -37,6 +43,9 @@ class M3FilePreviewBottomSheet extends StatelessWidget {
   final String? mediaUrl;
   final String? e2eeFileKey;
   final Future<void> Function()? onForward;
+  final BuildContext? hostContext;
+  @visibleForTesting
+  final Future<Directory> Function()? desktopSaveDir;
 
   FileTypeInfo get typeInfo =>
       FileTypeDetector.detect(fileName: fileName, filePath: filePath);
@@ -202,18 +211,23 @@ class M3FilePreviewBottomSheet extends StatelessWidget {
   }
 
   Future<void> _saveFile(BuildContext context) async {
-    Navigator.of(context).pop();
+    final BuildContext toastContext =
+        (hostContext != null && hostContext!.mounted)
+        ? hostContext!
+        : (ScaffoldMessenger.maybeOf(context)?.context ?? context);
     final WebSocketClient wsClient = ProviderScope.containerOf(
       context,
     ).read(webSocketClientProvider);
+    Navigator.of(context).pop();
     await saveM3File(
-      context: context,
+      context: toastContext,
       fileName: fileName,
       fileSize: fileSize,
       fileBytes: fileBytes,
       mediaUrl: hasRemoteUrl ? mediaUrl : null,
       e2eeFileKey: e2eeFileKey,
       wsClient: wsClient,
+      desktopSaveDir: desktopSaveDir,
     );
   }
 
@@ -361,6 +375,118 @@ class _PreviewActionButton extends StatelessWidget {
   }
 }
 
+const int _maxSaveFileNameUtf8Bytes = 200;
+final RegExp _windowsReservedDeviceName = RegExp(
+  r'^(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$',
+  caseSensitive: false,
+);
+
+String _truncateUtf8(String value, int maxBytes) {
+  if (maxBytes <= 0 || value.isEmpty) return '';
+  final StringBuffer buffer = StringBuffer();
+  int usedBytes = 0;
+  for (final int rune in value.runes) {
+    final String char = String.fromCharCode(rune);
+    final int charBytes = utf8.encode(char).length;
+    if (usedBytes + charBytes > maxBytes) break;
+    buffer.write(char);
+    usedBytes += charBytes;
+  }
+  return buffer.toString();
+}
+
+@visibleForTesting
+String sanitizeSaveFileName(String raw) {
+  final String normalized = raw
+      .replaceAll('\\', '/')
+      .replaceFirst(RegExp(r'^[A-Za-z]:'), '');
+  final String rawBase = p.posix.basename(normalized).trim();
+  if (rawBase
+      .replaceAll(RegExp(r'[\x00-\x1f\x7f\\/:*?"<>|.\s]+'), '')
+      .isEmpty) {
+    return 'download';
+  }
+  String cleaned = rawBase
+      .replaceAll(RegExp(r'[\x00-\x1f\x7f\\/:*?"<>|]'), '_')
+      .trim()
+      .replaceAll(RegExp(r'[. ]+$'), '');
+  if (cleaned.isEmpty || cleaned == '.' || cleaned == '..') {
+    return 'download';
+  }
+  final String firstSegment = cleaned.split('.').first;
+  if (_windowsReservedDeviceName.hasMatch(firstSegment)) {
+    cleaned = '_$cleaned';
+  }
+  if (utf8.encode(cleaned).length > _maxSaveFileNameUtf8Bytes) {
+    final String stem = p.posix.basenameWithoutExtension(cleaned);
+    final String ext = p.posix.extension(cleaned);
+    if (ext.isNotEmpty && utf8.encode(ext).length <= 32) {
+      final int stemBudget =
+          _maxSaveFileNameUtf8Bytes - utf8.encode(ext).length;
+      final String truncatedStem = _truncateUtf8(
+        stem,
+        stemBudget,
+      ).replaceAll(RegExp(r'[. ]+$'), '');
+      cleaned = truncatedStem.isEmpty
+          ? _truncateUtf8(
+              cleaned,
+              _maxSaveFileNameUtf8Bytes,
+            ).replaceAll(RegExp(r'[. ]+$'), '')
+          : '$truncatedStem$ext';
+    } else {
+      cleaned = _truncateUtf8(
+        cleaned,
+        _maxSaveFileNameUtf8Bytes,
+      ).replaceAll(RegExp(r'[. ]+$'), '');
+    }
+    if (cleaned.isEmpty || cleaned == '.' || cleaned == '..') {
+      return 'download';
+    }
+    if (_windowsReservedDeviceName.hasMatch(cleaned.split('.').first)) {
+      cleaned = '_$cleaned';
+    }
+  }
+  return cleaned;
+}
+
+Future<String> _saveFileToDesktop(
+  String fileName, {
+  String? sourceFilePath,
+  Uint8List? bytes,
+  Future<Directory> Function()? desktopSaveDir,
+}) async {
+  if (sourceFilePath == null && bytes == null) {
+    throw StateError('No file source provided');
+  }
+  final Directory dir;
+  if (desktopSaveDir != null) {
+    dir = await desktopSaveDir();
+  } else {
+    Directory? downloads;
+    try {
+      downloads = await getDownloadsDirectory();
+    } catch (_) {}
+    dir = downloads ?? await getApplicationDocumentsDirectory();
+  }
+  await dir.create(recursive: true);
+  final String safeName = sanitizeSaveFileName(fileName);
+  final String stem = p.posix.basenameWithoutExtension(safeName);
+  final String ext = p.posix.extension(safeName);
+  File target = File(p.join(dir.path, safeName));
+  int suffix = 1;
+  while (await FileSystemEntity.type(target.path, followLinks: false) !=
+      FileSystemEntityType.notFound) {
+    target = File(p.join(dir.path, '$stem ($suffix)$ext'));
+    suffix++;
+  }
+  if (sourceFilePath != null) {
+    await File(sourceFilePath).copy(target.path);
+  } else {
+    await target.writeAsBytes(bytes!, flush: true);
+  }
+  return target.path;
+}
+
 Future<void> saveM3File({
   required BuildContext context,
   required String fileName,
@@ -369,23 +495,41 @@ Future<void> saveM3File({
   String? mediaUrl,
   String? e2eeFileKey,
   WebSocketClient? wsClient,
+  @visibleForTesting Future<Directory> Function()? desktopSaveDir,
 }) async {
   final bool hasBytes = fileBytes != null && fileBytes.isNotEmpty;
   final bool hasRemoteUrl = (mediaUrl ?? '').trim().isNotEmpty;
+  final String safeName = sanitizeSaveFileName(fileName);
 
   try {
     if (!kIsWeb && hasRemoteUrl && mediaUrl!.startsWith('nios-stream://')) {
       if (e2eeFileKey == null) throw StateError('Secret file key missing');
+      bool saved = false;
       await WsMediaFetcher.withSecretStreamExport(
         filePath: mediaUrl,
         e2eeFileKey: base64Decode(e2eeFileKey),
         consume: (path) async {
-          await FlutterFileDialog.saveFile(
-            params: SaveFileDialogParams(sourceFilePath: path, fileName: fileName),
-          );
+          if (Platform.isAndroid || Platform.isIOS) {
+            final String? savedPath = await FlutterFileDialog.saveFile(
+              params: SaveFileDialogParams(
+                sourceFilePath: path,
+                fileName: safeName,
+              ),
+            );
+            saved = savedPath != null;
+          } else {
+            await _saveFileToDesktop(
+              safeName,
+              sourceFilePath: path,
+              desktopSaveDir: desktopSaveDir,
+            );
+            saved = true;
+          }
         },
       );
-      if (context.mounted) AppToast.showSuccess(context, context.l10n.filePreviewSaved);
+      if (saved && context.mounted) {
+        AppToast.showSuccess(context, context.l10n.filePreviewSaved);
+      }
       return;
     }
     final Uint8List data;
@@ -410,16 +554,34 @@ Future<void> saveM3File({
       throw Exception('Nothing to save');
     }
 
+    bool saved = false;
     if (kIsWeb) {
-      downloadBrowserBytes(data, fileName);
+      downloadBrowserBytes(data, safeName);
+      saved = true;
+    } else if (Platform.isAndroid || Platform.isIOS) {
+      final String? savedPath = await FlutterFileDialog.saveFile(
+        params: SaveFileDialogParams(data: data, fileName: safeName),
+      );
+      saved = savedPath != null;
     } else {
-      await FlutterFileDialog.saveFile(params: SaveFileDialogParams(data: data, fileName: fileName));
+      await _saveFileToDesktop(
+        safeName,
+        bytes: data,
+        desktopSaveDir: desktopSaveDir,
+      );
+      saved = true;
     }
-    if (!context.mounted) return;
-    AppToast.showSuccess(context, kIsWeb ? context.l10n.webDownloadStarted : context.l10n.filePreviewSaved);
+    if (!saved || !context.mounted) return;
+    AppToast.showSuccess(
+      context,
+      kIsWeb ? context.l10n.webDownloadStarted : context.l10n.filePreviewSaved,
+    );
   } catch (error) {
     if (!context.mounted) return;
-    AppToast.showError(context, context.l10n.filePreviewSaveError(error));
+    final Object formatted = error is FileSystemException
+        ? context.l10n.filePreviewSaveError(error.message)
+        : AppErrorFormatter.format(error, l10n: context.l10n);
+    AppToast.showError(context, formatted);
   }
 }
 
@@ -432,10 +594,10 @@ Future<void> showM3FilePreview({
   String? mediaUrl,
   String? e2eeFileKey,
   Future<void> Function()? onForward,
+  @visibleForTesting Future<Directory> Function()? desktopSaveDir,
 }) async {
   await AppModal.showSheet<void>(
     context: context,
-    
     isScrollControlled: true,
     builder: (BuildContext ctx) => M3FilePreviewBottomSheet(
       fileName: fileName,
@@ -445,6 +607,8 @@ Future<void> showM3FilePreview({
       mediaUrl: mediaUrl,
       e2eeFileKey: e2eeFileKey,
       onForward: onForward,
+      hostContext: context,
+      desktopSaveDir: desktopSaveDir,
     ),
   );
 }

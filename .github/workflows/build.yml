@@ -217,6 +217,11 @@ jobs:
       - name: Verify bundled Noto emoji offline
         run: python tool/import_noto_emoji.py --verify
 
+      - name: Verify bundled MaterialSymbolsRounded subset
+        run: |
+          python -m pip install --disable-pip-version-check fonttools==4.67.0
+          python tool/optimize_symbol_fonts.py
+
   # ──────────────────────────────────────────────────────────────────────────
   # 2. Build Android APK (Release with Gradle Cache)
   # ──────────────────────────────────────────────────────────────────────────
@@ -340,7 +345,7 @@ jobs:
           }
           EOF
 
-      - name: Optimize symbol font axes without removing glyphs
+      - name: Verify and optimize MaterialSymbolsRounded font
         run: |
           python3 -m pip install --disable-pip-version-check fonttools==4.67.0
           python3 tool/optimize_symbol_fonts.py

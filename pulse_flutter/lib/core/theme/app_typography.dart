@@ -21,10 +21,6 @@ class AppFonts {
       !kIsWeb && defaultTargetPlatform == TargetPlatform.windows
           ? const <String>['Segoe UI Emoji', emoji]
           : const <String>[emoji];
-
-  /// Fallbacks
-  static const String fallbackDisplay = 'PlusJakartaSans';
-  static const String fallbackBody = 'Inter';
 }
 
 class AppTypography {

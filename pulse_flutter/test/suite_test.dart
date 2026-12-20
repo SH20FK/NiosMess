@@ -24,6 +24,7 @@ import 'unit/encrypted_draft_codec_test.dart' as encrypted_draft_codec;
 import 'services/live_location_service_test.dart' as live_location;
 import 'widgets/chat_extras_test.dart' as chat_extras;
 import 'widgets/file_request_menu_test.dart' as file_request;
+import 'widgets/m3_file_save_desktop_test.dart' as m3_file_save_desktop;
 import 'widgets/media_local_path_security_test.dart'
     as media_local_path_security;
 import 'widgets/custom_emoji_forms_test.dart' as audit_emoji_forms;
@@ -513,6 +514,7 @@ void main() {
     group('live_location', live_location.main);
     group('chat_extras', chat_extras.main);
     group('file_request', file_request.main);
+    group('m3_file_save_desktop', m3_file_save_desktop.main);
     group('media_local_path_security', media_local_path_security.main);
 
     // Settings redesign: account safety, real filesystem cleanup and adaptive UI.
