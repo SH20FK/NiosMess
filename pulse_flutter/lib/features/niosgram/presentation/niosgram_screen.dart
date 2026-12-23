@@ -35,6 +35,22 @@ class NiosgramScreen extends ConsumerStatefulWidget {
 class _NiosgramScreenState extends ConsumerState<NiosgramScreen> {
   final ScrollController _scrollController = SmoothScrollController();
   final ValueNotifier<bool> _showScrollTop = ValueNotifier<bool>(false);
+  List<int>? _lastFeedIds;
+  int _lastFeedIdsLen = -1;
+  Map<int, int> _cachedIdToIndex = const <int, int>{};
+
+  Map<int, int> _resolveIdToIndex(List<int> ids) {
+    if (identical(_lastFeedIds, ids) && _lastFeedIdsLen == ids.length) {
+      return _cachedIdToIndex;
+    }
+    final Map<int, int> map = <int, int>{
+      for (int i = 0; i < ids.length; i++) ids[i]: i + 1,
+    };
+    _lastFeedIds = ids;
+    _lastFeedIdsLen = ids.length;
+    _cachedIdToIndex = map;
+    return map;
+  }
 
   @override
   void initState() {
@@ -173,10 +189,7 @@ class _NiosgramScreenState extends ConsumerState<NiosgramScreen> {
                     ),
                   );
                 }
-                final idToIndex = <int, int>{
-                  for (var i = 0; i < feedState.ids.length; i++)
-                    feedState.ids[i]: i + 1,
-                };
+                final Map<int, int> idToIndex = _resolveIdToIndex(feedState.ids);
                 return AppRefreshIndicator(
                   onRefresh: () => ref.read(niosgramProvider.notifier).refresh(),
                   child: ListView.builder(

@@ -541,8 +541,17 @@ final uploadTaskProvider = Provider.family<UploadTask?, String>((ref, localId) {
 /// String value changes ONLY when tasks enter or exit pending/queued state.
 /// Riverpod will NOT notify subscribers on intermediate progress updates!
 final uploadQueueTopologyKeyProvider = Provider<String>((ref) {
+  String lastKey = '';
+  int lastQueuedCount = 0;
   return ref.watch(
     uploadQueueProvider.select((queue) {
+      int queuedCount = 0;
+      for (final UploadTask t in queue.values) {
+        if (t.status == UploadStatus.pending || t.stage == UploadStage.queued) {
+          queuedCount++;
+        }
+      }
+      if (queuedCount == 0 && lastQueuedCount == 0) return '';
       final StringBuffer buffer = StringBuffer();
       for (final MapEntry<String, UploadTask> entry in queue.entries) {
         if (entry.value.status == UploadStatus.pending ||
@@ -551,7 +560,11 @@ final uploadQueueTopologyKeyProvider = Provider<String>((ref) {
           buffer.write(',');
         }
       }
-      return buffer.toString();
+      lastQueuedCount = queuedCount;
+      final String next = buffer.toString();
+      if (next == lastKey) return lastKey;
+      lastKey = next;
+      return next;
     }),
   );
 });
@@ -581,16 +594,36 @@ final hasActiveChatUploadsProvider = Provider.family<bool, int>((ref, chatId) {
 });
 
 /// Tasks of one chat that are still pending or transferring.
+/// Cached by task reference identity and returned unmodifiable so unrelated
+/// chats do not rebuild on 80 ms progress ticks.
 final activeChatUploadsProvider = Provider.family<List<UploadTask>, int>((
   ref,
   chatId,
 ) {
-  return ref
-      .watch(uploadQueueProvider)
-      .values
-      .where((UploadTask t) => t.chatId == chatId && !_isTerminal(t))
-      .toList();
+  List<UploadTask> prev = const <UploadTask>[];
+  return ref.watch(
+    uploadQueueProvider.select((queue) {
+      final List<UploadTask> next = <UploadTask>[
+        for (final UploadTask t in queue.values)
+          if (t.chatId == chatId && !_isTerminal(t)) t,
+      ];
+      if (next.length == prev.length && _sameTaskRefs(prev, next)) {
+        return prev;
+      }
+      prev = next.isEmpty
+          ? const <UploadTask>[]
+          : List<UploadTask>.unmodifiable(next);
+      return prev;
+    }),
+  );
 });
+
+bool _sameTaskRefs(List<UploadTask> a, List<UploadTask> b) {
+  for (int i = 0; i < a.length; i++) {
+    if (!identical(a[i], b[i])) return false;
+  }
+  return true;
+}
 
 /// Finished transfers are pruned so the state map does not grow forever.
 bool _isTerminal(UploadTask task) =>

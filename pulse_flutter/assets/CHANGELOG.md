@@ -1,5 +1,13 @@
 # Список изменений NiosMess
 
+## [4.17.1]
+
+Прогнали весь клиент и Rust-ядро через пятиэтапную комиссию по плавности — отобрали десять самых жирных тормозов и выкрутили им краны:
+- **Плавный скролл без лишнего `saveLayer`:** в `M3StaggeredItem` и `M3MorphingIcon` поменяли `Opacity` на `FadeTransition`, заткнули утечки `CurvedAnimation` и пересадили сквиркл-аватары с `ClipPath` на нативный `ClipRSuperellipse`.
+- **Быстрый старт и отдельный коридор в SQLite:** `NiosCoreStorageService._init` больше не стоит в очереди сам к себе — инициализация ядра, ключ и путь БД бегут параллельно; а в Rust-ядре (`NativeSqliteStore`) асинхронные чтения получили третий WAL read-only коннект `ASYNC_READ_ENGINE`, чтобы не пихаться локтями ни с записью, ни с мгновенными UI-запросами.
+- **Лёгкий текст в чатах и ленте NiosGram:** вынесли `_unescapeRegExp`, добавили fast-path по `\` и `:` (пустые строки тоже не обидели), перевели `ensure()` кастомных эмодзи из `build()` в post-frame с чётким кэшем `96 px` для 3× DPI, закэшировали `idToIndex` в NiosGram и `MarkdownBody` в `PostCard` с инвалидацией по теме, тексту и масштабу шрифта.
+- **Очередь загрузок и память медиа:** `activeChatUploadsProvider` теперь отдаёт `identical` unmodifiable-списки и не будит чужие чаты каждые 80 мс; `uploadQueueTopologyKeyProvider` не строит `StringBuffer` на пустом месте; пикер вложений получил LRU на 8 превью с `clear()` в `dispose()`, а `_AssetThumbnailCache` — честный `O(1)` `LinkedHashMap` с лимитом 12 МБ, сбросом по `didHaveMemoryPressure` и квантованным `cacheWidth` в `MediaViewerScreen`.
+
 ## [4.17.0]
 
 Выкатили три победителя нашего R&D-конвейера — теперь вложения не сдают ваш адрес, файлы летают мимо облака по домашнему Wi-Fi, а поиск в переписке наконец-то находит «ту самую сумму»:

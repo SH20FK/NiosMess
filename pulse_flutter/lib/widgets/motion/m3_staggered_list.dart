@@ -49,6 +49,8 @@ class M3StaggeredItem extends StatefulWidget {
 class _M3StaggeredItemState extends State<M3StaggeredItem>
     with SingleTickerProviderStateMixin {
   AnimationController? _controller;
+  CurvedAnimation? _slideCurve;
+  CurvedAnimation? _fadeCurve;
   late Animation<double> _slideAnimation;
   late Animation<double> _fadeAnimation;
   Timer? _delayTimer;
@@ -69,21 +71,23 @@ class _M3StaggeredItemState extends State<M3StaggeredItem>
         duration: widget.duration,
       );
 
+      _slideCurve = CurvedAnimation(
+        parent: _controller!,
+        curve: widget.curve,
+      );
       _slideAnimation = Tween<double>(
         begin: widget.slideOffset,
         end: 0.0,
-      ).animate(CurvedAnimation(
-        parent: _controller!,
-        curve: widget.curve,
-      ));
+      ).animate(_slideCurve!);
 
+      _fadeCurve = CurvedAnimation(
+        parent: _controller!,
+        curve: M3SpringCurves.expressiveDecel,
+      );
       _fadeAnimation = Tween<double>(
         begin: 0.0,
         end: 1.0,
-      ).animate(CurvedAnimation(
-        parent: _controller!,
-        curve: M3SpringCurves.expressiveDecel,
-      ));
+      ).animate(_fadeCurve!);
     }
   }
 
@@ -123,6 +127,8 @@ class _M3StaggeredItemState extends State<M3StaggeredItem>
   @override
   void dispose() {
     _delayTimer?.cancel();
+    _slideCurve?.dispose();
+    _fadeCurve?.dispose();
     _controller?.dispose();
     super.dispose();
   }
@@ -135,21 +141,21 @@ class _M3StaggeredItemState extends State<M3StaggeredItem>
       return widget.child;
     }
 
-    return AnimatedBuilder(
-      animation: _controller!,
-      builder: (BuildContext context, Widget? child) {
-        if (_controller!.isCompleted) {
-          return child!;
-        }
-        return Opacity(
-          opacity: _fadeAnimation.value.clamp(0.0, 1.0),
-          child: Transform.translate(
+    return FadeTransition(
+      opacity: _fadeAnimation,
+      child: AnimatedBuilder(
+        animation: _slideAnimation,
+        builder: (BuildContext context, Widget? child) {
+          if (_controller!.isCompleted) {
+            return child!;
+          }
+          return Transform.translate(
             offset: Offset(0, _slideAnimation.value),
             child: child,
-          ),
-        );
-      },
-      child: widget.child,
+          );
+        },
+        child: widget.child,
+      ),
     );
   }
 }

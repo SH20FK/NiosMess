@@ -6,10 +6,10 @@ class BuildInfo {
   const BuildInfo._();
 
   /// Semantic version (e.g. "3.63.0").
-  static const String version = '4.17.0';
+  static const String version = '4.17.1';
 
   /// Build number (e.g. "147").
-  static const String buildNumber = '4385';
+  static const String buildNumber = '4386';
 
   /// Version with 'v' prefix (e.g. "v3.63.1").
   static const String versionWithPrefix = 'v$version';
@@ -27,5 +27,5 @@ class BuildInfo {
   static const String buildChannel = 'stable';
 
   /// Release date string (YYYY-MM-DD).
-  static const String buildDate = '2026-12-20';
+  static const String buildDate = '2026-12-23';
 }

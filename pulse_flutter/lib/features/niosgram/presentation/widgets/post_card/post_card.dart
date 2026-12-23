@@ -99,7 +99,22 @@ class _PostCardState extends ConsumerState<PostCard>
   bool _showHeart = false;
   bool _contentExpanded = false;
   late bool _isBookmarked;
+  static final List<CustomEmojiSyntax> _inlineSyntaxes =
+      List<CustomEmojiSyntax>.unmodifiable(<CustomEmojiSyntax>[
+        CustomEmojiSyntax(),
+      ]);
+  static final Map<String, MarkdownElementBuilder> _markdownBuilders =
+      Map<String, MarkdownElementBuilder>.unmodifiable(
+        <String, MarkdownElementBuilder>{
+          'nios-emoji': CustomEmojiMarkdownBuilder(),
+        },
+      );
+
   MarkdownStyleSheet? _markdownStyle;
+  String? _cachedMarkdownText;
+  MarkdownStyleSheet? _cachedMarkdownStyle;
+  TextScaler? _cachedTextScaler;
+  Widget? _cachedMarkdownWidget;
 
   @override
   void didChangeDependencies() {
@@ -405,16 +420,30 @@ class _PostCardState extends ConsumerState<PostCard>
   Widget _buildPostContent(BuildContext context, NgPost post) {
     final collapsible =
         post.content.length > 400 || '\n'.allMatches(post.content).length > 6;
-    final markdown = MarkdownBody(
-      data: post.content,
-      inlineSyntaxes: [CustomEmojiSyntax()],
-      builders: {'nios-emoji': CustomEmojiMarkdownBuilder()},
-      // Cached in didChangeDependencies: fromTheme() builds dozens of styles.
-      styleSheet: _markdownStyle,
-      onTapLink: (text, href, title) {
-        if (href != null) AppUrlLauncher.openUrl(context, href);
-      },
-    );
+    final TextScaler textScaler = MediaQuery.textScalerOf(context);
+    final bool cacheHit =
+        _cachedMarkdownWidget != null &&
+        _cachedMarkdownText == post.content &&
+        identical(_cachedMarkdownStyle, _markdownStyle) &&
+        _cachedTextScaler == textScaler;
+    final Widget markdown = cacheHit
+        ? _cachedMarkdownWidget!
+        : (_cachedMarkdownWidget = MarkdownBody(
+            data: post.content,
+            inlineSyntaxes: _inlineSyntaxes,
+            builders: _markdownBuilders,
+            // Cached in didChangeDependencies: fromTheme() builds dozens of styles.
+            styleSheet: _markdownStyle,
+            onTapLink: (text, href, title) {
+              if (!mounted || href == null) return;
+              AppUrlLauncher.openUrl(this.context, href);
+            },
+          ));
+    if (!cacheHit) {
+      _cachedMarkdownText = post.content;
+      _cachedMarkdownStyle = _markdownStyle;
+      _cachedTextScaler = textScaler;
+    }
     final body = GestureDetector(
       key: ValueKey('niosgram_post_content_${post.id}'),
       behavior: HitTestBehavior.opaque,

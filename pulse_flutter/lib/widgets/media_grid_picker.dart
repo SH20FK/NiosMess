@@ -2,6 +2,7 @@ import 'package:pulse_flutter/core/motion/m3_motion.dart';
 import 'package:pulse_flutter/core/motion/m3_spring_constants.dart';
 import 'package:pulse_flutter/widgets/chat/custom_emoji_text.dart';
 import 'dart:async';
+import 'dart:collection';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
@@ -84,6 +85,12 @@ class _MediaGridPickerState extends State<MediaGridPicker>
         _scrollController.position.maxScrollExtent - 400) {
       _loadNextPage();
     }
+  }
+
+  @override
+  void didHaveMemoryPressure() {
+    super.didHaveMemoryPressure();
+    _AssetThumbnailCache.clear();
   }
 
   @override
@@ -1482,7 +1489,15 @@ class _AssetFullViewState extends State<_AssetFullView> {
       builder: (BuildContext context, AsyncSnapshot<Uint8List?> snapshot) {
         if (snapshot.connectionState == ConnectionState.done &&
             snapshot.data != null) {
-          return Image.memory(snapshot.data!, fit: BoxFit.contain);
+          final Size size = MediaQuery.sizeOf(context);
+          final double dpr = MediaQuery.devicePixelRatioOf(context);
+          final int cacheWidth = (((size.width * dpr) / 256).ceil() * 256)
+              .clamp(512, 2048);
+          return Image.memory(
+            snapshot.data!,
+            fit: BoxFit.contain,
+            cacheWidth: cacheWidth,
+          );
         }
         return Center(child: AppLoadingIndicator(color: widget.scheme.onSurface));
       },
@@ -1490,28 +1505,40 @@ class _AssetFullViewState extends State<_AssetFullView> {
   }
 }
 
+/// Main-isolate-only O(1) LRU cache with a strict 12 MiB byte cap.
 class _AssetThumbnailCache {
-  static final Map<String, Uint8List> _cache = <String, Uint8List>{};
-  static final List<String> _lru = <String>[];
+  static final LinkedHashMap<String, Uint8List> _cache =
+      LinkedHashMap<String, Uint8List>();
   static const int _maxSize = 350;
+  static const int _maxBytes = 12 * 1024 * 1024;
+  static int _currentBytes = 0;
 
   static Uint8List? get(String id) {
-    final Uint8List? data = _cache[id];
+    final Uint8List? data = _cache.remove(id);
     if (data != null) {
-      _lru.remove(id);
-      _lru.add(id);
+      _cache[id] = data;
     }
     return data;
   }
 
   static void put(String id, Uint8List data) {
-    if (_cache.length >= _maxSize && _lru.isNotEmpty) {
-      final String oldest = _lru.removeAt(0);
-      _cache.remove(oldest);
+    final int size = data.lengthInBytes;
+    if (size > _maxBytes) return;
+    final Uint8List? prev = _cache.remove(id);
+    if (prev != null) _currentBytes -= prev.lengthInBytes;
+    while (_cache.isNotEmpty &&
+        (_cache.length >= _maxSize || _currentBytes + size > _maxBytes)) {
+      final String oldest = _cache.keys.first;
+      final Uint8List? removed = _cache.remove(oldest);
+      if (removed != null) _currentBytes -= removed.lengthInBytes;
     }
     _cache[id] = data;
-    _lru.remove(id);
-    _lru.add(id);
+    _currentBytes += size;
+  }
+
+  static void clear() {
+    _cache.clear();
+    _currentBytes = 0;
   }
 }
 

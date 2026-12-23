@@ -1349,6 +1349,14 @@ class _FullScreenImageState extends ConsumerState<_FullScreenImage> {
             _bytes!,
             fit: BoxFit.contain,
             gaplessPlayback: true,
+            cacheWidth:
+                (((MediaQuery.sizeOf(context).width *
+                                MediaQuery.devicePixelRatioOf(context) *
+                                1.5) /
+                            256)
+                        .ceil() *
+                    256)
+                .clamp(1024, 2560),
             errorBuilder: (_, _, _) => Center(
               child: Icon(
                 Icons.broken_image_rounded,

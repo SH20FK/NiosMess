@@ -130,6 +130,7 @@ mod imp {
 
     static ENGINE: OnceLock<Mutex<Option<NativeState>>> = OnceLock::new();
     static READ_ENGINE: OnceLock<Mutex<Option<NativeReadState>>> = OnceLock::new();
+    static ASYNC_READ_ENGINE: OnceLock<Mutex<Option<NativeReadState>>> = OnceLock::new();
 
     fn engine() -> &'static Mutex<Option<NativeState>> {
         ENGINE.get_or_init(|| Mutex::new(None))
@@ -137,6 +138,10 @@ mod imp {
 
     fn read_engine() -> &'static Mutex<Option<NativeReadState>> {
         READ_ENGINE.get_or_init(|| Mutex::new(None))
+    }
+
+    fn async_read_engine() -> &'static Mutex<Option<NativeReadState>> {
+        ASYNC_READ_ENGINE.get_or_init(|| Mutex::new(None))
     }
 
     fn with_db<F, R>(f: F) -> Result<R, StorageError>
@@ -164,6 +169,23 @@ mod imp {
         with_db(|keys, db| f(keys, db))
     }
 
+    /// Separate WAL read-only connection for async reads so blocking I/O does
+    /// not contend with either write transactions (`ENGINE`) or synchronous UI
+    /// reads (`READ_ENGINE`). Falls back to `with_db` for `:memory:` stores.
+    fn with_async_read_db<F, R>(f: F) -> Result<R, StorageError>
+    where
+        F: FnOnce(&StorageKeys, &NativeSqliteStore) -> Result<R, StorageError>,
+    {
+        let guard = async_read_engine()
+            .lock()
+            .map_err(|_| StorageError::Io("Storage async read mutex poisoned".to_owned()))?;
+        if let Some(state) = guard.as_ref() {
+            return f(&state.keys, &state.db);
+        }
+        drop(guard);
+        with_db(|keys, db| f(keys, db))
+    }
+
     pub fn is_open() -> bool {
         engine().lock().is_ok_and(|g| g.is_some())
     }
@@ -180,8 +202,10 @@ mod imp {
             }
             let keys = StorageKeys::from_slice(&key_bytes)?;
             let read_keys = StorageKeys::from_slice(&key_bytes)?;
+            let async_read_keys = StorageKeys::from_slice(&key_bytes)?;
             let db = NativeSqliteStore::open(&trimmed, &keys)?;
             let read_db = NativeSqliteStore::open_readonly(&trimmed)?;
+            let async_read_db = NativeSqliteStore::open_readonly(&trimmed)?;
             let stats = db.stats()?;
             {
                 let mut rguard = read_engine()
@@ -189,6 +213,15 @@ mod imp {
                     .map_err(|_| StorageError::Io("Storage read mutex poisoned".to_owned()))?;
                 *rguard = read_db.map(|rdb| NativeReadState {
                     keys: read_keys,
+                    db: rdb,
+                });
+            }
+            {
+                let mut aguard = async_read_engine()
+                    .lock()
+                    .map_err(|_| StorageError::Io("Storage async read mutex poisoned".to_owned()))?;
+                *aguard = async_read_db.map(|rdb| NativeReadState {
+                    keys: async_read_keys,
                     db: rdb,
                 });
             }
@@ -214,6 +247,12 @@ mod imp {
                     .map_err(|_| StorageError::Io("Storage read mutex poisoned".to_owned()))?;
                 *rguard = None;
             }
+            {
+                let mut aguard = async_read_engine()
+                    .lock()
+                    .map_err(|_| StorageError::Io("Storage async read mutex poisoned".to_owned()))?;
+                *aguard = None;
+            }
             let mut guard = engine()
                 .lock()
                 .map_err(|_| StorageError::Io("Storage engine mutex poisoned".to_owned()))?;
@@ -224,11 +263,11 @@ mod imp {
     }
 
     pub async fn storage_stats() -> Result<StorageRuntimeStats, StorageError> {
-        hal::run_blocking(|| with_db(|_, db| db.stats())).await
+        hal::run_blocking(|| with_async_read_db(|_, db| db.stats())).await
     }
 
     pub async fn get_meta_flag(key: String) -> Result<bool, StorageError> {
-        hal::run_blocking(move || with_db(|_, db| db.get_meta_flag(&key))).await
+        hal::run_blocking(move || with_async_read_db(|_, db| db.get_meta_flag(&key))).await
     }
 
     pub async fn set_meta_flag(key: String, value: bool) -> Result<(), StorageError> {
@@ -256,7 +295,7 @@ mod imp {
     }
 
     pub async fn get_chats(account_id: i64, limit: Option<u32>) -> Result<Vec<String>, StorageError> {
-        hal::run_blocking(move || with_db(|keys, db| db.get_chats(keys, account_id, limit))).await
+        hal::run_blocking(move || with_async_read_db(|keys, db| db.get_chats(keys, account_id, limit))).await
     }
 
     pub async fn put_kv(
@@ -291,8 +330,10 @@ mod imp {
         kind: StorageCacheKind,
         entry_key: String,
     ) -> Result<Option<String>, StorageError> {
-        hal::run_blocking(move || with_db(|keys, db| db.get_kv(keys, account_id, kind, &entry_key)))
-            .await
+        hal::run_blocking(move || {
+            with_async_read_db(|keys, db| db.get_kv(keys, account_id, kind, &entry_key))
+        })
+        .await
     }
 
     pub async fn list_kv_prefix(
@@ -300,8 +341,10 @@ mod imp {
         kind: StorageCacheKind,
         prefix: String,
     ) -> Result<Vec<StorageKvEntry>, StorageError> {
-        hal::run_blocking(move || with_db(|keys, db| db.list_kv_prefix(keys, account_id, kind, &prefix)))
-            .await
+        hal::run_blocking(move || {
+            with_async_read_db(|keys, db| db.list_kv_prefix(keys, account_id, kind, &prefix))
+        })
+        .await
     }
 
     pub async fn delete_kv(
@@ -341,7 +384,7 @@ mod imp {
     ) -> Result<StorageHistoryPage, StorageError> {
         verify_fence(account_id, expected_account_gen, None)?;
         hal::run_blocking(move || {
-            with_db(|keys, db| {
+            with_async_read_db(|keys, db| {
                 verify_fence(account_id, expected_account_gen, None)?;
                 db.read_history(
                     keys,
@@ -366,7 +409,7 @@ mod imp {
     ) -> Result<Option<StorageMessageRow>, StorageError> {
         verify_fence(account_id, expected_account_gen, None)?;
         hal::run_blocking(move || {
-            with_db(|keys, db| {
+            with_async_read_db(|keys, db| {
                 verify_fence(account_id, expected_account_gen, None)?;
                 db.get_message(keys, account_id, chat_id, msg_id, now_ms)
             })
@@ -392,8 +435,10 @@ mod imp {
         chat_id: i64,
         now_ms: i64,
     ) -> Result<StorageWindowBounds, StorageError> {
-        hal::run_blocking(move || with_db(|_, db| db.window_bounds(account_id, chat_id, now_ms)))
-            .await
+        hal::run_blocking(move || {
+            with_async_read_db(|_, db| db.window_bounds(account_id, chat_id, now_ms))
+        })
+        .await
     }
 
     pub async fn mark_read_by(
@@ -420,7 +465,7 @@ mod imp {
     ) -> Result<Option<StorageScrollAnchor>, StorageError> {
         verify_fence(account_id, expected_account_gen, None)?;
         hal::run_blocking(move || {
-            with_db(|keys, db| {
+            with_async_read_db(|keys, db| {
                 verify_fence(account_id, expected_account_gen, None)?;
                 db.read_scroll_anchor(keys, account_id, chat_id)
             })

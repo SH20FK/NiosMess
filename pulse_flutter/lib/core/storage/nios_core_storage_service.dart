@@ -45,14 +45,26 @@ class NiosCoreStorageService {
   }) async {
     if (NiosStorage.isOpen) return true;
     try {
-      final ready = await NiosCore.init();
-      if (!ready) return false;
-
-      final keyBytes = keyOverride ?? await loadOrCreateStorageKey();
-      final dbPath = await _resolveDbPath(
+      final Future<bool> readyFuture = NiosCore.init();
+      final Future<Uint8List> keyFuture = keyOverride != null
+          ? Future<Uint8List>.value(keyOverride)
+          : loadOrCreateStorageKey();
+      final Future<String> dbPathFuture = _resolveDbPath(
         dbPathOverride: dbPathOverride,
         supportDirProvider: supportDirProvider,
       );
+
+      // Await all three with eagerError: false so no unhandled async error
+      // escapes if NiosCore.init() returns false while another future throws.
+      final List<Object> results = await Future.wait<Object>(
+        <Future<Object>>[readyFuture, keyFuture, dbPathFuture],
+        eagerError: false,
+      );
+      final bool ready = results[0] as bool;
+      if (!ready) return false;
+
+      final Uint8List keyBytes = results[1] as Uint8List;
+      final String dbPath = results[2] as String;
       _stats = await NiosStorage.open(dbPath: dbPath, keyBytes: keyBytes);
       _lastError = null;
       return true;

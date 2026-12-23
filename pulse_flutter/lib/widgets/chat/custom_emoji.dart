@@ -41,8 +41,8 @@ class CustomEmojiImage extends StatelessWidget {
         ? StickerVideoPlayer(url: emoji.url)
         : CachedNetworkImage(
             imageUrl: emoji.url,
-            memCacheWidth: 128,
-            memCacheHeight: 128,
+            memCacheWidth: size <= 20 ? 64 : (size <= 32 ? 96 : 128),
+            memCacheHeight: size <= 20 ? 64 : (size <= 32 ? 96 : 128),
             width: size,
             height: size,
             fit: BoxFit.contain,
@@ -59,7 +59,7 @@ class CustomEmojiImage extends StatelessWidget {
   }
 }
 
-class CustomEmojiInline extends ConsumerWidget {
+class CustomEmojiInline extends ConsumerStatefulWidget {
   const CustomEmojiInline({
     required this.shortcode,
     this.size = 24,
@@ -69,23 +69,64 @@ class CustomEmojiInline extends ConsumerWidget {
   final String shortcode;
   final double size;
   final Color? color;
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<CustomEmojiInline> createState() => _CustomEmojiInlineState();
+}
+
+class _CustomEmojiInlineState extends ConsumerState<CustomEmojiInline> {
+  void _ensureIfMissing() {
+    final String code = widget.shortcode;
+    if (ref.read(customEmojiCatalogProvider)[code] != null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      ref.read(customEmojiCatalogProvider.notifier).ensure([code]);
+    });
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _ensureIfMissing();
+  }
+
+  @override
+  void didUpdateWidget(covariant CustomEmojiInline oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.shortcode != widget.shortcode) {
+      _ensureIfMissing();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final emoji = ref.watch(
-      customEmojiCatalogProvider.select((m) => m[shortcode]),
+      customEmojiCatalogProvider.select((m) => m[widget.shortcode]),
     );
     if (emoji == null) {
-      ref.read(customEmojiCatalogProvider.notifier).ensure([shortcode]);
       return Text(
-        ':$shortcode:',
-        style: TextStyle(color: color, fontSize: size / 1.2),
+        ':${widget.shortcode}:',
+        style: TextStyle(color: widget.color, fontSize: widget.size / 1.2),
       );
     }
-    return CustomEmojiImage(emoji: emoji, size: size, color: color);
+    return CustomEmojiImage(
+      emoji: emoji,
+      size: widget.size,
+      color: widget.color,
+    );
   }
 }
 
-List<InlineSpan> customEmojiSpans(String text, TextStyle style) {
+List<InlineSpan> customEmojiSpans(
+  String text,
+  TextStyle style, {
+  TextScaler? textScaler,
+}) {
+  if (text.isEmpty) return const <InlineSpan>[];
+  if (!text.contains(':')) {
+    return <InlineSpan>[TextSpan(text: text, style: style)];
+  }
+  final double baseSize = (style.fontSize ?? 14) * 1.2;
   final spans = <InlineSpan>[];
   var offset = 0;
   for (final match in customEmojiPattern.allMatches(text)) {
@@ -94,18 +135,24 @@ List<InlineSpan> customEmojiSpans(String text, TextStyle style) {
         TextSpan(text: text.substring(offset, match.start), style: style),
       );
     }
+    final String code = match[1]!;
+    final Widget emojiWidget = textScaler != null
+        ? CustomEmojiInline(
+            shortcode: code,
+            size: textScaler.scale(baseSize),
+            color: style.color,
+          )
+        : Builder(
+            builder: (context) => CustomEmojiInline(
+              shortcode: code,
+              size: MediaQuery.textScalerOf(context).scale(baseSize),
+              color: style.color,
+            ),
+          );
     spans.add(
       WidgetSpan(
         alignment: PlaceholderAlignment.middle,
-        child: Builder(
-          builder: (context) => CustomEmojiInline(
-            shortcode: match[1]!,
-            size: MediaQuery.textScalerOf(
-              context,
-            ).scale((style.fontSize ?? 14) * 1.2),
-            color: style.color,
-          ),
-        ),
+        child: emojiWidget,
       ),
     );
     offset = match.end;

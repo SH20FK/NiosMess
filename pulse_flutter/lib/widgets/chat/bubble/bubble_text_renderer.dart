@@ -8,6 +8,8 @@ final RegExp _interactiveTokenRegExp = RegExp(
   caseSensitive: false,
 );
 
+final RegExp _unescapeRegExp = RegExp(r'\\([\\*_`\[\]])');
+
 class ParsedTextToken {
   const ParsedTextToken({
     required this.prefix,
@@ -91,8 +93,10 @@ class InteractiveMessageTextState extends State<InteractiveMessageText> {
     return slashes.isOdd;
   }
 
-  String _unescape(String text) =>
-      text.replaceAllMapped(RegExp(r'\\([\\*_`\[\]])'), (match) => match[1]!);
+  String _unescape(String text) {
+    if (!text.contains(r'\')) return text;
+    return text.replaceAllMapped(_unescapeRegExp, (match) => match[1]!);
+  }
 
   void _parseTokens() {
     _tokens.clear();
@@ -174,16 +178,10 @@ class InteractiveMessageTextState extends State<InteractiveMessageText> {
     for (int i = 0; i < _tokens.length; i++) {
       final ParsedTextToken t = _tokens[i];
       if (t.prefix.isNotEmpty) {
-        spans.addAll(
-          customEmojiSpans(
-            t.prefix,
-            widget.baseStyle.copyWith(
-              fontWeight: t.bold
-                  ? FontWeight.w700
-                  : widget.baseStyle.fontWeight,
-            ),
-          ),
-        );
+        final TextStyle runStyle = t.bold
+            ? widget.baseStyle.copyWith(fontWeight: FontWeight.w700)
+            : widget.baseStyle;
+        spans.addAll(customEmojiSpans(t.prefix, runStyle));
       }
       if (t.token.isEmpty) continue;
       final TapGestureRecognizer recognizer = _recognizers[recognizerIndex++];

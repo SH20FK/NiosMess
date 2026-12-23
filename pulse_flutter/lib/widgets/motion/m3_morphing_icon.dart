@@ -42,17 +42,32 @@ class M3MorphingIcon extends StatefulWidget {
 class _M3MorphingIconState extends State<M3MorphingIcon>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
+  CurvedAnimation? _scaleCurve;
+  CurvedAnimation? _rotationCurve;
+  CurvedAnimation? _fadeCurve;
+  CurvedAnimation? _outFadeCurve;
   late Animation<double> _scaleAnimation;
   late Animation<double> _rotationAnimation;
   late Animation<double> _fadeAnimation;
+  late Animation<double> _outFadeAnimation;
 
   late IconData _currentIcon;
   IconData? _previousIcon;
+  late Widget _currentIconWidget;
+  Widget? _previousIconWidget;
+
+  Widget _buildIconWidget(IconData icon, {bool withSemantics = true}) => Icon(
+    icon,
+    size: widget.size,
+    color: widget.color,
+    semanticLabel: withSemantics ? widget.semanticLabel : null,
+  );
 
   @override
   void initState() {
     super.initState();
     _currentIcon = widget.icon;
+    _currentIconWidget = _buildIconWidget(_currentIcon);
     _controller = AnimationController(
       vsync: this,
       duration: widget.duration,
@@ -62,44 +77,71 @@ class _M3MorphingIconState extends State<M3MorphingIcon>
   }
 
   void _buildAnimations() {
+    _scaleCurve = CurvedAnimation(
+      parent: _controller,
+      curve: widget.curve,
+    );
     _scaleAnimation = Tween<double>(
       begin: 0.35,
       end: 1.0,
-    ).animate(CurvedAnimation(
+    ).animate(_scaleCurve!);
+
+    _rotationCurve = CurvedAnimation(
       parent: _controller,
       curve: widget.curve,
-    ));
-
+    );
     _rotationAnimation = Tween<double>(
       begin: -0.12,
       end: 0.0,
-    ).animate(CurvedAnimation(
-      parent: _controller,
-      curve: widget.curve,
-    ));
+    ).animate(_rotationCurve!);
 
-    // Opacity strictly clamped with expressiveDecel (no spring overshoot on alpha)
+    // Opacity strictly bounded [0.0, 1.0] with expressiveDecel (no spring overshoot on alpha)
+    _fadeCurve = CurvedAnimation(
+      parent: _controller,
+      curve: M3SpringCurves.expressiveDecel,
+    );
     _fadeAnimation = Tween<double>(
       begin: 0.0,
       end: 1.0,
-    ).animate(CurvedAnimation(
+    ).animate(_fadeCurve!);
+
+    // Matches previous ((1.0 - t) * 1.5).clamp(0.0, 1.0) timing 1:1
+    _outFadeCurve = CurvedAnimation(
       parent: _controller,
-      curve: M3SpringCurves.expressiveDecel,
-    ));
+      curve: const Interval(1.0 / 3.0, 1.0, curve: Curves.linear),
+    );
+    _outFadeAnimation = Tween<double>(
+      begin: 1.0,
+      end: 0.0,
+    ).animate(_outFadeCurve!);
   }
 
   @override
   void didUpdateWidget(covariant M3MorphingIcon oldWidget) {
     super.didUpdateWidget(oldWidget);
+    final bool iconPropsChanged = oldWidget.size != widget.size ||
+        oldWidget.color != widget.color ||
+        oldWidget.semanticLabel != widget.semanticLabel;
     if (oldWidget.icon != widget.icon) {
       _previousIcon = _currentIcon;
       _currentIcon = widget.icon;
+      _previousIconWidget = _buildIconWidget(_previousIcon!, withSemantics: false);
+      _currentIconWidget = _buildIconWidget(_currentIcon);
       _controller.forward(from: 0.0);
+    } else if (iconPropsChanged) {
+      _currentIconWidget = _buildIconWidget(_currentIcon);
+      if (_previousIcon != null) {
+        _previousIconWidget = _buildIconWidget(_previousIcon!, withSemantics: false);
+      }
     }
   }
 
   @override
   void dispose() {
+    _scaleCurve?.dispose();
+    _rotationCurve?.dispose();
+    _fadeCurve?.dispose();
+    _outFadeCurve?.dispose();
     _controller.dispose();
     super.dispose();
   }
@@ -109,53 +151,34 @@ class _M3MorphingIconState extends State<M3MorphingIcon>
     final bool disableAnimations = context.reduceMotion;
 
     if (disableAnimations) {
-      return Icon(
-        widget.icon,
-        size: widget.size,
-        color: widget.color,
-        semanticLabel: widget.semanticLabel,
-      );
+      return _currentIconWidget;
     }
 
     return AnimatedBuilder(
       animation: _controller,
       builder: (BuildContext context, Widget? child) {
         if (_controller.isCompleted || _previousIcon == null) {
-          return Icon(
-            _currentIcon,
-            size: widget.size,
-            color: widget.color,
-            semanticLabel: widget.semanticLabel,
-          );
+          return _currentIconWidget;
         }
 
-        // Outgoing icon
+        // Outgoing icon (zero saveLayer via FadeTransition)
         final double outProgress = 1.0 - _controller.value;
-        final Widget outgoing = Opacity(
-          opacity: (outProgress * 1.5).clamp(0.0, 1.0),
+        final Widget outgoing = FadeTransition(
+          opacity: _outFadeAnimation,
           child: Transform.scale(
             scale: (0.35 + outProgress * 0.65).clamp(0.0, 1.0),
-            child: Icon(
-              _previousIcon,
-              size: widget.size,
-              color: widget.color,
-            ),
+            child: _previousIconWidget,
           ),
         );
 
-        // Incoming icon
-        final Widget incoming = Opacity(
-          opacity: _fadeAnimation.value.clamp(0.0, 1.0),
+        // Incoming icon (zero saveLayer via FadeTransition)
+        final Widget incoming = FadeTransition(
+          opacity: _fadeAnimation,
           child: Transform.rotate(
             angle: _rotationAnimation.value * 2 * 3.141592653589793,
             child: Transform.scale(
               scale: _scaleAnimation.value,
-              child: Icon(
-                _currentIcon,
-                size: widget.size,
-                color: widget.color,
-                semanticLabel: widget.semanticLabel,
-              ),
+              child: _currentIconWidget,
             ),
           ),
         );

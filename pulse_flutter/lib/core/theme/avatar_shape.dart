@@ -39,8 +39,8 @@ enum AvatarShape {
   /// and has to be clipped to the avatar's edges.
   Widget clip(Widget child, double size) => switch (this) {
     AvatarShape.circle => ClipOval(child: child),
-    AvatarShape.squircle => ClipPath(
-      clipper: ShapeBorderClipper(shape: borderFor(size)),
+    AvatarShape.squircle => ClipRSuperellipse(
+      borderRadius: borderRadiusFor(size),
       child: child,
     ),
   };

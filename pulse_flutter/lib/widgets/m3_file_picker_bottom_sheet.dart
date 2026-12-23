@@ -1604,7 +1604,22 @@ class _RecentAssetThumbnailTileState extends State<_RecentAssetThumbnailTile> {
               builder: (BuildContext context, AsyncSnapshot<Uint8List?> snap) {
                 if (snap.connectionState == ConnectionState.done &&
                     snap.data != null) {
-                  return Image.memory(snap.data!, fit: BoxFit.cover);
+                  return LayoutBuilder(
+                    builder: (BuildContext context, BoxConstraints constraints) {
+                      final double dpr = MediaQuery.devicePixelRatioOf(context);
+                      final double logicalWidth = constraints.maxWidth.isFinite
+                          ? constraints.maxWidth
+                          : 120.0;
+                      final int cacheWidth = (logicalWidth * dpr)
+                          .round()
+                          .clamp(64, 250);
+                      return Image.memory(
+                        snap.data!,
+                        fit: BoxFit.cover,
+                        cacheWidth: cacheWidth,
+                      );
+                    },
+                  );
                 }
                 return Container(color: scheme.surfaceContainerHighest);
               },
@@ -1708,9 +1723,26 @@ class _RecentPreviewScreenState extends State<_RecentPreviewScreen> {
   late final PageController _pageController;
   late int _currentIndex;
   final TextEditingController _captionController = CustomEmojiTextController();
+  static const int _maxPreviewCacheEntries = 8;
   final Map<String, Future<Uint8List?>> _previewFutures =
       <String, Future<Uint8List?>>{};
   bool _sendAsDocument = false;
+
+  Future<Uint8List?> _getPreviewFuture(AssetEntity asset) {
+    final Future<Uint8List?>? existing = _previewFutures.remove(asset.id);
+    if (existing != null) {
+      _previewFutures[asset.id] = existing;
+      return existing;
+    }
+    final Future<Uint8List?> future = asset.thumbnailDataWithSize(
+      const ThumbnailSize(1920, 1920),
+    );
+    _previewFutures[asset.id] = future;
+    if (_previewFutures.length > _maxPreviewCacheEntries) {
+      _previewFutures.remove(_previewFutures.keys.first);
+    }
+    return future;
+  }
 
   @override
   void initState() {
@@ -1721,6 +1753,7 @@ class _RecentPreviewScreenState extends State<_RecentPreviewScreen> {
 
   @override
   void dispose() {
+    _previewFutures.clear();
     _pageController.dispose();
     _captionController.dispose();
     super.dispose();
@@ -1729,6 +1762,10 @@ class _RecentPreviewScreenState extends State<_RecentPreviewScreen> {
   @override
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
+    final Size screenSize = MediaQuery.sizeOf(context);
+    final double dpr = MediaQuery.devicePixelRatioOf(context);
+    final int targetCacheWidth =
+        (((screenSize.width * dpr * 1.5) / 256).ceil() * 256).clamp(1280, 1920);
     final AssetEntity currentAsset = widget.assets[_currentIndex];
     final int selectIndex = widget.selectedAssets.indexWhere(
       (a) => a.id == currentAsset.id,
@@ -1754,12 +1791,7 @@ class _RecentPreviewScreenState extends State<_RecentPreviewScreen> {
                     minScale: 1.0,
                     maxScale: 4.0,
                     child: FutureBuilder<Uint8List?>(
-                      future: _previewFutures.putIfAbsent(
-                        asset.id,
-                        () => asset.thumbnailDataWithSize(
-                          const ThumbnailSize(1920, 1920),
-                        ),
-                      ),
+                      future: _getPreviewFuture(asset),
                       builder:
                           (
                             BuildContext context,
@@ -1770,6 +1802,7 @@ class _RecentPreviewScreenState extends State<_RecentPreviewScreen> {
                               return Image.memory(
                                 snap.data!,
                                 fit: BoxFit.contain,
+                                cacheWidth: targetCacheWidth,
                               );
                             }
                             return const Center(
