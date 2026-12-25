@@ -64,6 +64,7 @@ web-sys = { version = "0.3", features = [
   "AbortSignal",
   "BinaryType",
   "CloseEvent",
+  "DedicatedWorkerGlobalScope",
   "ErrorEvent",
   "Event",
   "Headers",
@@ -75,6 +76,8 @@ web-sys = { version = "0.3", features = [
   "Response",
   "WebSocket",
   "Window",
+  "Worker",
+  "WorkerGlobalScope",
 ] }
 rexie = "0.6"
 

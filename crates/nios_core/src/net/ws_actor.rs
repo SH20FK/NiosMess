@@ -1116,9 +1116,7 @@ mod imp {
 
     impl Drop for WebTimer {
         fn drop(&mut self) {
-            if let Some(win) = web_sys::window() {
-                win.clear_timeout_with_handle(self.id);
-            }
+            crate::hal::web_global::clear_timeout(self.id);
         }
     }
 
@@ -1159,9 +1157,7 @@ mod imp {
     }
 
     fn monotonic_now_ms() -> f64 {
-        web_sys::window()
-            .and_then(|win| win.performance())
-            .map_or_else(Date::now, |perf| perf.now())
+        crate::hal::web_global::performance_now()
     }
 
     fn clear_timer(handle: &mut Option<WebTimer>) {
@@ -1173,19 +1169,17 @@ mod imp {
         tx: mpsc::UnboundedSender<InternalMsg>,
         msg_fn: impl FnOnce() -> InternalMsg + 'static,
     ) -> Option<WebTimer> {
-        let win = web_sys::window()?;
         let mut opt_fn = Some(msg_fn);
         let cb = Closure::wrap(Box::new(move || {
             if let Some(f) = opt_fn.take() {
                 let _ = tx.unbounded_send(f());
             }
         }) as Box<dyn FnMut()>);
-        let id = win
-            .set_timeout_with_callback_and_timeout_and_arguments_0(
-                cb.as_ref().unchecked_ref(),
-                delay_ms.min(i32::MAX as u64) as i32,
-            )
-            .ok()?;
+        let id = crate::hal::web_global::set_timeout(
+            cb.as_ref().unchecked_ref(),
+            delay_ms.min(i32::MAX as u64) as i32,
+        )
+        .ok()?;
         Some(WebTimer { id, _cb: cb })
     }
 

@@ -129,7 +129,7 @@ mod imp {
     use wasm_bindgen::closure::Closure;
     use wasm_bindgen::{JsCast, JsValue};
     use wasm_bindgen_futures::JsFuture;
-    use web_sys::{AbortController, Headers, Request, RequestInit, RequestMode, Response, Window};
+    use web_sys::{AbortController, Headers, Request, RequestInit, RequestMode, Response};
 
     use super::*;
 
@@ -137,14 +137,13 @@ mod imp {
     const FETCH_BODY_TIMEOUT_MS: i32 = 60_000;
 
     struct AbortTimeoutGuard {
-        window: Window,
         controller: AbortController,
         timer_id: Option<i32>,
         _cb: Closure<dyn FnMut()>,
     }
 
     impl AbortTimeoutGuard {
-        fn new(window: Window, timeout_ms: i32, timed_out: Rc<Cell<bool>>) -> Result<Self, NetError> {
+        fn new(timeout_ms: i32, timed_out: Rc<Cell<bool>>) -> Result<Self, NetError> {
             let controller = AbortController::new()
                 .map_err(|e| NetError::Transport(format!("AbortController init failed: {e:?}")))?;
             let ctrl_clone = controller.clone();
@@ -152,14 +151,9 @@ mod imp {
                 timed_out.set(true);
                 ctrl_clone.abort();
             }) as Box<dyn FnMut()>);
-            let timer_id = window
-                .set_timeout_with_callback_and_timeout_and_arguments_0(
-                    cb.as_ref().unchecked_ref(),
-                    timeout_ms,
-                )
-                .ok();
+            let timer_id =
+                crate::hal::web_global::set_timeout(cb.as_ref().unchecked_ref(), timeout_ms).ok();
             Ok(Self {
-                window,
                 controller,
                 timer_id,
                 _cb: cb,
@@ -174,7 +168,7 @@ mod imp {
     impl Drop for AbortTimeoutGuard {
         fn drop(&mut self) {
             if let Some(id) = self.timer_id.take() {
-                self.window.clear_timeout_with_handle(id);
+                crate::hal::web_global::clear_timeout(id);
             }
         }
     }
@@ -188,8 +182,6 @@ mod imp {
         file_path: String,
         _dest_partial_path: Option<String>,
     ) -> Result<HttpMediaDownloadOutcome, NetError> {
-        let window = web_sys::window()
-            .ok_or_else(|| NetError::Transport("Browser Window unavailable".to_owned()))?;
         let trimmed_origin = origin.trim().trim_end_matches('/');
         let url = format!("{trimmed_origin}/api/files/download");
 
@@ -210,7 +202,6 @@ mod imp {
 
         let timed_out = Rc::new(Cell::new(false));
         let headers_guard = AbortTimeoutGuard::new(
-            window.clone(),
             FETCH_HEADERS_TIMEOUT_MS,
             Rc::clone(&timed_out),
         )?;
@@ -224,7 +215,9 @@ mod imp {
 
         let request = Request::new_with_str_and_init(&url, &init)
             .map_err(|e| NetError::Transport(format!("Request build failed: {e:?}")))?;
-        let resp_val = match JsFuture::from(window.fetch_with_request(&request)).await {
+        let fetch_promise = crate::hal::web_global::fetch_with_request(&request)
+            .map_err(|e| NetError::Transport(format!("Fetch unavailable: {e:?}")))?;
+        let resp_val = match JsFuture::from(fetch_promise).await {
             Ok(v) => v,
             Err(e) => {
                 if timed_out.get() {
@@ -248,7 +241,6 @@ mod imp {
 
         let body_timed_out = Rc::new(Cell::new(false));
         let body_guard = AbortTimeoutGuard::new(
-            window,
             FETCH_BODY_TIMEOUT_MS,
             Rc::clone(&body_timed_out),
         )?;

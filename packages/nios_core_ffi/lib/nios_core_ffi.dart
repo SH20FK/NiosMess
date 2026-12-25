@@ -124,5 +124,8 @@ export 'src/nios_window_store.dart'
         NiosWindowJumpResult,
         NiosWindowReducer,
         NiosWindowStore;
+export 'src/nios_worker_protocol.dart'
+    show NiosWorkerFenceGuard, NiosWorkerFrameHeader;
+export 'src/platform/nios_worker_client.dart' show NiosWorkerClient;
 export 'src/rust/api/core.dart'
     show CoreRuntimeInfo, NiosCoreError, NiosCoreErrorCode;

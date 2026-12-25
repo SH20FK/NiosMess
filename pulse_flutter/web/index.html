@@ -106,6 +106,13 @@
       <img class="center" aria-hidden="true" src="splash/img/light-1x.png" alt="">
   </picture>
   
+  <script>
+    try {
+      if (typeof Worker !== 'undefined') {
+        window.__niosWorker = new Worker('nios_worker.js');
+      }
+    } catch (_) {}
+  </script>
   <script src="flutter_bootstrap.js" async=""></script>
 
 

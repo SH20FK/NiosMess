@@ -775,6 +775,7 @@ mod imp {
         key_bytes: Vec<u8>,
         keys: StorageKeys,
         hot_mirror: Rc<RefCell<MemoryStore>>,
+        ui_chats_mirror: Rc<RefCell<std::collections::HashMap<i64, Vec<crate::ui_vm::UiChatRow>>>>,
     }
 
     struct WebState {
@@ -948,6 +949,7 @@ mod imp {
         let hot_keys = StorageKeys::from_slice(&key_bytes)?;
         let store = WebStorageStore::open(&normalized_name, &keys).await?;
         let hot_mirror = store.hot_mirror_rc();
+        let ui_chats_mirror = store.ui_chats_mirror_rc();
         let stats = store.stats().await?;
 
         WEB_HOT.with(|c| {
@@ -956,6 +958,7 @@ mod imp {
                 key_bytes,
                 keys: hot_keys,
                 hot_mirror,
+                ui_chats_mirror,
             });
         });
         let old = WEB_ENGINE.with(|c| c.borrow_mut().replace(WebState { keys, store }));
@@ -1047,20 +1050,16 @@ mod imp {
         account_id: i64,
         limit: Option<u32>,
     ) -> Result<Vec<crate::ui_vm::UiChatRow>, StorageError> {
-        let raws = get_chats_sync(account_id, limit)?;
-        let mut out = Vec::with_capacity(raws.len());
-        for raw in raws {
-            let record = StorageChatRecord {
-                chat_id: 0,
-                sort_order: 0,
-                is_secret: false,
-                is_pinned: false,
-                last_activity_ms: 0,
-                payload_json: raw,
+        WEB_HOT.with(|cell| {
+            let borrow = cell.borrow();
+            let hot = borrow.as_ref().ok_or(StorageError::NotInitialized)?;
+            let mirror = hot.ui_chats_mirror.borrow();
+            let Some(rows) = mirror.get(&account_id) else {
+                return Ok(Vec::new());
             };
-            out.push(crate::ui_vm::projector::project_chat_row(&record));
-        }
-        Ok(out)
+            let take_n = limit.map_or(rows.len(), |l| (l as usize).min(rows.len()));
+            Ok(rows[..take_n].to_vec())
+        })
     }
 
     pub async fn get_chats(account_id: i64, limit: Option<u32>) -> Result<Vec<String>, StorageError> {

@@ -47,3 +47,68 @@ where
 {
     f()
 }
+
+/// Worker-safe global scope helper for `wasm32` so timers, monotonic clocks,
+/// and `fetch` work identically inside both `Window` and `WorkerGlobalScope`.
+#[cfg(target_arch = "wasm32")]
+pub mod web_global {
+    use js_sys::{Date, Function, Promise};
+    use wasm_bindgen::{JsCast, JsValue};
+    use web_sys::{Request, Window, WorkerGlobalScope};
+
+    enum WebScope {
+        Window(Window),
+        Worker(WorkerGlobalScope),
+    }
+
+    fn current_scope() -> Option<WebScope> {
+        let global = js_sys::global();
+        if let Ok(win) = global.clone().dyn_into::<Window>() {
+            return Some(WebScope::Window(win));
+        }
+        if let Ok(worker) = global.dyn_into::<WorkerGlobalScope>() {
+            return Some(WebScope::Worker(worker));
+        }
+        None
+    }
+
+    pub fn set_timeout(cb: &Function, delay_ms: i32) -> Result<i32, JsValue> {
+        match current_scope() {
+            Some(WebScope::Window(w)) => {
+                w.set_timeout_with_callback_and_timeout_and_arguments_0(cb, delay_ms)
+            }
+            Some(WebScope::Worker(w)) => {
+                w.set_timeout_with_callback_and_timeout_and_arguments_0(cb, delay_ms)
+            }
+            None => Err(JsValue::from_str("No Window or WorkerGlobalScope available")),
+        }
+    }
+
+    pub fn clear_timeout(id: i32) {
+        match current_scope() {
+            Some(WebScope::Window(w)) => w.clear_timeout_with_handle(id),
+            Some(WebScope::Worker(w)) => w.clear_timeout_with_handle(id),
+            None => {}
+        }
+    }
+
+    pub fn performance_now() -> f64 {
+        match current_scope() {
+            Some(WebScope::Window(w)) => w
+                .performance()
+                .map_or_else(Date::now, |perf| perf.now()),
+            Some(WebScope::Worker(w)) => w
+                .performance()
+                .map_or_else(Date::now, |perf| perf.now()),
+            None => Date::now(),
+        }
+    }
+
+    pub fn fetch_with_request(req: &Request) -> Result<Promise, JsValue> {
+        match current_scope() {
+            Some(WebScope::Window(w)) => Ok(w.fetch_with_request(req)),
+            Some(WebScope::Worker(w)) => Ok(w.fetch_with_request(req)),
+            None => Err(JsValue::from_str("No Window or WorkerGlobalScope available")),
+        }
+    }
+}

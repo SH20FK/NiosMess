@@ -28,7 +28,7 @@ use super::types::{
 };
 use super::StorageError;
 
-pub const WEB_SCHEMA_VERSION: u32 = 2;
+pub const WEB_SCHEMA_VERSION: u32 = 3;
 
 const STORE_META: &str = "meta";
 const STORE_CHATS: &str = "chats";
@@ -54,6 +54,9 @@ pub struct WebStorageStore {
     db_name: String,
     /// Shared synchronous mirror for cold-start caches (`chats`, `cache_kv`).
     hot_mirror: Rc<RefCell<MemoryStore>>,
+    /// RAM-only plaintext mirror of projected `UiChatRow`s (eliminates 2 of 3
+    /// AES passes on Web cold start). Cleared on close, clear, and erase.
+    ui_chats_mirror: Rc<RefCell<HashMap<i64, Vec<crate::ui_vm::UiChatRow>>>>,
 }
 
 impl WebStorageStore {
@@ -115,11 +118,13 @@ impl WebStorageStore {
             .await;
 
         let shared_mirror = Rc::new(RefCell::new(MemoryStore::new()));
+        let ui_chats_mirror = Rc::new(RefCell::new(HashMap::new()));
         let mut store = match idb_result {
             Ok(rexie) => Self {
                 backend: WebBackend::IndexedDb(rexie),
                 db_name: name.to_owned(),
                 hot_mirror: shared_mirror,
+                ui_chats_mirror,
             },
             Err(_) => {
                 // Incognito or sandboxed contexts may block IndexedDB; keep encrypted memory fallback.
@@ -127,6 +132,7 @@ impl WebStorageStore {
                     backend: WebBackend::Memory(MemoryStore::new()),
                     db_name: name.to_owned(),
                     hot_mirror: shared_mirror,
+                    ui_chats_mirror,
                 }
             }
         };
@@ -137,6 +143,7 @@ impl WebStorageStore {
     }
 
     pub fn close(self) {
+        self.ui_chats_mirror.borrow_mut().clear();
         if let WebBackend::IndexedDb(rexie) = self.backend {
             rexie.close();
         }
@@ -227,6 +234,22 @@ impl WebStorageStore {
         }
         for (acc, rows) in chats_by_acc {
             self.hot_mirror.borrow_mut().save_chats(keys, acc, &rows)?;
+            let mut ui_rows: Vec<crate::ui_vm::UiChatRow> = rows
+                .iter()
+                .map(crate::ui_vm::projector::project_chat_row)
+                .collect();
+            let mut sorted_pairs: Vec<(i64, i64, usize)> = rows
+                .iter()
+                .enumerate()
+                .map(|(i, r)| (r.sort_order, r.chat_id, i))
+                .collect();
+            sorted_pairs.sort_by_key(|t| (t.0, t.1));
+            let ordered_ui = sorted_pairs
+                .into_iter()
+                .map(|(_, _, idx)| ui_rows[idx].clone())
+                .collect();
+            ui_rows.clear();
+            self.ui_chats_mirror.borrow_mut().insert(acc, ordered_ui);
         }
 
         let kv_rows = tx
@@ -265,6 +288,10 @@ impl WebStorageStore {
 
     pub fn hot_mirror_rc(&self) -> Rc<RefCell<MemoryStore>> {
         Rc::clone(&self.hot_mirror)
+    }
+
+    pub fn ui_chats_mirror_rc(&self) -> Rc<RefCell<HashMap<i64, Vec<crate::ui_vm::UiChatRow>>>> {
+        Rc::clone(&self.ui_chats_mirror)
     }
 
     pub async fn get_meta_flag(&self, key: &str) -> Result<bool, StorageError> {
@@ -407,6 +434,15 @@ impl WebStorageStore {
             mem.save_chats(keys, account_id, rows)?;
         }
         self.hot_mirror.borrow_mut().save_chats(keys, account_id, rows)?;
+        let mut sorted: Vec<&StorageChatRecord> = rows.iter().collect();
+        sorted.sort_by_key(|r| (r.sort_order, r.chat_id));
+        let ordered_ui: Vec<crate::ui_vm::UiChatRow> = sorted
+            .into_iter()
+            .map(crate::ui_vm::projector::project_chat_row)
+            .collect();
+        self.ui_chats_mirror
+            .borrow_mut()
+            .insert(account_id, ordered_ui);
         Ok(())
     }
 
@@ -656,6 +692,7 @@ impl WebStorageStore {
             mem.clear_all_chats();
         }
         self.hot_mirror.borrow_mut().clear_all_chats();
+        self.ui_chats_mirror.borrow_mut().clear();
         Ok(())
     }
 
@@ -794,15 +831,27 @@ impl WebStorageStore {
             let obj = match existing {
                 Some(o) => {
                     Reflect::set(&o, &JsValue::from_str("highest_server_id"), &JsValue::from_f64(next_high as f64)).ok();
+                    Reflect::set(&o, &JsValue::from_str("bounds_valid"), &JsValue::from_bool(false)).ok();
                     o
                 }
                 None => js_obj(&[
                     ("k", JsValue::from_str(&state_key)),
                     ("acc", JsValue::from_str(&account_id.to_string())),
                     ("highest_server_id", JsValue::from_f64(next_high as f64)),
+                    ("bounds_valid", JsValue::from_bool(false)),
                 ]),
             };
             state_store.put(&obj, None).await.map_err(map_rexie)?;
+        } else if !remove_ids.is_empty() || !messages.is_empty() {
+            let state_key = format!("{account_id}:{chat_id}");
+            let existing = state_store
+                .get(JsValue::from_str(&state_key))
+                .await
+                .map_err(map_rexie)?;
+            if let Some(o) = existing {
+                Reflect::set(&o, &JsValue::from_str("bounds_valid"), &JsValue::from_bool(false)).ok();
+                state_store.put(&o, None).await.map_err(map_rexie)?;
+            }
         }
 
         tx.commit().await.map_err(map_rexie)?;
@@ -822,8 +871,43 @@ impl WebStorageStore {
             return Ok(mem.window_bounds(account_id, chat_id, now_ms));
         };
 
+        let state_key = format!("{account_id}:{chat_id}");
+        let fast_tx = rexie
+            .transaction(&[STORE_CHAT_STATE], TransactionMode::ReadOnly)
+            .map_err(map_rexie)?;
+        let state_item = fast_tx
+            .store(STORE_CHAT_STATE)
+            .map_err(map_rexie)?
+            .get(JsValue::from_str(&state_key))
+            .await
+            .map_err(map_rexie)?;
+        fast_tx.done().await.map_err(map_rexie)?;
+
+        let highest_server_id = state_item
+            .as_ref()
+            .and_then(|o| get_f64(o, "highest_server_id").ok())
+            .map_or(0, |v| v as i64);
+
+        // O(1) fast path when cached bounds are valid and no visible row expired.
+        if let Some(ref st) = state_item {
+            if get_bool(st, "bounds_valid") {
+                let next_exp = get_f64(st, "next_expiry_ms").unwrap_or(0.0) as i64;
+                if next_exp == 0 || now_ms < next_exp {
+                    let stored_count = get_f64(st, "stored_count").unwrap_or(0.0) as i64;
+                    let first_order_key = get_str(st, "first_order_key").ok().filter(|s| !s.is_empty());
+                    let last_order_key = get_str(st, "last_order_key").ok().filter(|s| !s.is_empty());
+                    return Ok(StorageWindowBounds {
+                        stored_count,
+                        highest_server_id,
+                        first_order_key,
+                        last_order_key,
+                    });
+                }
+            }
+        }
+
         let tx = rexie
-            .transaction(&[STORE_MESSAGES, STORE_CHAT_STATE], TransactionMode::ReadOnly)
+            .transaction(&[STORE_MESSAGES], TransactionMode::ReadOnly)
             .map_err(map_rexie)?;
         let mut lower_bound = format!("m:{account_id}:{chat_id}:");
         let upper_bound = format!("m:{account_id}:{chat_id}:\u{ffff}");
@@ -832,6 +916,7 @@ impl WebStorageStore {
         let mut stored_count = 0i64;
         let mut first_order_key: Option<String> = None;
         let mut last_order_key: Option<String> = None;
+        let mut next_expiry_ms = 0i64;
         const CHUNK_SIZE: u32 = 512;
         loop {
             let range = KeyRange::bound(
@@ -856,6 +941,12 @@ impl WebStorageStore {
                             first_order_key = Some(k.clone());
                         }
                         last_order_key = Some(k);
+                        if let Ok(exp) = get_f64(&obj, "expires_at_ms") {
+                            let exp_i = exp as i64;
+                            if exp_i > now_ms && (next_expiry_ms == 0 || exp_i < next_expiry_ms) {
+                                next_expiry_ms = exp_i;
+                            }
+                        }
                     }
                 }
             }
@@ -868,17 +959,41 @@ impl WebStorageStore {
             lower_bound = cursor;
             lower_open = true;
         }
-
-        let state_item = tx
-            .store(STORE_CHAT_STATE)
-            .map_err(map_rexie)?
-            .get(JsValue::from_str(&format!("{account_id}:{chat_id}")))
-            .await
-            .map_err(map_rexie)?;
-        let highest_server_id = state_item
-            .and_then(|o| get_f64(&o, "highest_server_id").ok())
-            .map_or(0, |v| v as i64);
         tx.done().await.map_err(map_rexie)?;
+
+        // Backfill cached bounds into STORE_CHAT_STATE so subsequent calls are O(1).
+        if let Ok(wtx) = rexie.transaction(&[STORE_CHAT_STATE], TransactionMode::ReadWrite) {
+            if let Ok(store) = wtx.store(STORE_CHAT_STATE) {
+                let first_val = first_order_key
+                    .as_deref()
+                    .map_or(JsValue::NULL, JsValue::from_str);
+                let last_val = last_order_key
+                    .as_deref()
+                    .map_or(JsValue::NULL, JsValue::from_str);
+                let updated = match state_item {
+                    Some(o) => {
+                        Reflect::set(&o, &JsValue::from_str("bounds_valid"), &JsValue::from_bool(true)).ok();
+                        Reflect::set(&o, &JsValue::from_str("stored_count"), &JsValue::from_f64(stored_count as f64)).ok();
+                        Reflect::set(&o, &JsValue::from_str("first_order_key"), &first_val).ok();
+                        Reflect::set(&o, &JsValue::from_str("last_order_key"), &last_val).ok();
+                        Reflect::set(&o, &JsValue::from_str("next_expiry_ms"), &JsValue::from_f64(next_expiry_ms as f64)).ok();
+                        o
+                    }
+                    None => js_obj(&[
+                        ("k", JsValue::from_str(&state_key)),
+                        ("acc", JsValue::from_str(&account_id.to_string())),
+                        ("highest_server_id", JsValue::from_f64(highest_server_id as f64)),
+                        ("bounds_valid", JsValue::from_bool(true)),
+                        ("stored_count", JsValue::from_f64(stored_count as f64)),
+                        ("first_order_key", first_val),
+                        ("last_order_key", last_val),
+                        ("next_expiry_ms", JsValue::from_f64(next_expiry_ms as f64)),
+                    ]),
+                };
+                let _ = store.put(&updated, None).await;
+                let _ = wtx.commit().await;
+            }
+        }
 
         Ok(StorageWindowBounds {
             stored_count,
@@ -1129,14 +1244,14 @@ impl WebStorageStore {
             )
             .map_err(map_idb)?;
             let pairs = msg_store
-                .scan(Some(range), Some(1), None, Some(Direction::Prev))
+                .scan(Some(range), Some(8), None, Some(Direction::Prev))
                 .await
                 .map_err(map_rexie)?;
             pairs.into_iter().find_map(|(_, obj)| {
                 if !is_idb_row_visible(&obj, now_ms) {
                     return None;
                 }
-                let sender_id = get_f64(&obj, "sender_id").ok()? as i64;
+                let sender_id = get_str(&obj, "sender_id_str").ok()?.parse::<i64>().ok()?;
                 let sent_micros = get_f64(&obj, "sent_micros").ok()? as i64;
                 Some(crate::ui_vm::BoundarySentinel {
                     sender_id,
@@ -1156,14 +1271,14 @@ impl WebStorageStore {
             )
             .map_err(map_idb)?;
             let pairs = msg_store
-                .scan(Some(range), Some(1), None, Some(Direction::Next))
+                .scan(Some(range), Some(8), None, Some(Direction::Next))
                 .await
                 .map_err(map_rexie)?;
             pairs.into_iter().find_map(|(_, obj)| {
                 if !is_idb_row_visible(&obj, now_ms) {
                     return None;
                 }
-                let sender_id = get_f64(&obj, "sender_id").ok()? as i64;
+                let sender_id = get_str(&obj, "sender_id_str").ok()?.parse::<i64>().ok()?;
                 let sent_micros = get_f64(&obj, "sent_micros").ok()? as i64;
                 Some(crate::ui_vm::BoundarySentinel {
                     sender_id,
@@ -2125,6 +2240,7 @@ impl WebStorageStore {
             mem.erase_account(account_id);
         }
         self.hot_mirror.borrow_mut().erase_account(account_id);
+        self.ui_chats_mirror.borrow_mut().remove(&account_id);
         Ok(())
     }
 }

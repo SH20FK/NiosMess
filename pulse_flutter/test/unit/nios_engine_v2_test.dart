@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nios_core_ffi/nios_core_ffi.dart';
@@ -578,6 +580,60 @@ void main() {
       );
       expect(reducer.items, isEmpty);
       expect(reducer.invalidated, isTrue);
+    });
+  });
+
+  group('Phase 4 Web Worker binary RPC protocol', () {
+    test('NiosWorkerFrameHeader round-trips 16-byte LE header and rejects short buffers', () {
+      const header = NiosWorkerFrameHeader(
+        reqId: 42,
+        opCode: NiosWorkerFrameHeader.opUiParseText,
+        flags: NiosWorkerFrameHeader.flagStreamEvent,
+        accountGen: 7,
+        payloadLen: 3,
+      );
+      final encoded = header.encodeWithPayload(
+        Uint8List.fromList(<int>[1, 2, 3]),
+      );
+      expect(encoded.length, NiosWorkerFrameHeader.byteLength + 3);
+
+      final decoded = NiosWorkerFrameHeader.decode(encoded);
+      expect(decoded.reqId, 42);
+      expect(decoded.opCode, NiosWorkerFrameHeader.opUiParseText);
+      expect(decoded.isStreamEvent, isTrue);
+      expect(decoded.isStreamEnd, isFalse);
+      expect(decoded.isError, isFalse);
+      expect(decoded.accountGen, 7);
+      expect(decoded.payloadLen, 3);
+
+      expect(
+        () => NiosWorkerFrameHeader.decode(Uint8List(8)),
+        throwsA(isA<ArgumentError>()),
+      );
+    });
+
+    test('NiosWorkerFenceGuard rejects stale frames after accountGen bump', () {
+      final guard = NiosWorkerFenceGuard(initialAccountGen: 2);
+      const ok = NiosWorkerFrameHeader(
+        reqId: 1,
+        opCode: NiosWorkerFrameHeader.opPing,
+        flags: 0,
+        accountGen: 2,
+        payloadLen: 0,
+      );
+      expect(guard.accept(ok), isTrue);
+
+      guard.bumpTo(3);
+      expect(guard.accept(ok), isFalse);
+
+      const fresh = NiosWorkerFrameHeader(
+        reqId: 2,
+        opCode: NiosWorkerFrameHeader.opPing,
+        flags: 0,
+        accountGen: 3,
+        payloadLen: 0,
+      );
+      expect(guard.accept(fresh), isTrue);
     });
   });
 }
