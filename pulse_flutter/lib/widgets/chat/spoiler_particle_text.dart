@@ -101,6 +101,8 @@ class _SpoilerParticleSpan extends StatefulWidget {
 class _SpoilerParticleSpanState extends State<_SpoilerParticleSpan>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
+  late final AnimationController _revealController;
+  late final Animation<double> _revealOpacity;
   bool _revealed = false;
 
   @override
@@ -109,12 +111,37 @@ class _SpoilerParticleSpanState extends State<_SpoilerParticleSpan>
     _controller = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 2200),
-    )..repeat();
+    );
+    _revealController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 220),
+    );
+    _revealOpacity = CurvedAnimation(
+      parent: _revealController,
+      curve: Curves.easeOut,
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _syncTicker();
+  }
+
+  void _syncTicker() {
+    final bool shouldAnimate =
+        !_revealed && !context.reduceMotion && TickerMode.valuesOf(context).enabled;
+    if (shouldAnimate && !_controller.isAnimating) {
+      _controller.repeat();
+    } else if (!shouldAnimate && _controller.isAnimating) {
+      _controller.stop();
+    }
   }
 
   @override
   void dispose() {
     _controller.dispose();
+    _revealController.dispose();
     super.dispose();
   }
 
@@ -123,25 +150,24 @@ class _SpoilerParticleSpanState extends State<_SpoilerParticleSpan>
     HapticService.reaction();
     setState(() => _revealed = true);
     _controller.stop();
+    if (context.reduceMotion) {
+      _revealController.value = 1.0;
+    } else {
+      _revealController.forward(from: 0.0);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final bool reduceMotion = context.reduceMotion;
-    if (reduceMotion && _controller.isAnimating) {
-      _controller.stop();
-    }
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: _revealed ? null : _reveal,
       child: Stack(
         alignment: Alignment.centerLeft,
         children: <Widget>[
-          AnimatedOpacity(
-            duration: reduceMotion
-                ? Duration.zero
-                : const Duration(milliseconds: 220),
-            opacity: _revealed ? 1.0 : 0.0,
+          FadeTransition(
+            opacity: _revealOpacity,
             child: Text(widget.text, style: widget.style),
           ),
           if (!_revealed)

@@ -623,7 +623,7 @@ class MessageBubble extends ConsumerWidget {
       );
     }
 
-    return RepaintBoundary(child: content);
+    return content;
   }
 
 }

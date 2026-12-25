@@ -99,10 +99,37 @@ class UploadQueueNotifier extends Notifier<Map<String, UploadTask>> {
       <String, UploadSpeedTracker>{};
   final Map<String, DateTime> _lastUiUpdates = <String, DateTime>{};
   final Map<String, double> _lastReportedProgress = <String, double>{};
+  final Map<String, ValueNotifier<double>> _progressNotifiers =
+      <String, ValueNotifier<double>>{};
   static const Duration _uiProgressInterval = Duration(milliseconds: 80);
+
+  /// Leaf 120 Hz progress ticker for a single upload. Updates without cloning
+  /// the Riverpod state map or rebuilding the enclosing `MessageBubble`.
+  ValueListenable<double> progressListenable(String localId) =>
+      _progressNotifiers.putIfAbsent(
+        localId,
+        () => ValueNotifier<double>(state[localId]?.progress ?? 0.0),
+      );
+
+  void _emitProgress(String localId, double progress) {
+    _progressNotifiers
+        .putIfAbsent(localId, () => ValueNotifier<double>(progress))
+        .value = progress;
+  }
+
+  void _disposeProgressNotifier(String localId) {
+    final ValueNotifier<double>? n = _progressNotifiers.remove(localId);
+    n?.dispose();
+  }
 
   @override
   Map<String, UploadTask> build() {
+    ref.onDispose(() {
+      for (final ValueNotifier<double> n in _progressNotifiers.values) {
+        n.dispose();
+      }
+      _progressNotifiers.clear();
+    });
     // Crash recovery: encrypted staging files from a previous process must
     // not pile up in the temp directory.
     unawaited(_sweepStaleEncryptions());
@@ -279,14 +306,17 @@ class UploadQueueNotifier extends Notifier<Map<String, UploadTask>> {
                   frac >= 1.0) {
                 _lastUiUpdates[localId] = now;
                 _lastReportedProgress[localId] = encProgress;
-                state = {
-                  ...state,
-                  localId: currentTask.copyWith(
-                    progress: encProgress,
-                    bytesSent: (task.fileSize * encProgress).round(),
-                    stage: UploadStage.uploading,
-                  ),
-                };
+                _emitProgress(localId, encProgress);
+                if (frac >= 1.0 || currentTask.stage != UploadStage.uploading) {
+                  state = {
+                    ...state,
+                    localId: currentTask.copyWith(
+                      progress: encProgress,
+                      bytesSent: (task.fileSize * encProgress).round(),
+                      stage: UploadStage.uploading,
+                    ),
+                  };
+                }
               }
             },
           );
@@ -335,15 +365,21 @@ class UploadQueueNotifier extends Notifier<Map<String, UploadTask>> {
                 if (shouldPublish) {
                   _lastUiUpdates[localId] = now;
                   _lastReportedProgress[localId] = cappedProgress;
-                  state = {
-                    ...state,
-                    localId: currentTask.copyWith(
-                      progress: cappedProgress,
-                      bytesSent: sent,
-                      stage: UploadStage.uploading,
-                      metrics: metrics,
-                    ),
-                  };
+                  _emitProgress(localId, cappedProgress);
+                  // Keep Riverpod map churn off intermediate 80 ms progress ticks;
+                  // emit state changes on stage transitions and completion threshold.
+                  if (cappedProgress >= 0.99 ||
+                      currentTask.stage != UploadStage.uploading) {
+                    state = {
+                      ...state,
+                      localId: currentTask.copyWith(
+                        progress: cappedProgress,
+                        bytesSent: sent,
+                        stage: UploadStage.uploading,
+                        metrics: metrics,
+                      ),
+                    };
+                  }
                 }
               }
             },
@@ -494,6 +530,7 @@ class UploadQueueNotifier extends Notifier<Map<String, UploadTask>> {
     _speedTrackers.remove(localId);
     _lastUiUpdates.remove(localId);
     _lastReportedProgress.remove(localId);
+    _disposeProgressNotifier(localId);
     state = {...state}..remove(localId);
     final int tempId = int.tryParse(localId) ?? 0;
     ref

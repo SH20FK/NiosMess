@@ -592,6 +592,11 @@ impl NativeSqliteStore {
                     "DELETE FROM message_search_tokens WHERE account_id = ?1 AND chat_id = ?2 AND msg_id = ?3",
                 )
                 .map_err(map_sql_err)?;
+            let mut del_facts = tx
+                .prepare_cached(
+                    "DELETE FROM message_fact_rows WHERE account_id = ?1 AND chat_id = ?2 AND msg_id = ?3",
+                )
+                .map_err(map_sql_err)?;
             let mut upsert_msg = tx
                 .prepare_cached(
                     "INSERT OR REPLACE INTO messages
@@ -635,6 +640,9 @@ impl NativeSqliteStore {
                             .execute(params![account_id, chat_id, old_id])
                             .map_err(map_sql_err)?;
                         del_tok
+                            .execute(params![account_id, chat_id, old_id])
+                            .map_err(map_sql_err)?;
+                        del_facts
                             .execute(params![account_id, chat_id, old_id])
                             .map_err(map_sql_err)?;
                     }

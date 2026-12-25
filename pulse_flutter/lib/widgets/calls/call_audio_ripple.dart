@@ -29,18 +29,13 @@ class CallAudioRipple extends StatelessWidget {
           if (isActive)
             Positioned.fill(
               child: RepaintBoundary(
-                child: AnimatedBuilder(
-                  animation: animation,
-                  builder: (context, _) {
-                    return CustomPaint(
-                      painter: _AudioRipplePainter(
-                        progress: animation.value,
-                        primaryColor: scheme.primary,
-                        tertiaryColor: scheme.tertiary,
-                        baseSize: size,
-                      ),
-                    );
-                  },
+                child: CustomPaint(
+                  painter: _AudioRipplePainter(
+                    animation: animation,
+                    primaryColor: scheme.primary,
+                    tertiaryColor: scheme.tertiary,
+                    baseSize: size,
+                  ),
                 ),
               ),
             ),
@@ -59,19 +54,22 @@ class CallAudioRipple extends StatelessWidget {
 
 class _AudioRipplePainter extends CustomPainter {
   _AudioRipplePainter({
-    required this.progress,
+    required this.animation,
     required this.primaryColor,
     required this.tertiaryColor,
     required this.baseSize,
-  });
+  }) : super(repaint: animation);
 
-  final double progress;
+  final Animation<double> animation;
   final Color primaryColor;
   final Color tertiaryColor;
   final double baseSize;
+  final Paint _strokePaint = Paint()..style = PaintingStyle.stroke;
+  final Paint _fillPaint = Paint()..style = PaintingStyle.fill;
 
   @override
   void paint(Canvas canvas, Size size) {
+    final double progress = animation.value;
     final center = Offset(size.width / 2, size.height / 2);
     final maxRadius = min(size.width, size.height) / 2;
     final baseRadius = baseSize * 0.52;
@@ -86,27 +84,24 @@ class _AudioRipplePainter extends CustomPainter {
       final ringColor = Color.lerp(primaryColor, tertiaryColor, (i / ringCount))!
           .withValues(alpha: alpha);
 
-      final paint = Paint()
+      _strokePaint
         ..color = ringColor
-        ..style = PaintingStyle.stroke
         ..strokeWidth = (3.0 * (1.0 - ringProgress * 0.6)).clamp(1.0, 3.0);
 
-      canvas.drawCircle(center, currentRadius, paint);
+      canvas.drawCircle(center, currentRadius, _strokePaint);
 
       // Subtle translucent inner wave
       if (i == 0) {
-        final fillPaint = Paint()
-          ..color = primaryColor.withValues(alpha: alpha * 0.18)
-          ..style = PaintingStyle.fill;
-        canvas.drawCircle(center, currentRadius * 0.96, fillPaint);
+        _fillPaint.color = primaryColor.withValues(alpha: alpha * 0.18);
+        canvas.drawCircle(center, currentRadius * 0.96, _fillPaint);
       }
     }
   }
 
   @override
   bool shouldRepaint(_AudioRipplePainter oldDelegate) {
-    return oldDelegate.progress != progress ||
-        oldDelegate.primaryColor != primaryColor ||
-        oldDelegate.tertiaryColor != tertiaryColor;
+    return oldDelegate.primaryColor != primaryColor ||
+        oldDelegate.tertiaryColor != tertiaryColor ||
+        oldDelegate.baseSize != baseSize;
   }
 }

@@ -218,35 +218,54 @@ class _VoiceRecordingPanelState extends State<VoiceRecordingPanel>
 }
 
   Widget _waveform(ColorScheme scheme) {
-    const barCount = 24;
-    final history = widget.amplitudeHistory;
-    return SizedBox(
-      height: 28,
-      child: Row(
-        children: List.generate(barCount, (i) {
-          final index = history.length - barCount + i;
-          final amplitude = index >= 0 && index < history.length
-              ? history[index]
-              : 0.0;
-          return Flexible(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 1),
-              child: AnimatedContainer(
-                duration: context.reduceMotion
-                    ? Duration.zero
-                    : M3Durations.short2,
-                curve: M3SpringCurves.expressiveDecel,
-                width: 3,
-                height: (amplitude * 24).clamp(3, 28),
-                decoration: BoxDecoration(
-                  color: scheme.primary,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ),
-          );
-        }),
+    return RepaintBoundary(
+      child: SizedBox(
+        height: 28,
+        child: CustomPaint(
+          painter: _RecordingWaveformPainter(
+            history: widget.amplitudeHistory,
+            color: scheme.primary,
+          ),
+        ),
       ),
     );
   }
+}
+
+class _RecordingWaveformPainter extends CustomPainter {
+  _RecordingWaveformPainter({
+    required this.history,
+    required this.color,
+  }) : _barPaint = Paint()..color = color;
+
+  final List<double> history;
+  final Color color;
+  final Paint _barPaint;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const int barCount = 24;
+    if (size.width <= 0 || size.height <= 0) return;
+    final double slotW = size.width / barCount;
+    final double barW = (slotW - 2.0).clamp(1.5, 4.0);
+    final double midY = size.height / 2;
+    for (int i = 0; i < barCount; i++) {
+      final int index = history.length - barCount + i;
+      final double amplitude =
+          index >= 0 && index < history.length ? history[index] : 0.0;
+      final double h = (amplitude * 24.0).clamp(3.0, size.height);
+      final double x = i * slotW + (slotW - barW) / 2;
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTWH(x, midY - h / 2, barW, h),
+          const Radius.circular(2),
+        ),
+        _barPaint,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_RecordingWaveformPainter old) =>
+      old.color != color || old.history != history;
 }

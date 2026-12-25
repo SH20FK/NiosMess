@@ -387,7 +387,7 @@ extension _MessageBubbleMedia on MessageBubble {
             fit: BoxFit.cover,
             placeholder: (BuildContext context) => SizedBox(
               width: double.infinity,
-              height: bubbleMinHeight,
+              height: bubbleMaxHeight,
               child: Center(
                 child: AppLoadingIndicator(
                   color: isMine ? scheme.onPrimary : scheme.primary,
@@ -397,7 +397,7 @@ extension _MessageBubbleMedia on MessageBubble {
             errorWidget: (BuildContext context, Object error) {
               return Container(
                 width: double.infinity,
-                height: bubbleMinHeight,
+                height: bubbleMaxHeight,
                 alignment: Alignment.center,
                 color: isMine
                     ? scheme.onPrimary.withValues(alpha: 0.12)

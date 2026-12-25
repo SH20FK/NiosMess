@@ -63,7 +63,7 @@ class _CallDevicesDialogState extends ConsumerState<CallDevicesDialog> {
   bool _ready = false, _busy = false, _toneBusy = false, _reading = false;
   bool? _serverIsPlus;
   String? _error;
-  double? _level;
+  final ValueNotifier<double?> _levelNotifier = ValueNotifier<double?>(null);
   int _generation = 0;
   @override
   void initState() {
@@ -126,7 +126,7 @@ class _CallDevicesDialogState extends ConsumerState<CallDevicesDialog> {
     setState(() {
       _busy = true;
       _error = null;
-      _level = null;
+      _levelNotifier.value = null;
     });
     try {
       await _releasePreview();
@@ -162,7 +162,7 @@ class _CallDevicesDialogState extends ConsumerState<CallDevicesDialog> {
         try {
           final level = await _meter!.readLevel();
           if (mounted && generation == _generation) {
-            setState(() => _level = level);
+            _levelNotifier.value = level;
           }
         } catch (_) {
         } finally {
@@ -249,6 +249,7 @@ class _CallDevicesDialogState extends ConsumerState<CallDevicesDialog> {
   void dispose() {
     ++_generation;
     _timer?.cancel();
+    _levelNotifier.dispose();
     _customServerCtrl.dispose();
     _customUserCtrl.dispose();
     _customPassCtrl.dispose();
@@ -469,41 +470,58 @@ class _CallDevicesDialogState extends ConsumerState<CallDevicesDialog> {
                                 ),
                               ),
                             const SizedBox(height: AppSpacing.sm),
-                            Text(
-                              _level == null
-                                  ? l.callDeviceLevelUnavailable
-                                  : l.callDeviceSpeak,
-                              style: textTheme.bodySmall?.copyWith(
-                                color: scheme.onSurfaceVariant,
-                              ),
-                            ),
-                            if (_level != null) ...[
-                              const SizedBox(height: AppSpacing.xs),
-                              Semantics(
-                                label: l.callDeviceMicrophone,
-                                value: '${(_level! * 100).round()}%',
-                                child: Row(
-                                  children: [
-                                    for (var i = 0; i < 16; i++)
-                                      Expanded(
-                                        child: Container(
-                                          height: 12,
-                                          margin: const EdgeInsets.all(2),
-                                          decoration: BoxDecoration(
-                                            color: i / 16 < _level!
-                                                ? scheme.primary
-                                                : scheme
-                                                      .surfaceContainerHighest,
-                                            borderRadius: BorderRadius.circular(
-                                              4,
-                                            ),
+                            RepaintBoundary(
+                              child: ValueListenableBuilder<double?>(
+                                valueListenable: _levelNotifier,
+                                builder: (BuildContext context, double? level, _) =>
+                                    Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Text(
+                                          level == null
+                                              ? l.callDeviceLevelUnavailable
+                                              : l.callDeviceSpeak,
+                                          style: textTheme.bodySmall?.copyWith(
+                                            color: scheme.onSurfaceVariant,
                                           ),
                                         ),
-                                      ),
-                                  ],
-                                ),
+                                        if (level != null) ...[
+                                          const SizedBox(height: AppSpacing.xs),
+                                          Semantics(
+                                            label: l.callDeviceMicrophone,
+                                            value: '${(level * 100).round()}%',
+                                            child: Row(
+                                              children: [
+                                                for (var i = 0; i < 16; i++)
+                                                  Expanded(
+                                                    child: Container(
+                                                      height: 12,
+                                                      margin:
+                                                          const EdgeInsets.all(
+                                                            2,
+                                                          ),
+                                                      decoration: BoxDecoration(
+                                                        color: i / 16 < level
+                                                            ? scheme.primary
+                                                            : scheme
+                                                                  .surfaceContainerHighest,
+                                                        borderRadius:
+                                                            BorderRadius.circular(
+                                                              4,
+                                                            ),
+                                                      ),
+                                                    ),
+                                                  ),
+                                              ],
+                                            ),
+                                          ),
+                                        ],
+                                      ],
+                                    ),
                               ),
-                            ],
+                            ),
                           ],
                           if (_error != null) ...[
                             const SizedBox(height: AppSpacing.sm),

@@ -514,7 +514,7 @@ mod imp {
     ) -> Result<facet_index::StorageFacetCounts, StorageError> {
         verify_fence(account_id, expected_account_gen, None)?;
         hal::run_blocking(move || {
-            with_db(|keys, db| {
+            with_async_read_db(|keys, db| {
                 verify_fence(account_id, expected_account_gen, None)?;
                 db.get_facet_counts(keys, account_id, chat_id)
             })
@@ -533,7 +533,7 @@ mod imp {
     ) -> Result<Vec<facet_index::StorageFacetHit>, StorageError> {
         verify_fence(account_id, expected_account_gen, None)?;
         hal::run_blocking(move || {
-            with_db(|keys, db| {
+            with_async_read_db(|keys, db| {
                 verify_fence(account_id, expected_account_gen, None)?;
                 db.query_facets(
                     keys,
@@ -567,7 +567,7 @@ mod imp {
     }
 
     pub async fn get_draft(account_id: i64, chat_id: i64) -> Result<Option<String>, StorageError> {
-        hal::run_blocking(move || with_db(|keys, db| db.get_draft(keys, account_id, chat_id))).await
+        hal::run_blocking(move || with_async_read_db(|keys, db| db.get_draft(keys, account_id, chat_id))).await
     }
 
     pub async fn set_draft(
@@ -613,7 +613,7 @@ mod imp {
     }
 
     pub async fn list_drafts(account_id: i64) -> Result<Vec<StorageDraftEntry>, StorageError> {
-        hal::run_blocking(move || with_db(|keys, db| db.list_drafts(keys, account_id))).await
+        hal::run_blocking(move || with_async_read_db(|keys, db| db.list_drafts(keys, account_id))).await
     }
 
     pub async fn purge_chat(account_id: i64, chat_id: i64) -> Result<(), StorageError> {

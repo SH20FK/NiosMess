@@ -1,8 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
-import 'dart:typed_data';
 import 'package:audio_session/audio_session.dart';
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:just_audio/just_audio.dart';
@@ -48,28 +48,44 @@ class VoiceMessagePlayer extends StatefulWidget {
 }
 
 class _VoiceMessagePlayerState extends State<VoiceMessagePlayer> {
-  late final AudioPlayer _player;
+  AudioPlayer? _player;
+  Future<void>? _setupFuture;
+  bool _audioReady = false;
   final ValueNotifier<Duration> _positionNotifier = ValueNotifier<Duration>(
     Duration.zero,
   );
+  final ValueNotifier<double> _progressNotifier = ValueNotifier<double>(0.0);
+  final ValueNotifier<int> _remainingSecNotifier = ValueNotifier<int>(0);
   Duration _duration = Duration.zero;
   late List<double> _waveformBars;
   bool _seeking = false;
   MediaPlaybackSource? _playbackSource;
   int _sourceGeneration = 0;
 
+  void _syncTimeNotifiers(Duration pos) {
+    _positionNotifier.value = pos;
+    final int totalMs = _duration.inMilliseconds;
+    _progressNotifier.value = totalMs > 0
+        ? (pos.inMilliseconds / totalMs).clamp(0.0, 1.0)
+        : 0.0;
+    final int remSec = (_duration - pos).inSeconds.clamp(0, 9999);
+    if (_remainingSecNotifier.value != remSec) {
+      _remainingSecNotifier.value = remSec;
+    }
+  }
+
   @override
   void initState() {
     super.initState();
     _duration = Duration(seconds: widget.durationSeconds.clamp(0, 359999));
-    _player = AudioPlayer(handleInterruptions: true);
-    _initAudioSession();
+    _remainingSecNotifier.value = _duration.inSeconds.clamp(0, 9999);
     _waveformBars =
         (widget.waveformAmplitudes != null &&
             widget.waveformAmplitudes!.isNotEmpty)
         ? _resampleWaveform(widget.waveformAmplitudes!, 50)
         : List<double>.filled(50, 0.35);
-    _setupPlayer();
+    // Do NOT create AudioPlayer or download audio in initState — defer until
+    // user taps play or seeks, keeping chat scroll/mount completely free of I/O.
   }
 
   @override
@@ -84,12 +100,17 @@ class _VoiceMessagePlayerState extends State<VoiceMessagePlayer> {
           : List<double>.filled(50, 0.35);
     }
     if (oldWidget.audioUrl != widget.audioUrl) {
-      _positionNotifier.value = Duration.zero;
       _duration = Duration(seconds: widget.durationSeconds.clamp(0, 359999));
-      _setupPlayer();
+      _audioReady = false;
+      _setupFuture = null;
+      _syncTimeNotifiers(Duration.zero);
+      if (_player != null) {
+        _setupFuture = _setupPlayer();
+      }
     } else if (oldWidget.durationSeconds != widget.durationSeconds &&
         _duration == Duration.zero) {
       _duration = Duration(seconds: widget.durationSeconds.clamp(0, 359999));
+      _syncTimeNotifiers(_positionNotifier.value);
     }
   }
 
@@ -143,12 +164,21 @@ class _VoiceMessagePlayerState extends State<VoiceMessagePlayer> {
     _durationSub = null;
   }
 
+  Future<void> _ensurePlayerReady() {
+    if (_audioReady && _player != null) return Future<void>.value();
+    return _setupFuture ??= _setupPlayer();
+  }
+
   Future<void> _setupPlayer() async {
     final generation = ++_sourceGeneration;
     _cancelSubscriptions();
     if (widget.audioUrl.startsWith('local://')) {
       return;
     }
+    final AudioPlayer player = _player ??= AudioPlayer(
+      handleInterruptions: true,
+    );
+    unawaited(_initAudioSession());
     try {
       Uint8List? fileKey;
       if (widget.e2eeFileKey != null && widget.e2eeFileKey!.isNotEmpty) {
@@ -167,7 +197,7 @@ class _VoiceMessagePlayerState extends State<VoiceMessagePlayer> {
       final oldSource = _playbackSource;
       _playbackSource = source;
       try {
-        await _player.setAudioSource(
+        await player.setAudioSource(
           source.uri != null
               ? AudioSource.uri(source.uri!)
               : AudioSource.file(source.filePath!),
@@ -176,25 +206,32 @@ class _VoiceMessagePlayerState extends State<VoiceMessagePlayer> {
         await oldSource?.close();
       }
       if (!mounted || generation != _sourceGeneration) return;
+      _audioReady = true;
       _duration = Duration(seconds: widget.durationSeconds);
-      _posSub = _player.positionStream.listen((p) {
+      _syncTimeNotifiers(_positionNotifier.value);
+      _posSub = player.positionStream.listen((p) {
         if (mounted && !_seeking) {
-          _positionNotifier.value = p;
+          _syncTimeNotifiers(p);
         }
       });
-      _stateSub = _player.playerStateStream.listen((state) {
+      _stateSub = player.playerStateStream.listen((state) {
         if (state.processingState == ProcessingState.completed) {
           GlobalVoicePlaybackService.instance.unregisterPlaying(
             widget.audioUrl,
           );
-          _positionNotifier.value = Duration.zero;
+          _syncTimeNotifiers(Duration.zero);
         }
         if (mounted) setState(() {});
       });
-      _durationSub = _player.durationStream.listen((d) {
-        if (d != null && mounted) setState(() => _duration = d);
+      _durationSub = player.durationStream.listen((d) {
+        if (d != null && mounted) {
+          _duration = d;
+          _syncTimeNotifiers(_positionNotifier.value);
+        }
       });
-    } catch (_) {}
+    } catch (_) {
+      _setupFuture = null;
+    }
   }
 
   @override
@@ -202,44 +239,65 @@ class _VoiceMessagePlayerState extends State<VoiceMessagePlayer> {
     _sourceGeneration++;
     GlobalVoicePlaybackService.instance.unregisterPlaying(widget.audioUrl);
     _cancelSubscriptions();
-    final source = _playbackSource;
-    unawaited(() async {
-      await _player.dispose();
-      await source?.close();
-    }());
+    final AudioPlayer? player = _player;
+    final MediaPlaybackSource? source = _playbackSource;
+    if (player != null || source != null) {
+      unawaited(() async {
+        await player?.dispose();
+        await source?.close();
+      }());
+    }
     _positionNotifier.dispose();
+    _progressNotifier.dispose();
+    _remainingSecNotifier.dispose();
     super.dispose();
   }
 
-  void _togglePlay() {
-    if (_player.playing) {
-      _player.pause();
+  Future<void> _togglePlay() async {
+    final AudioPlayer? existing = _player;
+    if (existing != null && existing.playing) {
+      existing.pause();
       GlobalVoicePlaybackService.instance.unregisterPlaying(widget.audioUrl);
-    } else {
-      GlobalVoicePlaybackService.instance.registerPlaying(widget.audioUrl, () {
-        if (mounted && _player.playing) {
-          _player.pause();
-          if (mounted) setState(() {});
-        }
-      });
-      if (_positionNotifier.value >= _duration && _duration > Duration.zero) {
-        _player.seek(Duration.zero);
-        _positionNotifier.value = Duration.zero;
-      }
-      _player.play();
+      if (mounted) setState(() {});
+      return;
     }
+    await _ensurePlayerReady();
+    final AudioPlayer? player = _player;
+    if (!mounted || player == null || !_audioReady) return;
+    GlobalVoicePlaybackService.instance.registerPlaying(widget.audioUrl, () {
+      if (mounted && _player?.playing == true) {
+        _player!.pause();
+        if (mounted) setState(() {});
+      }
+    });
+    if (_positionNotifier.value >= _duration && _duration > Duration.zero) {
+      await player.seek(Duration.zero);
+      _syncTimeNotifiers(Duration.zero);
+    }
+    unawaited(player.play());
     if (mounted) setState(() {});
   }
 
   void _seekTo(double fraction) {
     final Duration target = _duration * fraction.clamp(0.0, 1.0);
-    _player.seek(target);
-    _positionNotifier.value = target;
+    _syncTimeNotifiers(target);
+    final AudioPlayer? player = _player;
+    if (player != null && _audioReady) {
+      player.seek(target);
+    } else if (!widget.audioUrl.startsWith('local://')) {
+      unawaited(
+        _ensurePlayerReady().then((_) {
+          if (mounted && _audioReady) {
+            _player?.seek(target);
+          }
+        }),
+      );
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final bool playing = _player.playing;
+    final bool playing = _player?.playing ?? false;
     final Color fg = widget.scheme.primary;
     final Color onFg = widget.scheme.onPrimary;
 
@@ -314,120 +372,104 @@ class _VoiceMessagePlayerState extends State<VoiceMessagePlayer> {
           ),
           const SizedBox(width: 4),
           Expanded(
-            child: ValueListenableBuilder<Duration>(
-              valueListenable: _positionNotifier,
-              builder: (context, pos, _) {
-                final double progress = _duration.inMilliseconds > 0
-                    ? (pos.inMilliseconds / _duration.inMilliseconds).clamp(
-                        0.0,
-                        1.0,
-                      )
-                    : 0.0;
-                final Duration remaining = _duration - pos;
-
-                return Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: <Widget>[
-                    SizedBox(
-                      height: 40,
-                      child: LayoutBuilder(
-                        builder: (context, constraints) {
-                          if (widget.audioUrl.startsWith('local://')) {
-                            final localId = widget.audioUrl.replaceFirst(
-                              'local://',
-                              '',
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                SizedBox(
+                  height: 40,
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      if (widget.audioUrl.startsWith('local://')) {
+                        final localId = widget.audioUrl.replaceFirst(
+                          'local://',
+                          '',
+                        );
+                        return Consumer(
+                          builder: (context, ref, child) {
+                            final task = ref.watch(uploadTaskProvider(localId));
+                            final progressVal = task?.progress ?? 0.0;
+                            return Padding(
+                              padding: const EdgeInsets.only(top: 18),
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(4),
+                                child: AppLoadingIndicator(
+                                  value: progressVal.clamp(0.0, 1.0),
+                                  minHeight: 4,
+                                  color: fg,
+                                  backgroundColor: fg.withValues(alpha: 0.2),
+                                ),
+                              ),
                             );
-                            return Consumer(
-                              builder: (context, ref, child) {
-                                final task = ref.watch(
-                                  uploadTaskProvider(localId),
-                                );
-                                final progressVal = task?.progress ?? 0.0;
-                                return Padding(
-                                  padding: const EdgeInsets.only(top: 18),
-                                  child: ClipRRect(
-                                    borderRadius: BorderRadius.circular(4),
-                                    child: AppLoadingIndicator(
-                                      value: progressVal.clamp(0.0, 1.0),
-                                      minHeight: 4,
-                                      color: fg,
-                                      backgroundColor: fg.withValues(
-                                        alpha: 0.2,
-                                      ),
-                                    ),
-                                  ),
-                                );
-                              },
-                            );
-                          }
-                          return Semantics(
-                            label: context.l10n.mediaPlaybackPosition,
-                            value: '${(progress * 100).round()}%',
-                            increasedValue:
-                                '${((progress + 0.1).clamp(0.0, 1.0) * 100).round()}%',
-                            decreasedValue:
-                                '${((progress - 0.1).clamp(0.0, 1.0) * 100).round()}%',
-                            slider: true,
-                            onIncrease: () => _seekTo(progress + 0.1),
-                            onDecrease: () => _seekTo(progress - 0.1),
-                            child: GestureDetector(
-                              onTapDown: (TapDownDetails details) {
-                                final double localX = details.localPosition.dx;
-                                final double width = constraints.maxWidth;
-                                if (width > 0) _seekTo(localX / width);
-                              },
-                              onHorizontalDragStart: (_) => _seeking = true,
-                              onHorizontalDragUpdate:
-                                  (DragUpdateDetails details) {
-                                    final double localX =
-                                        details.localPosition.dx;
-                                    final double width = constraints.maxWidth;
-                                    if (width > 0) _seekTo(localX / width);
-                                  },
-                              onHorizontalDragEnd: (_) => _seeking = false,
-                              onHorizontalDragCancel: () => _seeking = false,
-                              child: Padding(
-                                padding: const EdgeInsets.only(top: 6),
-                                child: RepaintBoundary(
-                                  child: CustomPaint(
-                                    key: const ValueKey(
-                                      'voice-message-waveform',
-                                    ),
-                                    size: Size(constraints.maxWidth, 34),
-                                    painter: _WaveformPainter(
-                                      bars: _waveformBars,
-                                      progress: progress,
-                                      playedColor: fg,
-                                      unplayedColor: fg.withValues(alpha: 0.30),
-                                    ),
-                                  ),
+                          },
+                        );
+                      }
+                      return Semantics(
+                        label: context.l10n.mediaPlaybackPosition,
+                        value: '${(_progressNotifier.value * 100).round()}%',
+                        increasedValue:
+                            '${((_progressNotifier.value + 0.1).clamp(0.0, 1.0) * 100).round()}%',
+                        decreasedValue:
+                            '${((_progressNotifier.value - 0.1).clamp(0.0, 1.0) * 100).round()}%',
+                        slider: true,
+                        onIncrease: () =>
+                            _seekTo(_progressNotifier.value + 0.1),
+                        onDecrease: () =>
+                            _seekTo(_progressNotifier.value - 0.1),
+                        child: GestureDetector(
+                          onTapDown: (TapDownDetails details) {
+                            final double localX = details.localPosition.dx;
+                            final double width = constraints.maxWidth;
+                            if (width > 0) _seekTo(localX / width);
+                          },
+                          onHorizontalDragStart: (_) => _seeking = true,
+                          onHorizontalDragUpdate: (DragUpdateDetails details) {
+                            final double localX = details.localPosition.dx;
+                            final double width = constraints.maxWidth;
+                            if (width > 0) _seekTo(localX / width);
+                          },
+                          onHorizontalDragEnd: (_) => _seeking = false,
+                          onHorizontalDragCancel: () => _seeking = false,
+                          child: Padding(
+                            padding: const EdgeInsets.only(top: 6),
+                            child: RepaintBoundary(
+                              child: CustomPaint(
+                                key: const ValueKey('voice-message-waveform'),
+                                size: Size(constraints.maxWidth, 34),
+                                painter: _WaveformPainter(
+                                  bars: _waveformBars,
+                                  progressListenable: _progressNotifier,
+                                  playedColor: fg,
+                                  unplayedColor: fg.withValues(alpha: 0.30),
                                 ),
                               ),
                             ),
-                          );
-                        },
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.only(right: 8, bottom: 2),
-                      child: Align(
-                        alignment: Alignment.centerRight,
-                        child: Text(
-                          _formatDuration(remaining),
-                          style: AppTypography.tabular(
-                            Theme.of(context).textTheme.labelSmall ??
-                                const TextStyle(fontSize: 10),
-                          ).copyWith(
-                            fontWeight: FontWeight.w600,
-                            color: fg.withValues(alpha: 0.78),
                           ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.only(right: 8, bottom: 2),
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: ValueListenableBuilder<int>(
+                      valueListenable: _remainingSecNotifier,
+                      builder: (context, remSec, _) => Text(
+                        _formatDuration(Duration(seconds: remSec)),
+                        style: AppTypography.tabular(
+                          Theme.of(context).textTheme.labelSmall ??
+                              const TextStyle(fontSize: 10),
+                        ).copyWith(
+                          fontWeight: FontWeight.w600,
+                          color: fg.withValues(alpha: 0.78),
                         ),
                       ),
                     ),
-                  ],
-                );
-              },
+                  ),
+                ),
+              ],
             ),
           ),
         ],
@@ -446,19 +488,29 @@ class _VoiceMessagePlayerState extends State<VoiceMessagePlayer> {
 class _WaveformPainter extends CustomPainter {
   _WaveformPainter({
     required this.bars,
-    required this.progress,
+    required this.progressListenable,
     required this.playedColor,
     required this.unplayedColor,
-  });
+  }) : _playedPaint = Paint()..color = playedColor,
+       _unplayedPaint = Paint()..color = unplayedColor,
+       _thumbStrokePaint = Paint()
+         ..color = unplayedColor.withValues(alpha: 0.5)
+         ..style = PaintingStyle.stroke
+         ..strokeWidth = 1.5,
+       super(repaint: progressListenable);
 
   final List<double> bars;
-  final double progress;
+  final ValueListenable<double> progressListenable;
   final Color playedColor;
   final Color unplayedColor;
+  final Paint _playedPaint;
+  final Paint _unplayedPaint;
+  final Paint _thumbStrokePaint;
 
   @override
   void paint(Canvas canvas, Size size) {
     if (size.width <= 0 || size.height <= 0 || bars.isEmpty) return;
+    final double progress = progressListenable.value;
     const double gap = 1.5;
     final int count = (size.width / 4).floor().clamp(1, bars.length);
     final double barWidth = (size.width - (count - 1) * gap) / count;
@@ -477,7 +529,7 @@ class _WaveformPainter extends CustomPainter {
           Rect.fromLTWH(x, top, barWidth, barHeight),
           Radius.circular(barWidth / 2),
         ),
-        Paint()..color = played ? playedColor : unplayedColor,
+        played ? _playedPaint : _unplayedPaint,
       );
     }
 
@@ -486,26 +538,12 @@ class _WaveformPainter extends CustomPainter {
       radius,
       size.width - radius,
     );
-    canvas.drawCircle(
-      Offset(thumbX, midY),
-      radius,
-      Paint()
-        ..color = playedColor
-        ..style = PaintingStyle.fill,
-    );
-    canvas.drawCircle(
-      Offset(thumbX, midY),
-      radius,
-      Paint()
-        ..color = unplayedColor.withValues(alpha: 0.5)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.5,
-    );
+    canvas.drawCircle(Offset(thumbX, midY), radius, _playedPaint);
+    canvas.drawCircle(Offset(thumbX, midY), radius, _thumbStrokePaint);
   }
 
   @override
   bool shouldRepaint(_WaveformPainter old) =>
-      old.progress != progress ||
       old.bars != bars ||
       old.playedColor != playedColor ||
       old.unplayedColor != unplayedColor;

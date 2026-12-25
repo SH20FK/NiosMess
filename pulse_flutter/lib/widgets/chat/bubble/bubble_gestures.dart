@@ -123,17 +123,20 @@ class SwipeToReplyState extends State<SwipeToReply>
         animation: _controller,
         builder: (BuildContext context, Widget? cachedChild) {
           final double dragX = _controller.value;
+          final double t = dragX < -2
+              ? (dragX.abs() / _maxDrag).clamp(0.0, 1.0)
+              : 0.0;
           return Stack(
             clipBehavior: Clip.none,
             children: <Widget>[
               Transform.translate(offset: Offset(dragX, 0), child: cachedChild),
-              if (dragX < -8)
-                Positioned(
-                  right: 16,
-                  top: 0,
-                  bottom: 0,
+              Positioned(
+                right: 16,
+                top: 0,
+                bottom: 0,
+                child: IgnorePointer(
                   child: Transform.scale(
-                    scale: (dragX.abs() / _maxDrag).clamp(0.0, 1.0),
+                    scale: t,
                     child: Center(
                       child: Container(
                         width: 36,
@@ -151,10 +154,11 @@ class SwipeToReplyState extends State<SwipeToReply>
                     ),
                   ),
                 ),
+              ),
             ],
           );
         },
-        child: widget.child,
+        child: RepaintBoundary(child: widget.child),
       ),
     );
   }

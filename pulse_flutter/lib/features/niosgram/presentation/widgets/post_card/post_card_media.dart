@@ -177,8 +177,13 @@ class _PostMediaViewportState extends State<_PostMediaViewport> {
     final String firstUrl = widget.mediaUrls.first;
     if (_isFeedVideo(firstUrl, widget.post, 0)) return;
 
-    final ImageProvider provider = CachedNetworkImageProvider(
-      ApiConstants.resolve(firstUrl),
+    // Reuse the exact same ResizeImage key as `_feedImage` so each post photo
+    // is decoded only once instead of full-resolution 12MP RGBA + 900px copy.
+    final ImageProvider provider = ResizeImage(
+      CachedNetworkImageProvider(ApiConstants.resolve(firstUrl)),
+      width: 900,
+      height: 900,
+      policy: ResizeImagePolicy.fit,
     );
     final ImageStream stream = provider.resolve(ImageConfiguration.empty);
     final ImageStreamListener listener = ImageStreamListener(

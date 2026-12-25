@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:pulse_flutter/core/localization/l10n.dart';
 import 'package:pulse_flutter/core/utils/haptic_service.dart';
+import 'package:pulse_flutter/core/utils/image_cache_sizing.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pulse_flutter/core/network/ws_media_fetcher.dart';
 import 'package:pulse_flutter/models/settings/auto_download.dart';
@@ -282,13 +283,13 @@ class _WsCachedImageState extends ConsumerState<WsCachedImage> {
           widget.height != null && widget.height!.isFinite;
 
       if (hasFiniteWidth) {
-        cacheWidth = (widget.width! * dpr).round();
+        cacheWidth = quantizedCacheWidth(widget.width!, dpr);
         cacheHeight = hasFiniteHeight ? (widget.height! * dpr).round() : null;
       } else if (hasFiniteHeight) {
         cacheWidth = null;
         cacheHeight = (widget.height! * dpr).round();
       } else {
-        cacheWidth = 720;
+        cacheWidth = 768;
         cacheHeight = null;
       }
     }

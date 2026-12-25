@@ -32,8 +32,11 @@ class CircleVideoInlinePlayer extends StatefulWidget {
     this.e2eeFileKey,
     this.expiresAt,
     this.onLongPress,
+    this.performanceTier = PerformanceTier.tierB,
     super.key,
   });
+
+  final PerformanceTier performanceTier;
 
   final String videoUrl;
   final int durationSeconds;
@@ -99,7 +102,7 @@ class CircleVideoInlinePlayerState extends State<CircleVideoInlinePlayer> {
     if (_videoController == null || !_visible) return;
     final bool allowed = AnimatedMediaControllerPool.instance.requestPlay(
       id: _mediaToken,
-      tier: PerformanceTier.tierA,
+      tier: widget.performanceTier,
       isUserInitiated: true,
       onPause: () {
         if (mounted && _videoController != null && _playing) {
@@ -125,7 +128,7 @@ class CircleVideoInlinePlayerState extends State<CircleVideoInlinePlayer> {
       final granted = await AnimatedMediaControllerPool.instance
           .acquireInitialization(
             id: _mediaToken,
-            tier: PerformanceTier.tierA,
+            tier: widget.performanceTier,
             isUserInitiated: true,
             onRelease: _releaseController,
           );
@@ -237,20 +240,22 @@ class CircleVideoInlinePlayerState extends State<CircleVideoInlinePlayer> {
               if (_showThumbnail || !_initialized)
                 _circleThumbnail(circleSize)
               else
-                ClipOval(
-                  child: SizedBox(
-                    width: circleSize,
-                    height: circleSize,
-                    child: FittedBox(
-                      fit: BoxFit.cover,
-                      child: SizedBox(
-                        width: _videoController!.value.size.width > 0
-                            ? _videoController!.value.size.width
-                            : circleSize,
-                        height: _videoController!.value.size.height > 0
-                            ? _videoController!.value.size.height
-                            : circleSize,
-                        child: VideoPlayer(_videoController!),
+                RepaintBoundary(
+                  child: ClipOval(
+                    child: SizedBox(
+                      width: circleSize,
+                      height: circleSize,
+                      child: FittedBox(
+                        fit: BoxFit.cover,
+                        child: SizedBox(
+                          width: _videoController!.value.size.width > 0
+                              ? _videoController!.value.size.width
+                              : circleSize,
+                          height: _videoController!.value.size.height > 0
+                              ? _videoController!.value.size.height
+                              : circleSize,
+                          child: VideoPlayer(_videoController!),
+                        ),
                       ),
                     ),
                   ),
