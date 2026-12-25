@@ -113,6 +113,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'unit/performance_lifecycle_regression_test.dart' as perf_lifecycle;
 import 'unit/perf_optimizations_test.dart' as perf_optimizations;
+import 'unit/nios_engine_v2_test.dart' as nios_engine_v2;
 import 'unit/permission_service_test.dart' as contextual_permissions;
 import 'unit/background_service_serialization_test.dart'
     as background_service_serialization;
@@ -653,6 +654,7 @@ void main() {
     group('direct_bridge_badge', direct_bridge_badge.main);
     group('chat_search_facets_bar', chat_search_facets_bar.main);
     group('perf_optimizations', perf_optimizations.main);
+    group('nios_engine_v2', nios_engine_v2.main);
     group('nios_core_net', nios_core_net.main);
     group('nios_core_e2ee', nios_core_e2ee.main);
     group('high_refresh_rate', high_refresh_rate.main);

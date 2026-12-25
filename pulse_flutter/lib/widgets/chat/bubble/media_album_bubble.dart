@@ -37,6 +37,8 @@ class MediaAlbumBubble extends ConsumerStatefulWidget {
 class _MediaAlbumBubbleState extends ConsumerState<MediaAlbumBubble> {
   Future<List<AlbumImage>>? _images;
   bool _visible = false;
+  Timer? _evictTimer;
+  static const Duration _evictDelay = Duration(seconds: 4);
   Future<List<AlbumImage>> _read() async {
     final local = widget.localBytes;
     if (local != null) return compute(MediaAlbum.decode, local);
@@ -63,16 +65,33 @@ class _MediaAlbumBubbleState extends ConsumerState<MediaAlbumBubble> {
 
   void _visibility(bool visible) {
     _visible = visible;
-    if (visible &&
-        (widget.localBytes != null ||
-            ref.read(
-              autoDownloadAllowedProvider(AutoDownloadMediaType.photo),
-            ))) {
-      _load();
-    } else if (!visible && _images != null) {
-      // Keep decoded private albums scoped to the visible message/viewer.
-      setState(() => _images = null);
+    if (visible) {
+      _evictTimer?.cancel();
+      _evictTimer = null;
+      if (widget.localBytes != null ||
+          ref.read(
+            autoDownloadAllowedProvider(AutoDownloadMediaType.photo),
+          )) {
+        _load();
+      }
+    } else if (_images != null) {
+      // Keep decoded private albums scoped to the visible message/viewer,
+      // but wait briefly so brief overscroll/fling bounces avoid re-decoding.
+      _evictTimer?.cancel();
+      _evictTimer = Timer(_evictDelay, () {
+        _evictTimer = null;
+        if (mounted && !_visible && _images != null) {
+          setState(() => _images = null);
+        }
+      });
     }
+  }
+
+  @override
+  void dispose() {
+    _evictTimer?.cancel();
+    _evictTimer = null;
+    super.dispose();
   }
 
   @override

@@ -6,12 +6,17 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pulse_flutter/router/app_navigation.dart';
 import 'package:pulse_flutter/core/localization/l10n.dart';
+import 'package:pulse_flutter/core/media/predictive_image_predecoder.dart';
+import 'package:pulse_flutter/core/network/api_constants.dart';
+import 'package:pulse_flutter/core/performance/adaptive_performance_provider.dart';
 import 'package:pulse_flutter/core/utils/haptic_service.dart';
+import 'package:pulse_flutter/core/utils/image_cache_sizing.dart';
 import 'package:pulse_flutter/core/utils/smooth_scroll.dart';
 import 'package:pulse_flutter/core/motion/m3_spring_constants.dart';
 import 'package:pulse_flutter/widgets/motion/m3_animated_badge.dart';
 import 'package:pulse_flutter/core/theme/expressive_tokens.dart';
 import 'package:pulse_flutter/core/utils/app_toast.dart';
+import 'package:pulse_flutter/models/api/post_model.dart';
 import 'package:pulse_flutter/providers/auth_provider.dart';
 import 'package:pulse_flutter/providers/niosgram_provider.dart';
 import 'package:pulse_flutter/providers/notifications_provider.dart';
@@ -35,6 +40,9 @@ class NiosgramScreen extends ConsumerStatefulWidget {
 class _NiosgramScreenState extends ConsumerState<NiosgramScreen> {
   final ScrollController _scrollController = SmoothScrollController();
   final ValueNotifier<bool> _showScrollTop = ValueNotifier<bool>(false);
+  final PredictiveImagePredecoder _predecoder = PredictiveImagePredecoder();
+  final Stopwatch _predecodeClock = Stopwatch()..start();
+  int? _lastPredecodeUs;
   List<int>? _lastFeedIds;
   int _lastFeedIdsLen = -1;
   Map<int, int> _cachedIdToIndex = const <int, int>{};
@@ -60,10 +68,82 @@ class _NiosgramScreenState extends ConsumerState<NiosgramScreen> {
 
   @override
   void dispose() {
+    _predecoder.clearAll();
+    _predecodeClock.stop();
     _scrollController.removeListener(_onScroll);
     _scrollController.dispose();
     _showScrollTop.dispose();
     super.dispose();
+  }
+
+  bool _onFeedScrollNotification(
+    ScrollNotification notification,
+    List<int> ids,
+    double contentWidth,
+  ) {
+    if (notification.depth != 0 || notification is! ScrollUpdateNotification) {
+      return false;
+    }
+    final double? delta = notification.scrollDelta;
+    if (delta == null || delta.abs() < 1.0) return false;
+    final PerformanceTier tier = ref.read(adaptivePerformanceProvider).tier;
+    final int lookahead = switch (tier) {
+      PerformanceTier.tierA => 5,
+      PerformanceTier.tierB => 3,
+      PerformanceTier.tierC => 0,
+    };
+    if (lookahead == 0) return false;
+    final int maxInFlight = tier == PerformanceTier.tierA ? 2 : 1;
+    final int nowUs = _predecodeClock.elapsedMicroseconds;
+    final int dtUs = nowUs - (_lastPredecodeUs ?? nowUs);
+    _lastPredecodeUs = nowUs;
+    final double velocity = dtUs > 0 ? delta.abs() * 1e6 / dtUs : 0.0;
+    final Map<int, NgPost> postsById = ref.read(niosgramPostsByIdProvider);
+    if (postsById.isEmpty || ids.isEmpty) return false;
+    const double approxItemExtent = 420.0;
+    final int approxIdx = (notification.metrics.pixels / approxItemExtent)
+        .floor()
+        .clamp(0, ids.length - 1);
+    final bool forward = delta > 0;
+    final List<String> nextUrls = <String>[];
+    for (
+      int step = 1;
+      step <= lookahead + 2 && nextUrls.length < lookahead;
+      step++
+    ) {
+      final int idx = forward ? approxIdx + step : approxIdx - step;
+      if (idx < 0 || idx >= ids.length) break;
+      final NgPost? post = postsById[ids[idx]];
+      if (post == null || post.isVideo) continue;
+      final String? raw = post.mediaUrls.isNotEmpty
+          ? post.mediaUrls.first
+          : post.mediaUrl;
+      if (raw != null && raw.trim().isNotEmpty) {
+        nextUrls.add(ApiConstants.resolve(raw));
+      }
+    }
+    if (nextUrls.isEmpty) return false;
+    final int qWidth = quantizedCacheWidth(
+      contentWidth,
+      MediaQuery.devicePixelRatioOf(context),
+      maxPx: 900,
+    );
+    final PredictiveImagePredecoder active =
+        (_predecoder.maxInFlight == maxInFlight &&
+                _predecoder.lookahead == lookahead)
+            ? _predecoder
+            : PredictiveImagePredecoder(
+                maxInFlight: maxInFlight,
+                lookahead: lookahead,
+              );
+    active.onScroll(
+      context: context,
+      delta: delta,
+      nextUrls: nextUrls,
+      qWidth: qWidth,
+      velocityPxPerSec: velocity,
+    );
+    return false;
   }
 
   void _onScroll() {
@@ -190,7 +270,14 @@ class _NiosgramScreenState extends ConsumerState<NiosgramScreen> {
                   );
                 }
                 final Map<int, int> idToIndex = _resolveIdToIndex(feedState.ids);
-                return AppRefreshIndicator(
+                return NotificationListener<ScrollNotification>(
+                  onNotification: (ScrollNotification n) =>
+                      _onFeedScrollNotification(
+                        n,
+                        feedState.ids,
+                        screenWidth - horizontalGutter * 2,
+                      ),
+                  child: AppRefreshIndicator(
                   onRefresh: () => ref.read(niosgramProvider.notifier).refresh(),
                   child: ListView.builder(
                     controller: _scrollController,
@@ -262,6 +349,7 @@ class _NiosgramScreenState extends ConsumerState<NiosgramScreen> {
                       );
                     },
                   ),
+                ),
                 );
               },
             ),

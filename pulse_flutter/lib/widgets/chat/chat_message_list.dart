@@ -7,6 +7,8 @@ import 'package:pulse_flutter/core/storage/chat_history_anchor.dart';
 import 'package:pulse_flutter/widgets/chat/message_layout_store.dart';
 export 'package:pulse_flutter/widgets/chat/message_layout_store.dart';
 import 'package:pulse_flutter/core/media/animated_media_controller_pool.dart';
+import 'package:pulse_flutter/core/media/media_album.dart';
+import 'package:pulse_flutter/core/motion/frame_budget_scope.dart';
 import 'package:pulse_flutter/core/motion/m3_spring_constants.dart';
 import 'package:pulse_flutter/core/localization/l10n.dart';
 import 'package:flutter/foundation.dart';
@@ -390,8 +392,10 @@ class _ChatMessageListState extends ConsumerState<ChatMessageList>
   }
 
   final MessageLayoutStore _store = MessageLayoutStore();
-  GlobalKey? _activeTargetKey;
-  int? _activeTargetMessageId;
+  final MessageExtentCache _extentCache = MessageExtentCache();
+  late final FrameBudgetController _frameBudget;
+  double _lastMaxBubbleWidth = 360.0;
+  double _lastTextScale = 1.0;
   final Set<int> _animatedMessageIds = <int>{};
 
   /// Newest rows that may play the entrance animation in one batch.
@@ -411,6 +415,7 @@ class _ChatMessageListState extends ConsumerState<ChatMessageList>
 
   bool _onScrollNotification(ScrollNotification notification) {
     if (notification.depth != 0) return false;
+    _frameBudget.onScrollNotification(notification);
     if (notification is ScrollUpdateNotification) {
       _trackScrollGeometry(notification.scrollDelta);
       _scheduleAnchorCapture();
@@ -468,6 +473,11 @@ class _ChatMessageListState extends ConsumerState<ChatMessageList>
     _bindTailController();
     WidgetsBinding.instance.addObserver(this);
     _performance = ref.read(adaptivePerformanceProvider.notifier);
+    final PerformanceTier initialTier =
+        ref.read(adaptivePerformanceProvider).tier;
+    _frameBudget = FrameBudgetController(
+      maxPerFrame: initialTier == PerformanceTier.tierA ? 2 : 1,
+    );
     _centerMessageId = widget.messages.isEmpty ? null : widget.messages.last.id;
     _store.reset(widget.messages);
     _syncRowIds(widget.messages);
@@ -590,8 +600,31 @@ class _ChatMessageListState extends ConsumerState<ChatMessageList>
     _scrollClock.stop();
     _performance.setInteractionActive(this, false);
     AnimatedMediaControllerPool.instance.setFastScrolling(false, source: this);
+    _frameBudget.dispose();
     _highlightedIdNotifier.dispose();
     super.dispose();
+  }
+
+  double _estimateMessageDistance(int fromId, int toId) {
+    final int? fromIdx = _store.idToIndex[fromId];
+    final int? toIdx = _store.idToIndex[toId];
+    if (fromIdx == null || toIdx == null || fromIdx == toIdx) return 0.0;
+    final int lo = fromIdx < toIdx ? fromIdx : toIdx;
+    final int hi = fromIdx < toIdx ? toIdx : fromIdx;
+    double sum = 0.0;
+    for (int i = lo; i < hi; i++) {
+      final ApiMessage m = _store.messages[i];
+      sum +=
+          _extentCache.get(m.id, _lastMaxBubbleWidth, _lastTextScale) ??
+          estimateMessageHeight(
+            m,
+            _store.layout[i],
+            _lastMaxBubbleWidth,
+            _lastTextScale,
+            isGroup: widget.isGroup,
+          );
+    }
+    return fromIdx < toIdx ? sum : -sum;
   }
 
   Future<void> _scrollToMessage(int messageId) async {
@@ -606,44 +639,70 @@ class _ChatMessageListState extends ConsumerState<ChatMessageList>
     }
     _highlightTimer?.cancel();
     _highlightedIdNotifier.value = messageId;
-    _activeTargetMessageId = messageId;
-    _activeTargetKey = GlobalKey(debugLabel: 'target_msg_$messageId');
-    if (mounted) setState(() {});
 
-    // Center the exact target row, including rows that were outside the current
-    // 300-message window. No average-height estimate is needed for mixed media.
+    const double targetFraction = 0.35;
     if (widget.scrollController.hasClients) {
-      _centerMessageId = messageId;
-      _anchorFraction = 0.7;
-      widget.scrollController.position.correctBy(
-        -widget.scrollController.position.pixels,
-      );
-      setState(() {});
-    }
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      final targetContext = _activeTargetKey?.currentContext;
-      if (targetContext != null) {
-        unawaited(
-          Scrollable.ensureVisible(
-            targetContext,
-            alignment: 0.3,
+      final ScrollPosition position = widget.scrollController.position;
+      final double estDistance = _centerMessageId == null
+          ? double.infinity
+          : _estimateMessageDistance(_centerMessageId!, messageId).abs();
+      final _HistoryAnchorBox? mountedRow = _anchors[messageId];
+      final RenderObject? viewportObj = context.findRenderObject();
+      if (estDistance <= position.viewportDimension * 2 &&
+          mountedRow != null &&
+          mountedRow.attached &&
+          mountedRow.hasSize &&
+          viewportObj is RenderBox &&
+          viewportObj.attached &&
+          viewportObj.hasSize) {
+        final Rect bounds =
+            viewportObj.localToGlobal(Offset.zero) & viewportObj.size;
+        final double actualTop = mountedRow.localToGlobal(Offset.zero).dy;
+        final double desiredTop =
+            bounds.top + (1.0 - targetFraction) * bounds.height - mountedRow.size.height;
+        final double targetOffset = (position.pixels + actualTop - desiredTop)
+            .clamp(position.minScrollExtent, position.maxScrollExtent);
+        if ((targetOffset - position.pixels).abs() > 0.5) {
+          await widget.scrollController.animateTo(
+            targetOffset,
             duration: M3Durations.medium2,
             curve: M3SpringCurves.expressiveDecel,
-          ).then((_) {
-            if (mounted) _captureScrollAnchor(explicit: true);
-          }),
-        );
+          );
+        }
+        if (mounted) _captureScrollAnchor(explicit: true);
       } else {
-        _captureScrollAnchor(explicit: true);
+        _centerMessageId = messageId;
+        _anchorFraction = targetFraction;
+        position.correctBy(-position.pixels);
+        setState(() {});
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted || !widget.scrollController.hasClients) return;
+          final _HistoryAnchorBox? row = _anchors[messageId];
+          final RenderObject? vp = context.findRenderObject();
+          if (row != null &&
+              row.attached &&
+              row.hasSize &&
+              vp is RenderBox &&
+              vp.attached &&
+              vp.hasSize) {
+            final Rect bounds = vp.localToGlobal(Offset.zero) & vp.size;
+            final double actualBottom =
+                row.localToGlobal(Offset.zero).dy + row.size.height;
+            final double desiredBottom =
+                bounds.bottom - targetFraction * bounds.height;
+            final double residual = desiredBottom - actualBottom;
+            if (residual.abs() > 0.5) {
+              widget.scrollController.position.correctBy(residual);
+            }
+          }
+          _captureScrollAnchor(explicit: true);
+        });
       }
-    });
+    }
 
     _highlightTimer = Timer(const Duration(milliseconds: 1600), () {
       if (mounted && _highlightedIdNotifier.value == messageId) {
         _highlightedIdNotifier.value = null;
-        _activeTargetMessageId = null;
-        _activeTargetKey = null;
       }
     });
   }
@@ -672,6 +731,10 @@ class _ChatMessageListState extends ConsumerState<ChatMessageList>
     final double screenWidth = MediaQuery.sizeOf(context).width;
     final double maxBubbleWidth =
         screenWidth > 600 ? 520.0 : screenWidth * 0.78;
+    final double textScale = MediaQuery.textScalerOf(context).scale(1.0);
+    _lastMaxBubbleWidth = maxBubbleWidth;
+    _lastTextScale = textScale;
+    _frameBudget.maxPerFrame = tier == PerformanceTier.tierA ? 2 : 1;
     final mesh = ref.read(bluetoothMeshProvider);
     WebSocketClient? sharedWsClient;
     E2eeService? sharedE2eeService;
@@ -882,11 +945,7 @@ class _ChatMessageListState extends ConsumerState<ChatMessageList>
         );
       }
 
-      final Key itemKey = (message.id == _activeTargetMessageId)
-          ? (_activeTargetKey ??= GlobalKey(
-              debugLabel: 'target_msg_${message.id}',
-            ))
-          : ValueKey<int>(_rowId(message));
+      final Key itemKey = ValueKey<int>(_rowId(message));
 
       final Widget bubble = ValueListenableBuilder<int?>(
         valueListenable: _highlightedIdNotifier,
@@ -1012,12 +1071,17 @@ class _ChatMessageListState extends ConsumerState<ChatMessageList>
       key: ValueKey<int>(_rowId(messages[ascending])),
       messageId: messages[ascending].id,
       registry: _anchors,
+      extentCache: _extentCache,
+      maxBubbleWidth: maxBubbleWidth,
+      textScale: textScale,
       child: buildRow(context, messages.length - 1 - ascending),
     );
     int? ascendingIndex(Key key) =>
         key is ValueKey<int> ? _rowIndexes[key.value] : null;
 
-    return ScrollNotificationObserver(
+    return FrameBudgetScope(
+      controller: _frameBudget,
+      child: ScrollNotificationObserver(
       child: NotificationListener<ScrollNotification>(
         onNotification: _onScrollNotification,
         child: LayoutBuilder(
@@ -1093,8 +1157,76 @@ class _ChatMessageListState extends ConsumerState<ChatMessageList>
           },
         ),
       ),
+      ),
     );
   }
+}
+
+/// Deterministic fallback height estimate used when a message has not yet been
+/// measured by [_HistoryAnchorBox] inside [MessageExtentCache].
+double estimateMessageHeight(
+  ApiMessage m,
+  MessageLayoutData l,
+  double maxWidth,
+  double textScale, {
+  required bool isGroup,
+  double? aspectRatio,
+}) {
+  double h = 6.0 + (l.showDateSep ? 46.0 : 0.0);
+  if (m.isCallEvent || m.isSystemEvent) return h + 38.0;
+  final String mt = m.msgType.toLowerCase();
+  final String mime = (m.mediaType ?? '').toLowerCase();
+  final bool isCircle =
+      mt == 'circle' ||
+      mt == 'circle_video' ||
+      mt == 'video_note' ||
+      mt == 'round_video';
+  final bool isVoice = mt == 'voice' || mime.startsWith('audio/');
+  final bool isVideo = mt == 'video' || mime.startsWith('video/');
+  final bool isImage = mt == 'image' || mime.startsWith('image/');
+  final String mediaUrl = (m.mediaUrl ?? '').trim();
+
+  if (m.isSticker) {
+    h += 190.0;
+  } else if (isCircle) {
+    h += 180.0;
+  } else if (MediaAlbum.isAlbum(m.mediaName)) {
+    h += 230.0;
+  } else if (isImage && mediaUrl.contains(',')) {
+    h += 196.0;
+  } else if (isImage) {
+    h += (aspectRatio != null && aspectRatio > 0
+            ? maxWidth / aspectRatio
+            : 240.0)
+        .clamp(160.0, 320.0);
+  } else if (isVideo) {
+    h += maxWidth.clamp(0.0, 320.0) / 1.6;
+  } else if (isVoice) {
+    h += 54.0;
+  } else if (mediaUrl.isNotEmpty) {
+    h += 64.0;
+  }
+
+  final String t = m.content.trim();
+  if (t.isNotEmpty && !m.isSticker && !isCircle) {
+    final int cpl = ((maxWidth - 28.0) / (7.6 * textScale)).floor().clamp(
+      12,
+      96,
+    );
+    int lines = 0;
+    for (final String seg in t.split('\n')) {
+      lines += (seg.length / cpl).ceil().clamp(1, 200);
+    }
+    h +=
+        lines * (15.0 * 1.35 * textScale) +
+        16.0 +
+        ((t.length > 26 || t.contains('\n')) ? 18.0 : 0.0);
+  }
+  if (isGroup && !l.isPrevSame) h += 20.0;
+  if (m.replyToId != null) h += 42.0;
+  if (m.reactions.isNotEmpty) h += 34.0;
+  if (m.commentsCount > 0) h += 34.0;
+  return h;
 }
 
 class _HistoryAnchor extends SingleChildRenderObjectWidget {
@@ -1102,32 +1234,67 @@ class _HistoryAnchor extends SingleChildRenderObjectWidget {
     super.key,
     required this.messageId,
     required this.registry,
+    required this.extentCache,
+    required this.maxBubbleWidth,
+    required this.textScale,
     required super.child,
   });
   final int messageId;
   final Map<int, _HistoryAnchorBox> registry;
+  final MessageExtentCache extentCache;
+  final double maxBubbleWidth;
+  final double textScale;
   @override
-  RenderObject createRenderObject(BuildContext context) =>
-      _HistoryAnchorBox(messageId, registry);
+  RenderObject createRenderObject(BuildContext context) => _HistoryAnchorBox(
+    messageId,
+    registry,
+    extentCache,
+    maxBubbleWidth,
+    textScale,
+  );
 
   @override
   void updateRenderObject(
     BuildContext context,
     covariant _HistoryAnchorBox renderObject,
   ) {
-    renderObject.updateMessageId(messageId);
+    renderObject.updateParams(messageId, maxBubbleWidth, textScale);
   }
 }
 
 class _HistoryAnchorBox extends RenderProxyBox {
-  _HistoryAnchorBox(this.messageId, this.registry);
+  _HistoryAnchorBox(
+    this.messageId,
+    this.registry,
+    this.extentCache,
+    this.maxBubbleWidth,
+    this.textScale,
+  );
   int messageId;
   final Map<int, _HistoryAnchorBox> registry;
-  void updateMessageId(int next) {
-    if (messageId == next) return;
-    if (identical(registry[messageId], this)) registry.remove(messageId);
-    messageId = next;
-    if (attached) registry[messageId] = this;
+  final MessageExtentCache extentCache;
+  double maxBubbleWidth;
+  double textScale;
+  double _lastHeight = 0.0;
+
+  void updateParams(int nextId, double nextMaxWidth, double nextTextScale) {
+    if (messageId != nextId) {
+      if (identical(registry[messageId], this)) registry.remove(messageId);
+      messageId = nextId;
+      _lastHeight = 0.0;
+      if (attached) registry[messageId] = this;
+    }
+    maxBubbleWidth = nextMaxWidth;
+    textScale = nextTextScale;
+  }
+
+  @override
+  void performLayout() {
+    super.performLayout();
+    if (hasSize && (size.height - _lastHeight).abs() >= 0.5) {
+      _lastHeight = size.height;
+      extentCache.record(messageId, maxBubbleWidth, textScale, size.height);
+    }
   }
 
   @override

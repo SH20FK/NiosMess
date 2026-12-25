@@ -31,6 +31,8 @@ import 'package:flutter_riverpod/misc.dart' show ProviderListenable;
 import 'package:go_router/go_router.dart';
 import 'package:pulse_flutter/core/localization/l10n.dart';
 import 'package:pulse_flutter/core/motion/m3_motion.dart';
+import 'package:pulse_flutter/core/motion/m3_spring_constants.dart';
+import 'package:pulse_flutter/core/motion/transition_defer.dart';
 import 'package:pulse_flutter/core/utils/draft_storage.dart';
 import 'package:pulse_flutter/screens/chat_detail/chat_ai_rewrite_controller.dart';
 import 'package:pulse_flutter/screens/chat_detail/chat_detail.dart';
@@ -142,6 +144,12 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen>
   /// Everything the lifecycle needs from `ref`/`context`, wired as live
   /// getters and closures: the class itself holds neither.
   ChatScreenLifecycle _createLifecycle() => ChatScreenLifecycle(
+    deferRefresh: (VoidCallback task) => TransitionDefer.schedule(
+      context,
+      hasOwnRouteAnimation: !widget.isDesktopSplit,
+      fallbackDelay: M3Durations.medium1,
+      task: task,
+    ),
     ports: ChatLifecyclePorts(
       chatId: _chatId,
       isMounted: () => mounted,
@@ -683,6 +691,7 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen>
 
   bool _isSecret = false;
   bool _canPersistOrdinaryDraft = false;
+  VoidCallback? _cancelDeferredFacets;
 
   /// Keeps the engine handle the draft controller saves through in sync with
   /// the coordinator. Never awaited from `dispose()`.
@@ -716,6 +725,8 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen>
 
   @override
   void dispose() {
+    _cancelDeferredFacets?.call();
+    _cancelDeferredFacets = null;
     _lifecycle.dispose();
     super.dispose();
   }
@@ -821,20 +832,31 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen>
       _facetsBackfilled = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
-        final int accountId = ref.read(authProvider).profile?.id ?? 0;
-        final List<ApiMessage> loaded =
-            ref.read(chatMessagesProvider(chatId)).value ?? const <ApiMessage>[];
-        unawaited(
-          ref.read(chatFacetsProvider(chatId).notifier).loadFromStorage(
-                accountId: accountId,
-                fallbackMessages: loaded.map(
-                  (ApiMessage m) => (
-                    id: m.id,
-                    text: m.content,
-                    sentAt: m.sentAt,
+        _cancelDeferredFacets?.call();
+        _cancelDeferredFacets = TransitionDefer.schedule(
+          context,
+          hasOwnRouteAnimation: !widget.isDesktopSplit,
+          fallbackDelay: M3Durations.medium1,
+          task: () {
+            _cancelDeferredFacets = null;
+            if (!mounted) return;
+            final int accountId = ref.read(authProvider).profile?.id ?? 0;
+            final List<ApiMessage> loaded =
+                ref.read(chatMessagesProvider(chatId)).value ??
+                const <ApiMessage>[];
+            unawaited(
+              ref.read(chatFacetsProvider(chatId).notifier).loadFromStorage(
+                    accountId: accountId,
+                    fallbackMessages: loaded.map(
+                      (ApiMessage m) => (
+                        id: m.id,
+                        text: m.content,
+                        sentAt: m.sentAt,
+                      ),
+                    ),
                   ),
-                ),
-              ),
+            );
+          },
         );
       });
     }

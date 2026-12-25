@@ -149,17 +149,21 @@ class ChatScreenLifecycle with WidgetsBindingObserver {
     required ChatLifecyclePorts ports,
     bool Function()? isDesktop,
     DateTime Function()? now,
+    VoidCallback Function(VoidCallback task)? deferRefresh,
   }) : _ports = ports,
        _isDesktop = isDesktop ?? (() => DesktopWindowService.isDesktop),
-       _now = now ?? DateTime.now;
+       _now = now ?? DateTime.now,
+       _deferRefresh = deferRefresh;
 
   final ChatLifecyclePorts _ports;
   final bool Function() _isDesktop;
   final DateTime Function() _now;
+  final VoidCallback Function(VoidCallback task)? _deferRefresh;
 
   final ValueNotifier<bool> _loadingOlderNotifier = ValueNotifier<bool>(false);
   OverlayEntry? _screenshotOverlay;
   DateTime? _lastScreenshotAlertTime;
+  VoidCallback? _cancelDeferredRefresh;
   bool _isDisposed = false;
 
   /// This screen's claim on the platform secure flag. One token per lifecycle,
@@ -192,8 +196,19 @@ class ChatScreenLifecycle with WidgetsBindingObserver {
         applySecureFlag();
       }
       // Same "not awaited" entry as before: the refresh only needs its own
-      // `debugPrint` on failure.
-      unawaited(refreshNow());
+      // `debugPrint` on failure. When a TransitionDefer wrapper is provided,
+      // wait for the route transition to finish so frame 0 stays at 120 FPS.
+      final defer = _deferRefresh;
+      if (defer != null) {
+        _cancelDeferredRefresh?.call();
+        _cancelDeferredRefresh = defer(() {
+          _cancelDeferredRefresh = null;
+          if (_isDisposed || !_ports.isMounted()) return;
+          unawaited(refreshNow());
+        });
+      } else {
+        unawaited(refreshNow());
+      }
     });
   }
 
@@ -350,6 +365,8 @@ class ChatScreenLifecycle with WidgetsBindingObserver {
   void dispose() {
     if (_isDisposed) return;
     _isDisposed = true;
+    _cancelDeferredRefresh?.call();
+    _cancelDeferredRefresh = null;
     try {
       _markReadIfForeground();
     } catch (_) {

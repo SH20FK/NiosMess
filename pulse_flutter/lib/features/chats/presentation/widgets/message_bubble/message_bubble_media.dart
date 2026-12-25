@@ -77,7 +77,20 @@ extension _MessageBubbleMedia on MessageBubble {
                         ),
                       )
                     : isAnimated
-                    ? StickerVideoPlayer(url: url)
+                    ? DeferredHeavySlot(
+                        width: 190,
+                        height: 190,
+                        borderRadius: BorderRadius.circular(radius),
+                        placeholder: Center(
+                          child: Text(
+                            sticker?.emoji.isNotEmpty == true
+                                ? sticker!.emoji
+                                : '🖼️',
+                            style: const TextStyle(fontSize: 48),
+                          ),
+                        ),
+                        builder: (_) => StickerVideoPlayer(url: url),
+                      )
                     : CachedNetworkImage(
                         imageUrl: url,
                         fit: BoxFit.contain,
@@ -211,24 +224,33 @@ extension _MessageBubbleMedia on MessageBubble {
         child: Stack(
           alignment: Alignment.center,
           children: [
-            CircleVideoInlinePlayer(
-              videoUrl: mediaUrl!,
-              durationSeconds: mediaDuration ?? 0,
-              isMine: isMine,
-              isE2ee: isE2ee,
-              isEdited: isEdited,
-              isDeleted: isDeleted,
-              isRead: isRead,
-              isSending: isSending,
-              isFailed: isFailed,
-              formattedTime: formattedTime,
-              scheme: scheme,
-              textTheme: textTheme,
-              chatId: chatId,
-              wsClient: wsClient,
-              e2eeFileKey: e2eeFileKey,
-              expiresAt: expiresAt,
-              onLongPress: onLongPressMedia,
+            DeferredHeavySlot(
+              width: circleSize,
+              height: circleSize,
+              borderRadius: BorderRadius.circular(circleSize / 2),
+              placeholder: const SizedBox.expand(),
+              builder: (_) => CircleVideoInlinePlayer(
+                videoUrl: mediaUrl!,
+                durationSeconds: mediaDuration ?? 0,
+                isMine: isMine,
+                isE2ee: isE2ee,
+                isEdited: isEdited,
+                isDeleted: isDeleted,
+                isRead: isRead,
+                isSending: isSending,
+                isFailed: isFailed,
+                formattedTime: formattedTime,
+                scheme: scheme,
+                textTheme: textTheme,
+                chatId: chatId,
+                wsClient: wsClient,
+                e2eeFileKey: e2eeFileKey,
+                expiresAt: expiresAt,
+                onLongPress: onLongPressMedia,
+                performanceTier: ref.watch(
+                  adaptivePerformanceProvider.select((s) => s.tier),
+                ),
+              ),
             ),
             if (isSending || isFailed)
               Positioned.fill(
@@ -293,31 +315,41 @@ extension _MessageBubbleMedia on MessageBubble {
     }
 
     if (MediaAlbum.isAlbum(mediaLabel) && mediaUrl != null) {
-      return MediaAlbumBubble(
-        url: mediaUrl!,
-        wsClient: wsClient,
-        fileKey: e2eeFileKey,
-        encrypted: isE2ee,
-        localBytes: uploadTask?.bytes,
+      return DeferredHeavySlot(
+        height: 230,
+        borderRadius: BorderRadius.circular(radius),
+        placeholder: const SizedBox.expand(),
+        builder: (_) => MediaAlbumBubble(
+          url: mediaUrl!,
+          wsClient: wsClient,
+          fileKey: e2eeFileKey,
+          encrypted: isE2ee,
+          localBytes: uploadTask?.bytes,
+        ),
       );
     }
 
     if (mediaIsImage) {
       final urls = mediaUrls;
       if (urls.length > 1) {
-        return MediaCarousel(
-          urls: urls,
-          scheme: scheme,
-          textStyle:
-              textTheme.bodySmall?.copyWith(color: textColor) ??
-              const TextStyle(),
-          isMine: isMine,
-          chatId: chatId,
-          isE2ee: isE2ee,
-          e2eeFileKey: e2eeFileKey,
-          onOpenMedia: onOpenMedia,
-          onLongPressMedia: onLongPressMedia,
-          radius: radius,
+        return DeferredHeavySlot(
+          height: 196,
+          borderRadius: BorderRadius.circular(radius),
+          placeholder: const SizedBox.expand(),
+          builder: (_) => MediaCarousel(
+            urls: urls,
+            scheme: scheme,
+            textStyle:
+                textTheme.bodySmall?.copyWith(color: textColor) ??
+                const TextStyle(),
+            isMine: isMine,
+            chatId: chatId,
+            isE2ee: isE2ee,
+            e2eeFileKey: e2eeFileKey,
+            onOpenMedia: onOpenMedia,
+            onLongPressMedia: onLongPressMedia,
+            radius: radius,
+          ),
         );
       }
       final Widget imageWidget;
