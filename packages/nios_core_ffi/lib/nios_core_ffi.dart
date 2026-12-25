@@ -115,5 +115,14 @@ export 'src/nios_ui_vm.dart'
         kMflagIsRead,
         kMflagIsSticker,
         kMflagIsSystemEvent;
+export 'src/nios_window_store.dart'
+    show
+        NiosUiWindowDelta,
+        NiosUiWindowDeltaKind,
+        NiosWindowDirection,
+        NiosWindowJumpKind,
+        NiosWindowJumpResult,
+        NiosWindowReducer,
+        NiosWindowStore;
 export 'src/rust/api/core.dart'
     show CoreRuntimeInfo, NiosCoreError, NiosCoreErrorCode;

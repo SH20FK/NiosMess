@@ -190,7 +190,22 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   ApiUiTextRunKind dco_decode_api_ui_text_run_kind(dynamic raw);
 
   @protected
+  ApiUiWindowDelta dco_decode_api_ui_window_delta(dynamic raw);
+
+  @protected
+  ApiUiWindowDeltaKind dco_decode_api_ui_window_delta_kind(dynamic raw);
+
+  @protected
   ApiWindowBounds dco_decode_api_window_bounds(dynamic raw);
+
+  @protected
+  ApiWindowDirection dco_decode_api_window_direction(dynamic raw);
+
+  @protected
+  ApiWindowJumpKind dco_decode_api_window_jump_kind(dynamic raw);
+
+  @protected
+  ApiWindowJumpResult dco_decode_api_window_jump_result(dynamic raw);
 
   @protected
   ApiWsClientConfig dco_decode_api_ws_client_config(dynamic raw);
@@ -228,6 +243,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ApiUiMediaMeta dco_decode_box_autoadd_api_ui_media_meta(dynamic raw);
+
+  @protected
+  ApiUiWindowDelta dco_decode_box_autoadd_api_ui_window_delta(dynamic raw);
 
   @protected
   ApiWsClientConfig dco_decode_box_autoadd_api_ws_client_config(dynamic raw);
@@ -348,6 +366,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ApiUiMediaMeta? dco_decode_opt_box_autoadd_api_ui_media_meta(dynamic raw);
+
+  @protected
+  ApiUiWindowDelta? dco_decode_opt_box_autoadd_api_ui_window_delta(dynamic raw);
 
   @protected
   PlatformInt64? dco_decode_opt_box_autoadd_i_64(dynamic raw);
@@ -582,7 +603,30 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  ApiUiWindowDelta sse_decode_api_ui_window_delta(SseDeserializer deserializer);
+
+  @protected
+  ApiUiWindowDeltaKind sse_decode_api_ui_window_delta_kind(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   ApiWindowBounds sse_decode_api_window_bounds(SseDeserializer deserializer);
+
+  @protected
+  ApiWindowDirection sse_decode_api_window_direction(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ApiWindowJumpKind sse_decode_api_window_jump_kind(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ApiWindowJumpResult sse_decode_api_window_jump_result(
+    SseDeserializer deserializer,
+  );
 
   @protected
   ApiWsClientConfig sse_decode_api_ws_client_config(
@@ -630,6 +674,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ApiUiMediaMeta sse_decode_box_autoadd_api_ui_media_meta(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ApiUiWindowDelta sse_decode_box_autoadd_api_ui_window_delta(
     SseDeserializer deserializer,
   );
 
@@ -784,6 +833,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ApiUiMediaMeta? sse_decode_opt_box_autoadd_api_ui_media_meta(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ApiUiWindowDelta? sse_decode_opt_box_autoadd_api_ui_window_delta(
     SseDeserializer deserializer,
   );
 
@@ -1088,8 +1142,38 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_api_ui_window_delta(
+    ApiUiWindowDelta self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_api_ui_window_delta_kind(
+    ApiUiWindowDeltaKind self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_api_window_bounds(
     ApiWindowBounds self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_api_window_direction(
+    ApiWindowDirection self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_api_window_jump_kind(
+    ApiWindowJumpKind self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_api_window_jump_result(
+    ApiWindowJumpResult self,
     SseSerializer serializer,
   );
 
@@ -1150,6 +1234,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_box_autoadd_api_ui_media_meta(
     ApiUiMediaMeta self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_api_ui_window_delta(
+    ApiUiWindowDelta self,
     SseSerializer serializer,
   );
 
@@ -1342,6 +1432,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_opt_box_autoadd_api_ui_media_meta(
     ApiUiMediaMeta? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_api_ui_window_delta(
+    ApiUiWindowDelta? self,
     SseSerializer serializer,
   );
 

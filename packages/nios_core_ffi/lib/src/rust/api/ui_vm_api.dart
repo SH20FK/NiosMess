@@ -8,7 +8,7 @@ import 'core.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 // These functions are ignored because they are not marked as `pub`: `map_storage_err`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`
 
 /// Zero-JSON paginated history read returning projected `ApiUiMessagePacket`s.
 Future<ApiUiHistoryPage> storageReadHistoryUi({
@@ -63,6 +63,70 @@ List<ApiUiTextRun> uiVmParseText({
 }) => RustLib.instance.api.crateApiUiVmApiUiVmParseText(
   text: text,
   parseSpoilers: parseSpoilers,
+);
+
+Future<ApiUiWindowDelta> windowOpen({
+  required PlatformInt64 accountId,
+  required PlatformInt64 chatId,
+  PlatformInt64? anchorId,
+  required PlatformInt64 nowMs,
+  required int tzOffsetMinutes,
+  BigInt? expectedAccountGen,
+}) => RustLib.instance.api.crateApiUiVmApiWindowOpen(
+  accountId: accountId,
+  chatId: chatId,
+  anchorId: anchorId,
+  nowMs: nowMs,
+  tzOffsetMinutes: tzOffsetMinutes,
+  expectedAccountGen: expectedAccountGen,
+);
+
+Future<ApiUiWindowDelta> windowShift({
+  required PlatformInt64 accountId,
+  required PlatformInt64 chatId,
+  required ApiWindowDirection direction,
+  required PlatformInt64 nowMs,
+  BigInt? expectedAccountGen,
+}) => RustLib.instance.api.crateApiUiVmApiWindowShift(
+  accountId: accountId,
+  chatId: chatId,
+  direction: direction,
+  nowMs: nowMs,
+  expectedAccountGen: expectedAccountGen,
+);
+
+Future<ApiWindowJumpResult> windowJump({
+  required PlatformInt64 accountId,
+  required PlatformInt64 chatId,
+  required PlatformInt64 targetMsgId,
+  required PlatformInt64 nowMs,
+  BigInt? expectedAccountGen,
+}) => RustLib.instance.api.crateApiUiVmApiWindowJump(
+  accountId: accountId,
+  chatId: chatId,
+  targetMsgId: targetMsgId,
+  nowMs: nowMs,
+  expectedAccountGen: expectedAccountGen,
+);
+
+Future<ApiUiWindowDelta?> windowApplyWatermark({
+  required PlatformInt64 accountId,
+  required PlatformInt64 chatId,
+  required PlatformInt64 readerId,
+  required PlatformInt64 upToMsgId,
+}) => RustLib.instance.api.crateApiUiVmApiWindowApplyWatermark(
+  accountId: accountId,
+  chatId: chatId,
+  readerId: readerId,
+  upToMsgId: upToMsgId,
+);
+
+Future<void> windowClose({
+  required PlatformInt64 accountId,
+  required PlatformInt64 chatId,
+}) => RustLib.instance.api.crateApiUiVmApiWindowClose(
+  accountId: accountId,
+  chatId: chatId,
 );
 
 class ApiUiBadgeChip {
@@ -449,3 +513,120 @@ class ApiUiTextRun {
 }
 
 enum ApiUiTextRunKind { plain, url, mention, customEmoji, spoiler }
+
+class ApiUiWindowDelta {
+  final ApiUiWindowDeltaKind kind;
+  final BigInt seq;
+  final List<ApiUiMessagePacket> items;
+  final Int64List msgIds;
+  final PlatformInt64 anchorId;
+  final PlatformInt64 oldId;
+  final PlatformInt64 readerId;
+  final PlatformInt64 upToMsgId;
+  final bool atStart;
+  final bool hasBefore;
+  final bool hasAfter;
+  final bool followingLatest;
+  final int reason;
+
+  const ApiUiWindowDelta({
+    required this.kind,
+    required this.seq,
+    required this.items,
+    required this.msgIds,
+    required this.anchorId,
+    required this.oldId,
+    required this.readerId,
+    required this.upToMsgId,
+    required this.atStart,
+    required this.hasBefore,
+    required this.hasAfter,
+    required this.followingLatest,
+    required this.reason,
+  });
+
+  @override
+  int get hashCode =>
+      kind.hashCode ^
+      seq.hashCode ^
+      items.hashCode ^
+      msgIds.hashCode ^
+      anchorId.hashCode ^
+      oldId.hashCode ^
+      readerId.hashCode ^
+      upToMsgId.hashCode ^
+      atStart.hashCode ^
+      hasBefore.hashCode ^
+      hasAfter.hashCode ^
+      followingLatest.hashCode ^
+      reason.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ApiUiWindowDelta &&
+          runtimeType == other.runtimeType &&
+          kind == other.kind &&
+          seq == other.seq &&
+          items == other.items &&
+          msgIds == other.msgIds &&
+          anchorId == other.anchorId &&
+          oldId == other.oldId &&
+          readerId == other.readerId &&
+          upToMsgId == other.upToMsgId &&
+          atStart == other.atStart &&
+          hasBefore == other.hasBefore &&
+          hasAfter == other.hasAfter &&
+          followingLatest == other.followingLatest &&
+          reason == other.reason;
+}
+
+enum ApiUiWindowDeltaKind {
+  resetWindow,
+  shiftSlice,
+  insertBatch,
+  replaceId,
+  patchOne,
+  removeIds,
+  readWatermark,
+  invalidated,
+}
+
+enum ApiWindowDirection { older, newer }
+
+enum ApiWindowJumpKind { inWindow, reset, needRemoteFetch }
+
+class ApiWindowJumpResult {
+  final ApiWindowJumpKind kind;
+  final PlatformInt64 anchorId;
+  final ApiUiWindowDelta? delta;
+  final PlatformInt64 beforeId;
+  final int pageSize;
+
+  const ApiWindowJumpResult({
+    required this.kind,
+    required this.anchorId,
+    this.delta,
+    required this.beforeId,
+    required this.pageSize,
+  });
+
+  @override
+  int get hashCode =>
+      kind.hashCode ^
+      anchorId.hashCode ^
+      delta.hashCode ^
+      beforeId.hashCode ^
+      pageSize.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ApiWindowJumpResult &&
+          runtimeType == other.runtimeType &&
+          kind == other.kind &&
+          anchorId == other.anchorId &&
+          delta == other.delta &&
+          beforeId == other.beforeId &&
+          pageSize == other.pageSize;
+}

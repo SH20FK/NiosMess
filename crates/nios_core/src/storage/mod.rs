@@ -12,6 +12,7 @@ pub mod search_index;
 pub mod types;
 #[cfg(target_arch = "wasm32")]
 pub mod web_idb;
+pub mod window;
 
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
@@ -240,6 +241,7 @@ mod imp {
     }
 
     pub async fn close_storage() -> Result<(), StorageError> {
+        window::close_all_windows();
         hal::run_blocking(move || {
             {
                 let mut rguard = read_engine()
@@ -298,22 +300,7 @@ mod imp {
         account_id: i64,
         limit: Option<u32>,
     ) -> Result<Vec<crate::ui_vm::UiChatRow>, StorageError> {
-        with_read_db(|keys, db| {
-            let raws = db.get_chats(keys, account_id, limit)?;
-            let mut out = Vec::with_capacity(raws.len());
-            for raw in raws {
-                let record = StorageChatRecord {
-                    chat_id: 0,
-                    sort_order: 0,
-                    is_secret: false,
-                    is_pinned: false,
-                    last_activity_ms: 0,
-                    payload_json: raw,
-                };
-                out.push(crate::ui_vm::projector::project_chat_row(&record));
-            }
-            Ok(out)
-        })
+        with_read_db(|keys, db| db.get_chats_ui(keys, account_id, limit))
     }
 
     pub async fn get_chats(account_id: i64, limit: Option<u32>) -> Result<Vec<String>, StorageError> {
@@ -713,6 +700,7 @@ mod imp {
     }
 
     pub async fn erase_account(account_id: i64) -> Result<u64, StorageError> {
+        window::invalidate_account_windows(account_id);
         hal::run_blocking(move || {
             with_db(|_, db| {
                 db.erase_account(account_id)?;
@@ -978,6 +966,7 @@ mod imp {
     }
 
     pub async fn close_storage() -> Result<(), StorageError> {
+        window::close_all_windows();
         let _guard = acquire_web_lock().await;
         WEB_HOT.with(|c| *c.borrow_mut() = None);
         let old = WEB_ENGINE.with(|c| c.borrow_mut().take());
@@ -1500,6 +1489,7 @@ mod imp {
     }
 
     pub async fn erase_account(account_id: i64) -> Result<u64, StorageError> {
+        window::invalidate_account_windows(account_id);
         run_serialized(|mut state| async move {
             if let Err(err) = state.store.erase_account(account_id).await {
                 return (state, Err(err));

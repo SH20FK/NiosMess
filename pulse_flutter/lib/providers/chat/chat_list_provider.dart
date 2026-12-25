@@ -353,18 +353,45 @@ class ChatsNotifier extends AsyncNotifier<List<ApiChatSummary>> {
       if (accountId != null) _flushPendingChats(onlyAccountId: accountId);
     });
 
-    // Cached ordinary chats go on screen before anything is awaited. Secret
-    // rows take their ids and previews from the secret store, which opens its
-    // boxes and secure storage first, so they join once it is ready.
+    // Cached ordinary chats go on screen before anything is awaited. Load the
+    // top 40 synchronously for fast frame-0 paint, then backfill remaining rows.
     List<ApiChatSummary> cached = const <ApiChatSummary>[];
     try {
+      const int coldStartPageLimit = 40;
       cached = ref
           .read(cacheServiceProvider)
-          .getCachedChats(accountId: identity.$1);
+          .getCachedChatsPage(
+            accountId: identity.$1,
+            limit: coldStartPageLimit,
+          );
       final List<ApiChatSummary> plain = cached
           .where((ApiChatSummary c) => !c.isSecret)
           .toList(growable: false);
       if (plain.isNotEmpty) state = AsyncData<List<ApiChatSummary>>(plain);
+      if (cached.length == coldStartPageLimit) {
+        final int? accId = identity.$1;
+        scheduleMicrotask(() {
+          if (!_valid(generation)) return;
+          final List<ApiChatSummary> allCached = ref
+              .read(cacheServiceProvider)
+              .getCachedChats(accountId: accId)
+              .where((ApiChatSummary c) => !c.isSecret)
+              .toList(growable: false);
+          final List<ApiChatSummary>? current = state.value;
+          if (current != null && allCached.length > current.length) {
+            final Set<int> currentIds = current.map((c) => c.id).toSet();
+            final List<ApiChatSummary> extras = allCached
+                .where((c) => !currentIds.contains(c.id))
+                .toList(growable: false);
+            if (extras.isNotEmpty) {
+              state = AsyncData<List<ApiChatSummary>>(<ApiChatSummary>[
+                ...current,
+                ...extras,
+              ]);
+            }
+          }
+        });
+      }
     } catch (e) {
       debugPrint('[backend_chat_provider.dart] Cache load error: $e');
     }

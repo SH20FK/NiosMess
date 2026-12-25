@@ -288,6 +288,20 @@ class CacheService {
     }
   }
 
+  /// Synchronous Zero-JSON chat-list snapshot backed by Rust `ui_row_blob`.
+  List<NiosUiChatRow> getCachedChatsUiSync({int? accountId, int limit = 40}) {
+    if (!NiosStorage.isOpen) return const <NiosUiChatRow>[];
+    try {
+      return NiosUiVm.getChatsUiSync(
+        accountId ?? 0,
+        limit: limit > 0 ? limit : null,
+      );
+    } catch (e) {
+      debugPrint('[CacheService] Error loading Zero-JSON chats: $e');
+      return const <NiosUiChatRow>[];
+    }
+  }
+
   Future<void> saveContacts(List<ApiChatSummary> contacts) async {
     final clearEpoch = _clearEpoch;
     try {

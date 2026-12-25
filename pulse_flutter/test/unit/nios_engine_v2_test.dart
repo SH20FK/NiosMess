@@ -493,4 +493,91 @@ void main() {
       expect(n2.showDateHeader, isTrue);
     });
   });
+
+  group('Phase 3 NiosWindowReducer', () {
+    NiosUiMessagePacket pkt(int id, {int senderId = 5, int msgFlags = 0}) =>
+        NiosUiMessagePacket(
+          msgId: id,
+          chatId: 1,
+          senderId: senderId,
+          senderUsername: 'u',
+          senderDisplayName: 'U',
+          sentMs: 1798156800000 + id * 1000,
+          msgFlags: msgFlags,
+          groupFlags: 0,
+          orderKey: 'm:$id',
+        );
+
+    test('applies Reset, ReplaceId, Watermark, detects seq gap and Invalidated', () {
+      final reducer = NiosWindowReducer();
+      expect(
+        reducer.apply(
+          NiosUiWindowDelta(
+            kind: NiosUiWindowDeltaKind.resetWindow,
+            seq: 1,
+            items: <NiosUiMessagePacket>[pkt(1), pkt(-9, senderId: 1)],
+            hasBefore: true,
+            followingLatest: true,
+          ),
+        ),
+        isFalse,
+      );
+      expect(reducer.items.length, 2);
+
+      // Replace optimistic -9 with confirmed 42.
+      expect(
+        reducer.apply(
+          NiosUiWindowDelta(
+            kind: NiosUiWindowDeltaKind.replaceId,
+            seq: 2,
+            oldId: -9,
+            items: <NiosUiMessagePacket>[pkt(42, senderId: 1)],
+          ),
+        ),
+        isFalse,
+      );
+      expect(reducer.items.map((e) => e.msgId).toList(), <int>[1, 42]);
+
+      // Read watermark marks peer msg 1 read (not reader's own msg 42).
+      expect(
+        reducer.apply(
+          const NiosUiWindowDelta(
+            kind: NiosUiWindowDeltaKind.readWatermark,
+            seq: 3,
+            readerId: 1,
+            upToMsgId: 100,
+          ),
+        ),
+        isFalse,
+      );
+      expect(reducer.items[0].isRead, isTrue);
+      expect(reducer.items[1].isRead, isFalse);
+
+      // Sequence gap signals resync!
+      expect(
+        reducer.apply(
+          NiosUiWindowDelta(
+            kind: NiosUiWindowDeltaKind.insertBatch,
+            seq: 9,
+            items: <NiosUiMessagePacket>[pkt(43)],
+          ),
+        ),
+        isTrue,
+      );
+
+      // Invalidation wipes slice immediately.
+      expect(
+        reducer.apply(
+          const NiosUiWindowDelta(
+            kind: NiosUiWindowDeltaKind.invalidated,
+            seq: 10,
+            reason: 1,
+          ),
+        ),
+        isFalse,
+      );
+      expect(reducer.items, isEmpty);
+      expect(reducer.invalidated, isTrue);
+    });
+  });
 }

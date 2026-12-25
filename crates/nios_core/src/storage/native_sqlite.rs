@@ -27,6 +27,26 @@ use super::StorageError;
 
 pub const NATIVE_SCHEMA_VERSION: u32 = 1;
 
+fn ensure_chats_ui_row_blob_column(conn: &Connection) -> Result<(), StorageError> {
+    let mut has_col = false;
+    let mut stmt = conn
+        .prepare("PRAGMA table_info(chats)")
+        .map_err(map_sql_err)?;
+    let mut rows = stmt.query([]).map_err(map_sql_err)?;
+    while let Some(r) = rows.next().map_err(map_sql_err)? {
+        let name: String = r.get(1).map_err(map_sql_err)?;
+        if name == "ui_row_blob" {
+            has_col = true;
+            break;
+        }
+    }
+    if !has_col {
+        conn.execute("ALTER TABLE chats ADD COLUMN ui_row_blob BLOB", [])
+            .map_err(map_sql_err)?;
+    }
+    Ok(())
+}
+
 const SCHEMA_SQL: &str = r#"
 CREATE TABLE IF NOT EXISTS meta (
     k TEXT PRIMARY KEY,
@@ -160,6 +180,7 @@ impl NativeSqliteStore {
             .map_err(map_sql_err)?;
 
         conn.execute_batch(SCHEMA_SQL).map_err(map_sql_err)?;
+        ensure_chats_ui_row_blob_column(&conn)?;
 
         let store = Self {
             conn,
@@ -288,13 +309,18 @@ impl NativeSqliteStore {
         {
             let mut stmt = tx
                 .prepare_cached(
-                    "INSERT INTO chats(account_id, chat_id, sort_order, is_secret, is_pinned, last_activity_ms, payload_blob)
-                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+                    "INSERT INTO chats(account_id, chat_id, sort_order, is_secret, is_pinned, last_activity_ms, payload_blob, ui_row_blob)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
                 )
                 .map_err(map_sql_err)?;
             for row in rows {
                 let aad = format_aad("chats", account_id, &row.chat_id.to_string());
                 let blob = keys.seal(row.payload_json.as_bytes(), &aad)?;
+                let ui_row = crate::ui_vm::projector::project_chat_row(row);
+                let ui_json = serde_json::to_vec(&ui_row)
+                    .map_err(|e| StorageError::Io(format!("Failed to encode UiChatRow: {e}")))?;
+                let ui_aad = format_aad("chats_ui", account_id, &row.chat_id.to_string());
+                let ui_blob = keys.seal(&ui_json, &ui_aad)?;
                 stmt.execute(params![
                     account_id,
                     row.chat_id,
@@ -303,6 +329,7 @@ impl NativeSqliteStore {
                     i64::from(row.is_pinned),
                     row.last_activity_ms,
                     blob,
+                    ui_blob,
                 ])
                 .map_err(map_sql_err)?;
             }
@@ -357,6 +384,69 @@ impl NativeSqliteStore {
                     StorageError::InvalidInput(format!("Invalid UTF-8 chat JSON: {e}"))
                 })?;
                 out.push(text);
+            }
+        }
+        Ok(out)
+    }
+
+    pub fn get_chats_ui(
+        &self,
+        keys: &StorageKeys,
+        account_id: i64,
+        limit: Option<u32>,
+    ) -> Result<Vec<crate::ui_vm::UiChatRow>, StorageError> {
+        let mut out = Vec::new();
+        let sql_limited = "SELECT chat_id, is_secret, is_pinned, last_activity_ms, ui_row_blob, payload_blob
+             FROM chats WHERE account_id = ?1
+             ORDER BY sort_order ASC, chat_id ASC LIMIT ?2";
+        let sql_all = "SELECT chat_id, is_secret, is_pinned, last_activity_ms, ui_row_blob, payload_blob
+             FROM chats WHERE account_id = ?1
+             ORDER BY sort_order ASC, chat_id ASC";
+        let mut process_row = |row: &rusqlite::Row<'_>| -> Result<(), StorageError> {
+            let chat_id: i64 = row.get(0).map_err(map_sql_err)?;
+            let is_secret: i64 = row.get(1).map_err(map_sql_err)?;
+            let is_pinned: i64 = row.get(2).map_err(map_sql_err)?;
+            let last_activity_ms: i64 = row.get(3).map_err(map_sql_err)?;
+            let ui_blob: Option<Vec<u8>> = row.get(4).map_err(map_sql_err)?;
+            if let Some(b) = ui_blob {
+                let ui_aad = format_aad("chats_ui", account_id, &chat_id.to_string());
+                if let Ok(plain) = keys.open(&b, &ui_aad) {
+                    if let Ok(ui_row) = serde_json::from_slice::<crate::ui_vm::UiChatRow>(&plain) {
+                        out.push(ui_row);
+                        return Ok(());
+                    }
+                }
+            }
+            let blob: Vec<u8> = row.get(5).map_err(map_sql_err)?;
+            let aad = format_aad("chats", account_id, &chat_id.to_string());
+            let plain = keys.open(&blob, &aad)?;
+            let payload_json = String::from_utf8(plain).map_err(|e| {
+                StorageError::InvalidInput(format!("Invalid UTF-8 chat JSON: {e}"))
+            })?;
+            let rec = StorageChatRecord {
+                chat_id,
+                sort_order: 0,
+                is_secret: is_secret != 0,
+                is_pinned: is_pinned != 0,
+                last_activity_ms,
+                payload_json,
+            };
+            out.push(crate::ui_vm::projector::project_chat_row(&rec));
+            Ok(())
+        };
+        if let Some(lim) = limit {
+            let mut stmt = self.conn.prepare_cached(sql_limited).map_err(map_sql_err)?;
+            let mut rows = stmt
+                .query(params![account_id, i64::from(lim)])
+                .map_err(map_sql_err)?;
+            while let Some(r) = rows.next().map_err(map_sql_err)? {
+                process_row(r)?;
+            }
+        } else {
+            let mut stmt = self.conn.prepare_cached(sql_all).map_err(map_sql_err)?;
+            let mut rows = stmt.query(params![account_id]).map_err(map_sql_err)?;
+            while let Some(r) = rows.next().map_err(map_sql_err)? {
+                process_row(r)?;
             }
         }
         Ok(out)

@@ -39,7 +39,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
                     default_rust_auto_opaque = RustAutoOpaqueMoi,
                 );
                 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-                pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -1667217906;
+                pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 1632967228;
             
 
 // Section: executor
@@ -1332,6 +1332,68 @@ let api_parse_spoilers = <bool>::sse_decode(&mut deserializer);deserializer.end(
                 transform_result_sse::<_, ()>((move || {
                      let output_ok = Ok::<_, ()>(crate::api::ui_vm_api::ui_vm_parse_text(api_text, api_parse_spoilers))?;   std::result::Result::Ok(output_ok)
                 })()) })
+            }fn wire__crate__api__ui_vm_api__window_apply_watermark_impl(port_: flutter_rust_bridge::for_generated::MessagePort,ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,rust_vec_len_: i32,data_len_: i32)  {
+                FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec,_,_>(flutter_rust_bridge::for_generated::TaskInfo{ debug_name: "window_apply_watermark", port: Some(port_), mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal }, move || {
+            let message = unsafe { flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_) };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_account_id = <i64>::sse_decode(&mut deserializer);
+let api_chat_id = <i64>::sse_decode(&mut deserializer);
+let api_reader_id = <i64>::sse_decode(&mut deserializer);
+let api_up_to_msg_id = <i64>::sse_decode(&mut deserializer);deserializer.end(); move |context|  {
+                    transform_result_sse::<_, crate::api::core::NiosCoreError>((move ||  {
+                         let output_ok = crate::api::ui_vm_api::window_apply_watermark(api_account_id, api_chat_id, api_reader_id, api_up_to_msg_id)?;   std::result::Result::Ok(output_ok)
+                    })())
+                } })
+            }fn wire__crate__api__ui_vm_api__window_close_impl(port_: flutter_rust_bridge::for_generated::MessagePort,ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,rust_vec_len_: i32,data_len_: i32)  {
+                FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec,_,_>(flutter_rust_bridge::for_generated::TaskInfo{ debug_name: "window_close", port: Some(port_), mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal }, move || {
+            let message = unsafe { flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_) };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_account_id = <i64>::sse_decode(&mut deserializer);
+let api_chat_id = <i64>::sse_decode(&mut deserializer);deserializer.end(); move |context|  {
+                    transform_result_sse::<_, crate::api::core::NiosCoreError>((move ||  {
+                         let output_ok = crate::api::ui_vm_api::window_close(api_account_id, api_chat_id)?;   std::result::Result::Ok(output_ok)
+                    })())
+                } })
+            }fn wire__crate__api__ui_vm_api__window_jump_impl(port_: flutter_rust_bridge::for_generated::MessagePort,ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,rust_vec_len_: i32,data_len_: i32)  {
+                FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec,_,_,_>(flutter_rust_bridge::for_generated::TaskInfo{ debug_name: "window_jump", port: Some(port_), mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal }, move || {
+            let message = unsafe { flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_) };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_account_id = <i64>::sse_decode(&mut deserializer);
+let api_chat_id = <i64>::sse_decode(&mut deserializer);
+let api_target_msg_id = <i64>::sse_decode(&mut deserializer);
+let api_now_ms = <i64>::sse_decode(&mut deserializer);
+let api_expected_account_gen = <Option<u64>>::sse_decode(&mut deserializer);deserializer.end(); move |context| async move {
+                    transform_result_sse::<_, crate::api::core::NiosCoreError>((move || async move {
+                         let output_ok = crate::api::ui_vm_api::window_jump(api_account_id, api_chat_id, api_target_msg_id, api_now_ms, api_expected_account_gen).await?;   std::result::Result::Ok(output_ok)
+                    })().await)
+                } })
+            }fn wire__crate__api__ui_vm_api__window_open_impl(port_: flutter_rust_bridge::for_generated::MessagePort,ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,rust_vec_len_: i32,data_len_: i32)  {
+                FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec,_,_,_>(flutter_rust_bridge::for_generated::TaskInfo{ debug_name: "window_open", port: Some(port_), mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal }, move || {
+            let message = unsafe { flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_) };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_account_id = <i64>::sse_decode(&mut deserializer);
+let api_chat_id = <i64>::sse_decode(&mut deserializer);
+let api_anchor_id = <Option<i64>>::sse_decode(&mut deserializer);
+let api_now_ms = <i64>::sse_decode(&mut deserializer);
+let api_tz_offset_minutes = <i32>::sse_decode(&mut deserializer);
+let api_expected_account_gen = <Option<u64>>::sse_decode(&mut deserializer);deserializer.end(); move |context| async move {
+                    transform_result_sse::<_, crate::api::core::NiosCoreError>((move || async move {
+                         let output_ok = crate::api::ui_vm_api::window_open(api_account_id, api_chat_id, api_anchor_id, api_now_ms, api_tz_offset_minutes, api_expected_account_gen).await?;   std::result::Result::Ok(output_ok)
+                    })().await)
+                } })
+            }fn wire__crate__api__ui_vm_api__window_shift_impl(port_: flutter_rust_bridge::for_generated::MessagePort,ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,rust_vec_len_: i32,data_len_: i32)  {
+                FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec,_,_,_>(flutter_rust_bridge::for_generated::TaskInfo{ debug_name: "window_shift", port: Some(port_), mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal }, move || {
+            let message = unsafe { flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_) };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_account_id = <i64>::sse_decode(&mut deserializer);
+let api_chat_id = <i64>::sse_decode(&mut deserializer);
+let api_direction = <crate::api::ui_vm_api::ApiWindowDirection>::sse_decode(&mut deserializer);
+let api_now_ms = <i64>::sse_decode(&mut deserializer);
+let api_expected_account_gen = <Option<u64>>::sse_decode(&mut deserializer);deserializer.end(); move |context| async move {
+                    transform_result_sse::<_, crate::api::core::NiosCoreError>((move || async move {
+                         let output_ok = crate::api::ui_vm_api::window_shift(api_account_id, api_chat_id, api_direction, api_now_ms, api_expected_account_gen).await?;   std::result::Result::Ok(output_ok)
+                    })().await)
+                } })
             }
 
 // Section: dart2rust
@@ -1889,6 +1951,40 @@ return crate::api::ui_vm_api::ApiUiTextRun{kind: var_kind, text: var_text, href:
         };}
                 }
                 
+                impl SseDecode for crate::api::ui_vm_api::ApiUiWindowDelta {
+                    // Codec=Sse (Serialization based), see doc to use other codecs
+                    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {let mut var_kind = <crate::api::ui_vm_api::ApiUiWindowDeltaKind>::sse_decode(deserializer);
+let mut var_seq = <u64>::sse_decode(deserializer);
+let mut var_items = <Vec<crate::api::ui_vm_api::ApiUiMessagePacket>>::sse_decode(deserializer);
+let mut var_msgIds = <Vec<i64>>::sse_decode(deserializer);
+let mut var_anchorId = <i64>::sse_decode(deserializer);
+let mut var_oldId = <i64>::sse_decode(deserializer);
+let mut var_readerId = <i64>::sse_decode(deserializer);
+let mut var_upToMsgId = <i64>::sse_decode(deserializer);
+let mut var_atStart = <bool>::sse_decode(deserializer);
+let mut var_hasBefore = <bool>::sse_decode(deserializer);
+let mut var_hasAfter = <bool>::sse_decode(deserializer);
+let mut var_followingLatest = <bool>::sse_decode(deserializer);
+let mut var_reason = <u8>::sse_decode(deserializer);
+return crate::api::ui_vm_api::ApiUiWindowDelta{kind: var_kind, seq: var_seq, items: var_items, msg_ids: var_msgIds, anchor_id: var_anchorId, old_id: var_oldId, reader_id: var_readerId, up_to_msg_id: var_upToMsgId, at_start: var_atStart, has_before: var_hasBefore, has_after: var_hasAfter, following_latest: var_followingLatest, reason: var_reason};}
+                }
+                
+                impl SseDecode for crate::api::ui_vm_api::ApiUiWindowDeltaKind {
+                    // Codec=Sse (Serialization based), see doc to use other codecs
+                    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {let mut inner = <i32>::sse_decode(deserializer);
+        return match inner {
+            0 => crate::api::ui_vm_api::ApiUiWindowDeltaKind::ResetWindow,
+1 => crate::api::ui_vm_api::ApiUiWindowDeltaKind::ShiftSlice,
+2 => crate::api::ui_vm_api::ApiUiWindowDeltaKind::InsertBatch,
+3 => crate::api::ui_vm_api::ApiUiWindowDeltaKind::ReplaceId,
+4 => crate::api::ui_vm_api::ApiUiWindowDeltaKind::PatchOne,
+5 => crate::api::ui_vm_api::ApiUiWindowDeltaKind::RemoveIds,
+6 => crate::api::ui_vm_api::ApiUiWindowDeltaKind::ReadWatermark,
+7 => crate::api::ui_vm_api::ApiUiWindowDeltaKind::Invalidated,
+            _ => unreachable!("Invalid variant for ApiUiWindowDeltaKind: {}", inner),
+        };}
+                }
+                
                 impl SseDecode for crate::api::storage::ApiWindowBounds {
                     // Codec=Sse (Serialization based), see doc to use other codecs
                     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {let mut var_storedCount = <i64>::sse_decode(deserializer);
@@ -1896,6 +1992,37 @@ let mut var_highestServerId = <i64>::sse_decode(deserializer);
 let mut var_firstOrderKey = <Option<String>>::sse_decode(deserializer);
 let mut var_lastOrderKey = <Option<String>>::sse_decode(deserializer);
 return crate::api::storage::ApiWindowBounds{stored_count: var_storedCount, highest_server_id: var_highestServerId, first_order_key: var_firstOrderKey, last_order_key: var_lastOrderKey};}
+                }
+                
+                impl SseDecode for crate::api::ui_vm_api::ApiWindowDirection {
+                    // Codec=Sse (Serialization based), see doc to use other codecs
+                    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {let mut inner = <i32>::sse_decode(deserializer);
+        return match inner {
+            0 => crate::api::ui_vm_api::ApiWindowDirection::Older,
+1 => crate::api::ui_vm_api::ApiWindowDirection::Newer,
+            _ => unreachable!("Invalid variant for ApiWindowDirection: {}", inner),
+        };}
+                }
+                
+                impl SseDecode for crate::api::ui_vm_api::ApiWindowJumpKind {
+                    // Codec=Sse (Serialization based), see doc to use other codecs
+                    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {let mut inner = <i32>::sse_decode(deserializer);
+        return match inner {
+            0 => crate::api::ui_vm_api::ApiWindowJumpKind::InWindow,
+1 => crate::api::ui_vm_api::ApiWindowJumpKind::Reset,
+2 => crate::api::ui_vm_api::ApiWindowJumpKind::NeedRemoteFetch,
+            _ => unreachable!("Invalid variant for ApiWindowJumpKind: {}", inner),
+        };}
+                }
+                
+                impl SseDecode for crate::api::ui_vm_api::ApiWindowJumpResult {
+                    // Codec=Sse (Serialization based), see doc to use other codecs
+                    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {let mut var_kind = <crate::api::ui_vm_api::ApiWindowJumpKind>::sse_decode(deserializer);
+let mut var_anchorId = <i64>::sse_decode(deserializer);
+let mut var_delta = <Option<crate::api::ui_vm_api::ApiUiWindowDelta>>::sse_decode(deserializer);
+let mut var_beforeId = <i64>::sse_decode(deserializer);
+let mut var_pageSize = <u32>::sse_decode(deserializer);
+return crate::api::ui_vm_api::ApiWindowJumpResult{kind: var_kind, anchor_id: var_anchorId, delta: var_delta, before_id: var_beforeId, page_size: var_pageSize};}
                 }
                 
                 impl SseDecode for crate::api::net::ApiWsClientConfig {
@@ -2193,6 +2320,15 @@ return crate::api::core::NiosCoreError{code: var_code, message: var_message};}
             }}
                 }
                 
+                impl SseDecode for Option<crate::api::ui_vm_api::ApiUiWindowDelta> {
+                    // Codec=Sse (Serialization based), see doc to use other codecs
+                    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {if (<bool>::sse_decode(deserializer)) {
+                return Some(<crate::api::ui_vm_api::ApiUiWindowDelta>::sse_decode(deserializer));
+            } else {
+                return None;
+            }}
+                }
+                
                 impl SseDecode for Option<i64> {
                     // Codec=Sse (Serialization based), see doc to use other codecs
                     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {if (<bool>::sse_decode(deserializer)) {
@@ -2321,6 +2457,11 @@ return crate::api::core::NiosCoreError{code: var_code, message: var_message};}
 124 => wire__crate__api__storage__storage_window_bounds_impl(port, ptr, rust_vec_len, data_len),
 125 => wire__crate__api__storage__storage_write_messages_impl(port, ptr, rust_vec_len, data_len),
 126 => wire__crate__api__storage__storage_write_scroll_anchor_impl(port, ptr, rust_vec_len, data_len),
+128 => wire__crate__api__ui_vm_api__window_apply_watermark_impl(port, ptr, rust_vec_len, data_len),
+129 => wire__crate__api__ui_vm_api__window_close_impl(port, ptr, rust_vec_len, data_len),
+130 => wire__crate__api__ui_vm_api__window_jump_impl(port, ptr, rust_vec_len, data_len),
+131 => wire__crate__api__ui_vm_api__window_open_impl(port, ptr, rust_vec_len, data_len),
+132 => wire__crate__api__ui_vm_api__window_shift_impl(port, ptr, rust_vec_len, data_len),
                         _ => unreachable!(),
                     }
                 }
@@ -3312,6 +3453,54 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::ui_vm_api::ApiUiTextRunKind> 
             }
         }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+            impl flutter_rust_bridge::IntoDart for crate::api::ui_vm_api::ApiUiWindowDelta {
+                fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+                    [
+                    self.kind.into_into_dart().into_dart(),
+self.seq.into_into_dart().into_dart(),
+self.items.into_into_dart().into_dart(),
+self.msg_ids.into_into_dart().into_dart(),
+self.anchor_id.into_into_dart().into_dart(),
+self.old_id.into_into_dart().into_dart(),
+self.reader_id.into_into_dart().into_dart(),
+self.up_to_msg_id.into_into_dart().into_dart(),
+self.at_start.into_into_dart().into_dart(),
+self.has_before.into_into_dart().into_dart(),
+self.has_after.into_into_dart().into_dart(),
+self.following_latest.into_into_dart().into_dart(),
+self.reason.into_into_dart().into_dart()
+                ].into_dart()
+                }
+            }
+            impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::ui_vm_api::ApiUiWindowDelta {}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::ui_vm_api::ApiUiWindowDelta> for crate::api::ui_vm_api::ApiUiWindowDelta {
+            fn into_into_dart(self) -> crate::api::ui_vm_api::ApiUiWindowDelta {
+                self
+            }
+        }
+// Codec=Dco (DartCObject based), see doc to use other codecs
+            impl flutter_rust_bridge::IntoDart for crate::api::ui_vm_api::ApiUiWindowDeltaKind {
+                fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+                    match self {
+                    Self::ResetWindow => 0.into_dart(),
+Self::ShiftSlice => 1.into_dart(),
+Self::InsertBatch => 2.into_dart(),
+Self::ReplaceId => 3.into_dart(),
+Self::PatchOne => 4.into_dart(),
+Self::RemoveIds => 5.into_dart(),
+Self::ReadWatermark => 6.into_dart(),
+Self::Invalidated => 7.into_dart(),
+                    _ => unreachable!(),
+                }
+                }
+            }
+            impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::ui_vm_api::ApiUiWindowDeltaKind {}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::ui_vm_api::ApiUiWindowDeltaKind> for crate::api::ui_vm_api::ApiUiWindowDeltaKind {
+            fn into_into_dart(self) -> crate::api::ui_vm_api::ApiUiWindowDeltaKind {
+                self
+            }
+        }
+// Codec=Dco (DartCObject based), see doc to use other codecs
             impl flutter_rust_bridge::IntoDart for crate::api::storage::ApiWindowBounds {
                 fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
                     [
@@ -3325,6 +3514,57 @@ self.last_order_key.into_into_dart().into_dart()
             impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::storage::ApiWindowBounds {}
 impl flutter_rust_bridge::IntoIntoDart<crate::api::storage::ApiWindowBounds> for crate::api::storage::ApiWindowBounds {
             fn into_into_dart(self) -> crate::api::storage::ApiWindowBounds {
+                self
+            }
+        }
+// Codec=Dco (DartCObject based), see doc to use other codecs
+            impl flutter_rust_bridge::IntoDart for crate::api::ui_vm_api::ApiWindowDirection {
+                fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+                    match self {
+                    Self::Older => 0.into_dart(),
+Self::Newer => 1.into_dart(),
+                    _ => unreachable!(),
+                }
+                }
+            }
+            impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::ui_vm_api::ApiWindowDirection {}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::ui_vm_api::ApiWindowDirection> for crate::api::ui_vm_api::ApiWindowDirection {
+            fn into_into_dart(self) -> crate::api::ui_vm_api::ApiWindowDirection {
+                self
+            }
+        }
+// Codec=Dco (DartCObject based), see doc to use other codecs
+            impl flutter_rust_bridge::IntoDart for crate::api::ui_vm_api::ApiWindowJumpKind {
+                fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+                    match self {
+                    Self::InWindow => 0.into_dart(),
+Self::Reset => 1.into_dart(),
+Self::NeedRemoteFetch => 2.into_dart(),
+                    _ => unreachable!(),
+                }
+                }
+            }
+            impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::ui_vm_api::ApiWindowJumpKind {}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::ui_vm_api::ApiWindowJumpKind> for crate::api::ui_vm_api::ApiWindowJumpKind {
+            fn into_into_dart(self) -> crate::api::ui_vm_api::ApiWindowJumpKind {
+                self
+            }
+        }
+// Codec=Dco (DartCObject based), see doc to use other codecs
+            impl flutter_rust_bridge::IntoDart for crate::api::ui_vm_api::ApiWindowJumpResult {
+                fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+                    [
+                    self.kind.into_into_dart().into_dart(),
+self.anchor_id.into_into_dart().into_dart(),
+self.delta.into_into_dart().into_dart(),
+self.before_id.into_into_dart().into_dart(),
+self.page_size.into_into_dart().into_dart()
+                ].into_dart()
+                }
+            }
+            impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::ui_vm_api::ApiWindowJumpResult {}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::ui_vm_api::ApiWindowJumpResult> for crate::api::ui_vm_api::ApiWindowJumpResult {
+            fn into_into_dart(self) -> crate::api::ui_vm_api::ApiWindowJumpResult {
                 self
             }
         }
@@ -3943,12 +4183,66 @@ crate::api::ui_vm_api::ApiUiTextRunKind::Spoiler => { 4 }
  _ => { unimplemented!(""); }}, serializer);}
                 }
                 
+                impl SseEncode for crate::api::ui_vm_api::ApiUiWindowDelta {
+                    // Codec=Sse (Serialization based), see doc to use other codecs
+                    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {<crate::api::ui_vm_api::ApiUiWindowDeltaKind>::sse_encode(self.kind, serializer);
+<u64>::sse_encode(self.seq, serializer);
+<Vec<crate::api::ui_vm_api::ApiUiMessagePacket>>::sse_encode(self.items, serializer);
+<Vec<i64>>::sse_encode(self.msg_ids, serializer);
+<i64>::sse_encode(self.anchor_id, serializer);
+<i64>::sse_encode(self.old_id, serializer);
+<i64>::sse_encode(self.reader_id, serializer);
+<i64>::sse_encode(self.up_to_msg_id, serializer);
+<bool>::sse_encode(self.at_start, serializer);
+<bool>::sse_encode(self.has_before, serializer);
+<bool>::sse_encode(self.has_after, serializer);
+<bool>::sse_encode(self.following_latest, serializer);
+<u8>::sse_encode(self.reason, serializer);}
+                }
+                
+                impl SseEncode for crate::api::ui_vm_api::ApiUiWindowDeltaKind {
+                    // Codec=Sse (Serialization based), see doc to use other codecs
+                    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {<i32>::sse_encode(match self {crate::api::ui_vm_api::ApiUiWindowDeltaKind::ResetWindow => { 0 }
+crate::api::ui_vm_api::ApiUiWindowDeltaKind::ShiftSlice => { 1 }
+crate::api::ui_vm_api::ApiUiWindowDeltaKind::InsertBatch => { 2 }
+crate::api::ui_vm_api::ApiUiWindowDeltaKind::ReplaceId => { 3 }
+crate::api::ui_vm_api::ApiUiWindowDeltaKind::PatchOne => { 4 }
+crate::api::ui_vm_api::ApiUiWindowDeltaKind::RemoveIds => { 5 }
+crate::api::ui_vm_api::ApiUiWindowDeltaKind::ReadWatermark => { 6 }
+crate::api::ui_vm_api::ApiUiWindowDeltaKind::Invalidated => { 7 }
+ _ => { unimplemented!(""); }}, serializer);}
+                }
+                
                 impl SseEncode for crate::api::storage::ApiWindowBounds {
                     // Codec=Sse (Serialization based), see doc to use other codecs
                     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {<i64>::sse_encode(self.stored_count, serializer);
 <i64>::sse_encode(self.highest_server_id, serializer);
 <Option<String>>::sse_encode(self.first_order_key, serializer);
 <Option<String>>::sse_encode(self.last_order_key, serializer);}
+                }
+                
+                impl SseEncode for crate::api::ui_vm_api::ApiWindowDirection {
+                    // Codec=Sse (Serialization based), see doc to use other codecs
+                    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {<i32>::sse_encode(match self {crate::api::ui_vm_api::ApiWindowDirection::Older => { 0 }
+crate::api::ui_vm_api::ApiWindowDirection::Newer => { 1 }
+ _ => { unimplemented!(""); }}, serializer);}
+                }
+                
+                impl SseEncode for crate::api::ui_vm_api::ApiWindowJumpKind {
+                    // Codec=Sse (Serialization based), see doc to use other codecs
+                    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {<i32>::sse_encode(match self {crate::api::ui_vm_api::ApiWindowJumpKind::InWindow => { 0 }
+crate::api::ui_vm_api::ApiWindowJumpKind::Reset => { 1 }
+crate::api::ui_vm_api::ApiWindowJumpKind::NeedRemoteFetch => { 2 }
+ _ => { unimplemented!(""); }}, serializer);}
+                }
+                
+                impl SseEncode for crate::api::ui_vm_api::ApiWindowJumpResult {
+                    // Codec=Sse (Serialization based), see doc to use other codecs
+                    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {<crate::api::ui_vm_api::ApiWindowJumpKind>::sse_encode(self.kind, serializer);
+<i64>::sse_encode(self.anchor_id, serializer);
+<Option<crate::api::ui_vm_api::ApiUiWindowDelta>>::sse_encode(self.delta, serializer);
+<i64>::sse_encode(self.before_id, serializer);
+<u32>::sse_encode(self.page_size, serializer);}
                 }
                 
                 impl SseEncode for crate::api::net::ApiWsClientConfig {
@@ -4186,6 +4480,14 @@ crate::api::core::NiosCoreErrorCode::Cleared => { 8 }
                     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {<bool>::sse_encode(self.is_some(), serializer);
                 if let Some(value) = self {
                     <crate::api::ui_vm_api::ApiUiMediaMeta>::sse_encode(value, serializer);
+                }}
+                }
+                
+                impl SseEncode for Option<crate::api::ui_vm_api::ApiUiWindowDelta> {
+                    // Codec=Sse (Serialization based), see doc to use other codecs
+                    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {<bool>::sse_encode(self.is_some(), serializer);
+                if let Some(value) = self {
+                    <crate::api::ui_vm_api::ApiUiWindowDelta>::sse_encode(value, serializer);
                 }}
                 }
                 

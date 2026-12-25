@@ -71,7 +71,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => -1667217906;
+  int get rustContentHash => 1632967228;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -724,6 +724,43 @@ abstract class RustLibApi extends BaseApi {
   List<ApiUiTextRun> crateApiUiVmApiUiVmParseText({
     required String text,
     required bool parseSpoilers,
+  });
+
+  Future<ApiUiWindowDelta?> crateApiUiVmApiWindowApplyWatermark({
+    required PlatformInt64 accountId,
+    required PlatformInt64 chatId,
+    required PlatformInt64 readerId,
+    required PlatformInt64 upToMsgId,
+  });
+
+  Future<void> crateApiUiVmApiWindowClose({
+    required PlatformInt64 accountId,
+    required PlatformInt64 chatId,
+  });
+
+  Future<ApiWindowJumpResult> crateApiUiVmApiWindowJump({
+    required PlatformInt64 accountId,
+    required PlatformInt64 chatId,
+    required PlatformInt64 targetMsgId,
+    required PlatformInt64 nowMs,
+    BigInt? expectedAccountGen,
+  });
+
+  Future<ApiUiWindowDelta> crateApiUiVmApiWindowOpen({
+    required PlatformInt64 accountId,
+    required PlatformInt64 chatId,
+    PlatformInt64? anchorId,
+    required PlatformInt64 nowMs,
+    required int tzOffsetMinutes,
+    BigInt? expectedAccountGen,
+  });
+
+  Future<ApiUiWindowDelta> crateApiUiVmApiWindowShift({
+    required PlatformInt64 accountId,
+    required PlatformInt64 chatId,
+    required ApiWindowDirection direction,
+    required PlatformInt64 nowMs,
+    BigInt? expectedAccountGen,
   });
 }
 
@@ -5196,6 +5233,227 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         argNames: ["text", "parseSpoilers"],
       );
 
+  @override
+  Future<ApiUiWindowDelta?> crateApiUiVmApiWindowApplyWatermark({
+    required PlatformInt64 accountId,
+    required PlatformInt64 chatId,
+    required PlatformInt64 readerId,
+    required PlatformInt64 upToMsgId,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_i_64(accountId, serializer);
+          sse_encode_i_64(chatId, serializer);
+          sse_encode_i_64(readerId, serializer);
+          sse_encode_i_64(upToMsgId, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 128,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_opt_box_autoadd_api_ui_window_delta,
+          decodeErrorData: sse_decode_nios_core_error,
+        ),
+        constMeta: kCrateApiUiVmApiWindowApplyWatermarkConstMeta,
+        argValues: [accountId, chatId, readerId, upToMsgId],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiUiVmApiWindowApplyWatermarkConstMeta =>
+      const TaskConstMeta(
+        debugName: "window_apply_watermark",
+        argNames: ["accountId", "chatId", "readerId", "upToMsgId"],
+      );
+
+  @override
+  Future<void> crateApiUiVmApiWindowClose({
+    required PlatformInt64 accountId,
+    required PlatformInt64 chatId,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_i_64(accountId, serializer);
+          sse_encode_i_64(chatId, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 129,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: sse_decode_nios_core_error,
+        ),
+        constMeta: kCrateApiUiVmApiWindowCloseConstMeta,
+        argValues: [accountId, chatId],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiUiVmApiWindowCloseConstMeta => const TaskConstMeta(
+    debugName: "window_close",
+    argNames: ["accountId", "chatId"],
+  );
+
+  @override
+  Future<ApiWindowJumpResult> crateApiUiVmApiWindowJump({
+    required PlatformInt64 accountId,
+    required PlatformInt64 chatId,
+    required PlatformInt64 targetMsgId,
+    required PlatformInt64 nowMs,
+    BigInt? expectedAccountGen,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_i_64(accountId, serializer);
+          sse_encode_i_64(chatId, serializer);
+          sse_encode_i_64(targetMsgId, serializer);
+          sse_encode_i_64(nowMs, serializer);
+          sse_encode_opt_box_autoadd_u_64(expectedAccountGen, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 130,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_api_window_jump_result,
+          decodeErrorData: sse_decode_nios_core_error,
+        ),
+        constMeta: kCrateApiUiVmApiWindowJumpConstMeta,
+        argValues: [accountId, chatId, targetMsgId, nowMs, expectedAccountGen],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiUiVmApiWindowJumpConstMeta => const TaskConstMeta(
+    debugName: "window_jump",
+    argNames: [
+      "accountId",
+      "chatId",
+      "targetMsgId",
+      "nowMs",
+      "expectedAccountGen",
+    ],
+  );
+
+  @override
+  Future<ApiUiWindowDelta> crateApiUiVmApiWindowOpen({
+    required PlatformInt64 accountId,
+    required PlatformInt64 chatId,
+    PlatformInt64? anchorId,
+    required PlatformInt64 nowMs,
+    required int tzOffsetMinutes,
+    BigInt? expectedAccountGen,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_i_64(accountId, serializer);
+          sse_encode_i_64(chatId, serializer);
+          sse_encode_opt_box_autoadd_i_64(anchorId, serializer);
+          sse_encode_i_64(nowMs, serializer);
+          sse_encode_i_32(tzOffsetMinutes, serializer);
+          sse_encode_opt_box_autoadd_u_64(expectedAccountGen, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 131,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_api_ui_window_delta,
+          decodeErrorData: sse_decode_nios_core_error,
+        ),
+        constMeta: kCrateApiUiVmApiWindowOpenConstMeta,
+        argValues: [
+          accountId,
+          chatId,
+          anchorId,
+          nowMs,
+          tzOffsetMinutes,
+          expectedAccountGen,
+        ],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiUiVmApiWindowOpenConstMeta => const TaskConstMeta(
+    debugName: "window_open",
+    argNames: [
+      "accountId",
+      "chatId",
+      "anchorId",
+      "nowMs",
+      "tzOffsetMinutes",
+      "expectedAccountGen",
+    ],
+  );
+
+  @override
+  Future<ApiUiWindowDelta> crateApiUiVmApiWindowShift({
+    required PlatformInt64 accountId,
+    required PlatformInt64 chatId,
+    required ApiWindowDirection direction,
+    required PlatformInt64 nowMs,
+    BigInt? expectedAccountGen,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_i_64(accountId, serializer);
+          sse_encode_i_64(chatId, serializer);
+          sse_encode_api_window_direction(direction, serializer);
+          sse_encode_i_64(nowMs, serializer);
+          sse_encode_opt_box_autoadd_u_64(expectedAccountGen, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 132,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_api_ui_window_delta,
+          decodeErrorData: sse_decode_nios_core_error,
+        ),
+        constMeta: kCrateApiUiVmApiWindowShiftConstMeta,
+        argValues: [accountId, chatId, direction, nowMs, expectedAccountGen],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiUiVmApiWindowShiftConstMeta => const TaskConstMeta(
+    debugName: "window_shift",
+    argNames: [
+      "accountId",
+      "chatId",
+      "direction",
+      "nowMs",
+      "expectedAccountGen",
+    ],
+  );
+
   @protected
   AnyhowException dco_decode_AnyhowException(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
@@ -5919,6 +6177,35 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  ApiUiWindowDelta dco_decode_api_ui_window_delta(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 13)
+      throw Exception('unexpected arr length: expect 13 but see ${arr.length}');
+    return ApiUiWindowDelta(
+      kind: dco_decode_api_ui_window_delta_kind(arr[0]),
+      seq: dco_decode_u_64(arr[1]),
+      items: dco_decode_list_api_ui_message_packet(arr[2]),
+      msgIds: dco_decode_list_prim_i_64_strict(arr[3]),
+      anchorId: dco_decode_i_64(arr[4]),
+      oldId: dco_decode_i_64(arr[5]),
+      readerId: dco_decode_i_64(arr[6]),
+      upToMsgId: dco_decode_i_64(arr[7]),
+      atStart: dco_decode_bool(arr[8]),
+      hasBefore: dco_decode_bool(arr[9]),
+      hasAfter: dco_decode_bool(arr[10]),
+      followingLatest: dco_decode_bool(arr[11]),
+      reason: dco_decode_u_8(arr[12]),
+    );
+  }
+
+  @protected
+  ApiUiWindowDeltaKind dco_decode_api_ui_window_delta_kind(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return ApiUiWindowDeltaKind.values[raw as int];
+  }
+
+  @protected
   ApiWindowBounds dco_decode_api_window_bounds(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
@@ -5929,6 +6216,33 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       highestServerId: dco_decode_i_64(arr[1]),
       firstOrderKey: dco_decode_opt_String(arr[2]),
       lastOrderKey: dco_decode_opt_String(arr[3]),
+    );
+  }
+
+  @protected
+  ApiWindowDirection dco_decode_api_window_direction(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return ApiWindowDirection.values[raw as int];
+  }
+
+  @protected
+  ApiWindowJumpKind dco_decode_api_window_jump_kind(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return ApiWindowJumpKind.values[raw as int];
+  }
+
+  @protected
+  ApiWindowJumpResult dco_decode_api_window_jump_result(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 5)
+      throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
+    return ApiWindowJumpResult(
+      kind: dco_decode_api_window_jump_kind(arr[0]),
+      anchorId: dco_decode_i_64(arr[1]),
+      delta: dco_decode_opt_box_autoadd_api_ui_window_delta(arr[2]),
+      beforeId: dco_decode_i_64(arr[3]),
+      pageSize: dco_decode_u_32(arr[4]),
     );
   }
 
@@ -6023,6 +6337,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ApiUiMediaMeta dco_decode_box_autoadd_api_ui_media_meta(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return dco_decode_api_ui_media_meta(raw);
+  }
+
+  @protected
+  ApiUiWindowDelta dco_decode_box_autoadd_api_ui_window_delta(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_api_ui_window_delta(raw);
   }
 
   @protected
@@ -6280,6 +6600,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ApiUiMediaMeta? dco_decode_opt_box_autoadd_api_ui_media_meta(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw == null ? null : dco_decode_box_autoadd_api_ui_media_meta(raw);
+  }
+
+  @protected
+  ApiUiWindowDelta? dco_decode_opt_box_autoadd_api_ui_window_delta(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_box_autoadd_api_ui_window_delta(raw);
   }
 
   @protected
@@ -7213,6 +7541,50 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  ApiUiWindowDelta sse_decode_api_ui_window_delta(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_kind = sse_decode_api_ui_window_delta_kind(deserializer);
+    var var_seq = sse_decode_u_64(deserializer);
+    var var_items = sse_decode_list_api_ui_message_packet(deserializer);
+    var var_msgIds = sse_decode_list_prim_i_64_strict(deserializer);
+    var var_anchorId = sse_decode_i_64(deserializer);
+    var var_oldId = sse_decode_i_64(deserializer);
+    var var_readerId = sse_decode_i_64(deserializer);
+    var var_upToMsgId = sse_decode_i_64(deserializer);
+    var var_atStart = sse_decode_bool(deserializer);
+    var var_hasBefore = sse_decode_bool(deserializer);
+    var var_hasAfter = sse_decode_bool(deserializer);
+    var var_followingLatest = sse_decode_bool(deserializer);
+    var var_reason = sse_decode_u_8(deserializer);
+    return ApiUiWindowDelta(
+      kind: var_kind,
+      seq: var_seq,
+      items: var_items,
+      msgIds: var_msgIds,
+      anchorId: var_anchorId,
+      oldId: var_oldId,
+      readerId: var_readerId,
+      upToMsgId: var_upToMsgId,
+      atStart: var_atStart,
+      hasBefore: var_hasBefore,
+      hasAfter: var_hasAfter,
+      followingLatest: var_followingLatest,
+      reason: var_reason,
+    );
+  }
+
+  @protected
+  ApiUiWindowDeltaKind sse_decode_api_ui_window_delta_kind(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var inner = sse_decode_i_32(deserializer);
+    return ApiUiWindowDeltaKind.values[inner];
+  }
+
+  @protected
   ApiWindowBounds sse_decode_api_window_bounds(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_storedCount = sse_decode_i_64(deserializer);
@@ -7224,6 +7596,45 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       highestServerId: var_highestServerId,
       firstOrderKey: var_firstOrderKey,
       lastOrderKey: var_lastOrderKey,
+    );
+  }
+
+  @protected
+  ApiWindowDirection sse_decode_api_window_direction(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var inner = sse_decode_i_32(deserializer);
+    return ApiWindowDirection.values[inner];
+  }
+
+  @protected
+  ApiWindowJumpKind sse_decode_api_window_jump_kind(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var inner = sse_decode_i_32(deserializer);
+    return ApiWindowJumpKind.values[inner];
+  }
+
+  @protected
+  ApiWindowJumpResult sse_decode_api_window_jump_result(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_kind = sse_decode_api_window_jump_kind(deserializer);
+    var var_anchorId = sse_decode_i_64(deserializer);
+    var var_delta = sse_decode_opt_box_autoadd_api_ui_window_delta(
+      deserializer,
+    );
+    var var_beforeId = sse_decode_i_64(deserializer);
+    var var_pageSize = sse_decode_u_32(deserializer);
+    return ApiWindowJumpResult(
+      kind: var_kind,
+      anchorId: var_anchorId,
+      delta: var_delta,
+      beforeId: var_beforeId,
+      pageSize: var_pageSize,
     );
   }
 
@@ -7335,6 +7746,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return (sse_decode_api_ui_media_meta(deserializer));
+  }
+
+  @protected
+  ApiUiWindowDelta sse_decode_box_autoadd_api_ui_window_delta(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_api_ui_window_delta(deserializer));
   }
 
   @protected
@@ -7741,6 +8160,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
     if (sse_decode_bool(deserializer)) {
       return (sse_decode_box_autoadd_api_ui_media_meta(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
+  ApiUiWindowDelta? sse_decode_opt_box_autoadd_api_ui_window_delta(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_api_ui_window_delta(deserializer));
     } else {
       return null;
     }
@@ -8481,6 +8913,36 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_api_ui_window_delta(
+    ApiUiWindowDelta self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_api_ui_window_delta_kind(self.kind, serializer);
+    sse_encode_u_64(self.seq, serializer);
+    sse_encode_list_api_ui_message_packet(self.items, serializer);
+    sse_encode_list_prim_i_64_strict(self.msgIds, serializer);
+    sse_encode_i_64(self.anchorId, serializer);
+    sse_encode_i_64(self.oldId, serializer);
+    sse_encode_i_64(self.readerId, serializer);
+    sse_encode_i_64(self.upToMsgId, serializer);
+    sse_encode_bool(self.atStart, serializer);
+    sse_encode_bool(self.hasBefore, serializer);
+    sse_encode_bool(self.hasAfter, serializer);
+    sse_encode_bool(self.followingLatest, serializer);
+    sse_encode_u_8(self.reason, serializer);
+  }
+
+  @protected
+  void sse_encode_api_ui_window_delta_kind(
+    ApiUiWindowDeltaKind self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.index, serializer);
+  }
+
+  @protected
   void sse_encode_api_window_bounds(
     ApiWindowBounds self,
     SseSerializer serializer,
@@ -8490,6 +8952,37 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_i_64(self.highestServerId, serializer);
     sse_encode_opt_String(self.firstOrderKey, serializer);
     sse_encode_opt_String(self.lastOrderKey, serializer);
+  }
+
+  @protected
+  void sse_encode_api_window_direction(
+    ApiWindowDirection self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.index, serializer);
+  }
+
+  @protected
+  void sse_encode_api_window_jump_kind(
+    ApiWindowJumpKind self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.index, serializer);
+  }
+
+  @protected
+  void sse_encode_api_window_jump_result(
+    ApiWindowJumpResult self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_api_window_jump_kind(self.kind, serializer);
+    sse_encode_i_64(self.anchorId, serializer);
+    sse_encode_opt_box_autoadd_api_ui_window_delta(self.delta, serializer);
+    sse_encode_i_64(self.beforeId, serializer);
+    sse_encode_u_32(self.pageSize, serializer);
   }
 
   @protected
@@ -8593,6 +9086,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_api_ui_media_meta(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_api_ui_window_delta(
+    ApiUiWindowDelta self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_api_ui_window_delta(self, serializer);
   }
 
   @protected
@@ -8981,6 +9483,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_bool(self != null, serializer);
     if (self != null) {
       sse_encode_box_autoadd_api_ui_media_meta(self, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_opt_box_autoadd_api_ui_window_delta(
+    ApiUiWindowDelta? self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_api_ui_window_delta(self, serializer);
     }
   }
 

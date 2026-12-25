@@ -377,3 +377,410 @@ pub fn ui_vm_parse_text(text: String, parse_spoilers: bool) -> Vec<ApiUiTextRun>
         .map(Into::into)
         .collect()
 }
+
+// ============================================================================
+// Rust-owned StoreWindow FRB surface (flat structs — zero `freezed` dep)
+// ============================================================================
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ApiWindowDirection {
+    Older,
+    Newer,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ApiUiWindowDeltaKind {
+    ResetWindow,
+    ShiftSlice,
+    InsertBatch,
+    ReplaceId,
+    PatchOne,
+    RemoveIds,
+    ReadWatermark,
+    Invalidated,
+}
+
+#[derive(Debug, Clone)]
+pub struct ApiUiWindowDelta {
+    pub kind: ApiUiWindowDeltaKind,
+    pub seq: u64,
+    pub items: Vec<ApiUiMessagePacket>,
+    pub msg_ids: Vec<i64>,
+    pub anchor_id: i64,
+    pub old_id: i64,
+    pub reader_id: i64,
+    pub up_to_msg_id: i64,
+    pub at_start: bool,
+    pub has_before: bool,
+    pub has_after: bool,
+    pub following_latest: bool,
+    pub reason: u8,
+}
+
+impl From<storage::window::UiWindowDelta> for ApiUiWindowDelta {
+    fn from(v: storage::window::UiWindowDelta) -> Self {
+        use storage::window::UiWindowDelta as D;
+        match v {
+            D::ResetWindow {
+                seq,
+                items,
+                anchor_id,
+                has_before,
+                has_after,
+                following_latest,
+            } => Self {
+                kind: ApiUiWindowDeltaKind::ResetWindow,
+                seq,
+                items: items.into_iter().map(Into::into).collect(),
+                msg_ids: Vec::new(),
+                anchor_id,
+                old_id: 0,
+                reader_id: 0,
+                up_to_msg_id: 0,
+                at_start: false,
+                has_before,
+                has_after,
+                following_latest,
+                reason: 0,
+            },
+            D::ShiftSlice {
+                seq,
+                insert,
+                at_start,
+                evicted_ids,
+                has_before,
+                has_after,
+            } => Self {
+                kind: ApiUiWindowDeltaKind::ShiftSlice,
+                seq,
+                items: insert.into_iter().map(Into::into).collect(),
+                msg_ids: evicted_ids,
+                anchor_id: 0,
+                old_id: 0,
+                reader_id: 0,
+                up_to_msg_id: 0,
+                at_start,
+                has_before,
+                has_after,
+                following_latest: false,
+                reason: 0,
+            },
+            D::InsertBatch {
+                seq,
+                items,
+                at_start,
+            } => Self {
+                kind: ApiUiWindowDeltaKind::InsertBatch,
+                seq,
+                items: items.into_iter().map(Into::into).collect(),
+                msg_ids: Vec::new(),
+                anchor_id: 0,
+                old_id: 0,
+                reader_id: 0,
+                up_to_msg_id: 0,
+                at_start,
+                has_before: false,
+                has_after: false,
+                following_latest: false,
+                reason: 0,
+            },
+            D::ReplaceId { seq, old_id, item } => Self {
+                kind: ApiUiWindowDeltaKind::ReplaceId,
+                seq,
+                items: vec![item.into()],
+                msg_ids: Vec::new(),
+                anchor_id: 0,
+                old_id,
+                reader_id: 0,
+                up_to_msg_id: 0,
+                at_start: false,
+                has_before: false,
+                has_after: false,
+                following_latest: false,
+                reason: 0,
+            },
+            D::PatchOne { seq, item } => Self {
+                kind: ApiUiWindowDeltaKind::PatchOne,
+                seq,
+                items: vec![item.into()],
+                msg_ids: Vec::new(),
+                anchor_id: 0,
+                old_id: 0,
+                reader_id: 0,
+                up_to_msg_id: 0,
+                at_start: false,
+                has_before: false,
+                has_after: false,
+                following_latest: false,
+                reason: 0,
+            },
+            D::RemoveIds { seq, msg_ids } => Self {
+                kind: ApiUiWindowDeltaKind::RemoveIds,
+                seq,
+                items: Vec::new(),
+                msg_ids,
+                anchor_id: 0,
+                old_id: 0,
+                reader_id: 0,
+                up_to_msg_id: 0,
+                at_start: false,
+                has_before: false,
+                has_after: false,
+                following_latest: false,
+                reason: 0,
+            },
+            D::ReadWatermark {
+                seq,
+                reader_id,
+                up_to_msg_id,
+            } => Self {
+                kind: ApiUiWindowDeltaKind::ReadWatermark,
+                seq,
+                items: Vec::new(),
+                msg_ids: Vec::new(),
+                anchor_id: 0,
+                old_id: 0,
+                reader_id,
+                up_to_msg_id,
+                at_start: false,
+                has_before: false,
+                has_after: false,
+                following_latest: false,
+                reason: 0,
+            },
+            D::Invalidated { seq, reason } => Self {
+                kind: ApiUiWindowDeltaKind::Invalidated,
+                seq,
+                items: Vec::new(),
+                msg_ids: Vec::new(),
+                anchor_id: 0,
+                old_id: 0,
+                reader_id: 0,
+                up_to_msg_id: 0,
+                at_start: false,
+                has_before: false,
+                has_after: false,
+                following_latest: false,
+                reason,
+            },
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ApiWindowJumpKind {
+    InWindow,
+    Reset,
+    NeedRemoteFetch,
+}
+
+#[derive(Debug, Clone)]
+pub struct ApiWindowJumpResult {
+    pub kind: ApiWindowJumpKind,
+    pub anchor_id: i64,
+    pub delta: Option<ApiUiWindowDelta>,
+    pub before_id: i64,
+    pub page_size: u32,
+}
+
+pub async fn window_open(
+    account_id: i64,
+    chat_id: i64,
+    anchor_id: Option<i64>,
+    now_ms: i64,
+    tz_offset_minutes: i32,
+    expected_account_gen: Option<u64>,
+) -> Result<ApiUiWindowDelta, NiosCoreError> {
+    let page = storage::read_history_ui(
+        account_id,
+        chat_id,
+        (storage::window::WINDOW_TARGET + 1) as u32,
+        None,
+        None,
+        now_ms,
+        tz_offset_minutes,
+        expected_account_gen,
+    )
+    .await
+    .map_err(map_storage_err)?;
+
+    let has_before = page.messages.len() > storage::window::WINDOW_TARGET;
+    let items = if has_before {
+        page.messages
+            .into_iter()
+            .skip(1)
+            .collect::<Vec<_>>()
+    } else {
+        page.messages
+    };
+    let resolved_anchor = anchor_id
+        .or_else(|| items.last().map(|m| m.msg_id))
+        .unwrap_or(0);
+    let current_gen = expected_account_gen
+        .unwrap_or_else(|| storage::current_account_generation(account_id));
+
+    let mut win = storage::window::StoreWindow::new(
+        account_id,
+        chat_id,
+        current_gen,
+        tz_offset_minutes,
+    );
+    let delta = win.reset(items, resolved_anchor, has_before, false, true);
+    if let Ok(mut guard) = storage::window::windows_registry().lock() {
+        guard.insert((account_id, chat_id), win);
+    }
+    Ok(delta.into())
+}
+
+pub async fn window_shift(
+    account_id: i64,
+    chat_id: i64,
+    direction: ApiWindowDirection,
+    now_ms: i64,
+    expected_account_gen: Option<u64>,
+) -> Result<ApiUiWindowDelta, NiosCoreError> {
+    let (before_key, after_key, tz_offset_minutes) = {
+        let guard = storage::window::windows_registry()
+            .lock()
+            .map_err(|_| NiosCoreError::new(NiosCoreErrorCode::IoError, "window mutex poisoned"))?;
+        let win = guard
+            .get(&(account_id, chat_id))
+            .ok_or_else(|| NiosCoreError::new(NiosCoreErrorCode::NotInitialized, "window_not_open"))?;
+        match direction {
+            ApiWindowDirection::Older => (
+                win.first_order_key().map(str::to_owned),
+                None,
+                win.tz_offset_minutes,
+            ),
+            ApiWindowDirection::Newer => (
+                None,
+                win.last_order_key().map(str::to_owned),
+                win.tz_offset_minutes,
+            ),
+        }
+    };
+
+    let fetch_limit = (storage::window::WINDOW_SHIFT_BATCH + 1) as u32;
+    let page = storage::read_history_ui(
+        account_id,
+        chat_id,
+        fetch_limit,
+        before_key,
+        after_key,
+        now_ms,
+        tz_offset_minutes,
+        expected_account_gen,
+    )
+    .await
+    .map_err(map_storage_err)?;
+
+    let more_in_dir = page.messages.len() > storage::window::WINDOW_SHIFT_BATCH;
+    let batch = match direction {
+        ApiWindowDirection::Older if more_in_dir => page.messages.into_iter().skip(1).collect(),
+        ApiWindowDirection::Newer if more_in_dir => {
+            page.messages
+                .into_iter()
+                .take(storage::window::WINDOW_SHIFT_BATCH)
+                .collect()
+        }
+        _ => page.messages,
+    };
+
+    let win_dir = match direction {
+        ApiWindowDirection::Older => storage::window::WindowDirection::Older,
+        ApiWindowDirection::Newer => storage::window::WindowDirection::Newer,
+    };
+    let mut guard = storage::window::windows_registry()
+        .lock()
+        .map_err(|_| NiosCoreError::new(NiosCoreErrorCode::IoError, "window mutex poisoned"))?;
+    let win = guard
+        .get_mut(&(account_id, chat_id))
+        .ok_or_else(|| NiosCoreError::new(NiosCoreErrorCode::NotInitialized, "window_not_open"))?;
+    Ok(win.apply_shift(win_dir, batch, more_in_dir).into())
+}
+
+pub async fn window_jump(
+    account_id: i64,
+    chat_id: i64,
+    target_msg_id: i64,
+    now_ms: i64,
+    expected_account_gen: Option<u64>,
+) -> Result<ApiWindowJumpResult, NiosCoreError> {
+    let tz_offset_minutes = {
+        let guard = storage::window::windows_registry()
+            .lock()
+            .map_err(|_| NiosCoreError::new(NiosCoreErrorCode::IoError, "window mutex poisoned"))?;
+        if let Some(win) = guard.get(&(account_id, chat_id)) {
+            if win.contains(target_msg_id) {
+                return Ok(ApiWindowJumpResult {
+                    kind: ApiWindowJumpKind::InWindow,
+                    anchor_id: target_msg_id,
+                    delta: None,
+                    before_id: 0,
+                    page_size: 0,
+                });
+            }
+            win.tz_offset_minutes
+        } else {
+            0
+        }
+    };
+
+    let target_row = storage::get_message_json(
+        account_id,
+        chat_id,
+        target_msg_id,
+        now_ms,
+        expected_account_gen,
+    )
+    .await
+    .map_err(map_storage_err)?;
+    if target_row.is_none() {
+        return Ok(ApiWindowJumpResult {
+            kind: ApiWindowJumpKind::NeedRemoteFetch,
+            anchor_id: target_msg_id,
+            delta: None,
+            before_id: target_msg_id.saturating_add(1),
+            page_size: 80,
+        });
+    }
+
+    let delta = window_open(
+        account_id,
+        chat_id,
+        Some(target_msg_id),
+        now_ms,
+        tz_offset_minutes,
+        expected_account_gen,
+    )
+    .await?;
+    Ok(ApiWindowJumpResult {
+        kind: ApiWindowJumpKind::Reset,
+        anchor_id: target_msg_id,
+        delta: Some(delta),
+        before_id: 0,
+        page_size: 0,
+    })
+}
+
+pub fn window_apply_watermark(
+    account_id: i64,
+    chat_id: i64,
+    reader_id: i64,
+    up_to_msg_id: i64,
+) -> Result<Option<ApiUiWindowDelta>, NiosCoreError> {
+    let mut guard = storage::window::windows_registry()
+        .lock()
+        .map_err(|_| NiosCoreError::new(NiosCoreErrorCode::IoError, "window mutex poisoned"))?;
+    let Some(win) = guard.get_mut(&(account_id, chat_id)) else {
+        return Ok(None);
+    };
+    Ok(win.apply_watermark(reader_id, up_to_msg_id).map(Into::into))
+}
+
+pub fn window_close(account_id: i64, chat_id: i64) -> Result<(), NiosCoreError> {
+    if let Ok(mut guard) = storage::window::windows_registry().lock() {
+        guard.remove(&(account_id, chat_id));
+    }
+    Ok(())
+}
