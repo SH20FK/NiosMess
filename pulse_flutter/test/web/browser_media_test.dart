@@ -325,18 +325,21 @@ void main() {
           ),
         );
         await tester.pump(const Duration(milliseconds: 600));
-        expect(
-          tester.getRect(find.byType(MorphingBrandMark)).right,
-          lessThan(tester.getRect(find.byType(PageView)).left),
-        );
-        expect(find.text('Continue'), findsOneWidget);
+        final wideMark = tester.getRect(find.byType(MorphingBrandMark));
+        final widePage = tester.getRect(find.byType(PageView));
+        expect(wideMark.left, greaterThanOrEqualTo(widePage.left));
+        expect(wideMark.right, lessThanOrEqualTo(widePage.right));
+        expect(wideMark.width, greaterThan(96));
+        expect(find.text('Next'), findsOneWidget);
         expect(tester.takeException(), isNull);
         tester.view.physicalSize = const Size(390, 844);
         await tester.pump();
-        expect(
-          tester.getRect(find.byType(MorphingBrandMark)).bottom,
-          lessThan(tester.getRect(find.byType(PageView)).top),
-        );
+        final compactMark = tester.getRect(find.byType(MorphingBrandMark));
+        final compactPage = tester.getRect(find.byType(PageView));
+        expect(compactMark.left, greaterThanOrEqualTo(compactPage.left));
+        expect(compactMark.right, lessThanOrEqualTo(compactPage.right));
+        expect(compactMark.width, lessThan(wideMark.width));
+        expect(find.text('Next'), findsOneWidget);
         expect(tester.takeException(), isNull);
         await tester.pumpWidget(const SizedBox());
         await tester.pump(const Duration(seconds: 1));
