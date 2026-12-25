@@ -38,10 +38,11 @@ void main() {
       expect(circle, isA<ClipOval>());
 
       final Widget squircle = AvatarShape.squircle.clip(content, 48);
-      expect(squircle, isA<ClipPath>());
-      final ShapeBorderClipper clipper = (squircle as ClipPath).clipper!
-          as ShapeBorderClipper;
-      expect(clipper.shape, isA<RoundedSuperellipseBorder>());
+      expect(squircle, isA<ClipRSuperellipse>());
+      expect(
+        (squircle as ClipRSuperellipse).borderRadius,
+        AvatarShape.squircle.borderRadiusFor(48),
+      );
     });
   });
 

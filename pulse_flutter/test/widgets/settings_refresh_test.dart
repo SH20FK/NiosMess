@@ -322,15 +322,16 @@ void main() {
       // The third row has not started yet while the first is on its way.
       expect(
         tester
-            .widget<Opacity>(
+            .widget<FadeTransition>(
               find
                   .ancestor(
                     of: find.text('Row 2'),
-                    matching: find.byType(Opacity),
+                    matching: find.byType(FadeTransition),
                   )
                   .first,
             )
-            .opacity,
+            .opacity
+            .value,
         lessThan(1),
       );
 
