@@ -1,5 +1,14 @@
 # Список изменений NiosMess
 
+## [4.17.2]
+
+Выкатили движок **NiosEngine v2** целиком — разобрали горячий путь от пикселя до IndexedDB и забрали у UI-потока всё, что ему не положено жевать:
+- **Phase 0 (горячие пузыри и тикеры):** убрали двойной декод обложек в NiosGram (один `ResizeImage` на пост вместо 12 МП RGBA в воздух), квантовали `cacheWidth` по 256 px, уравняли placeholder и загруженное фото в чате (минус скачок 160 → 320 px), развязали прогресс загрузок через `ValueNotifier<double>`, вынесли 24 `AnimatedContainer` записи голоса в один `CustomPaint`, лениво подняли `AudioPlayer` и переиспользуемый `Paint` в голосовых и риппле звонка, прикрутили `TickerMode` + `FadeTransition` к спойлеру (минус ещё один вечный `.repeat()`), вырезали дублирующий `RepaintBoundary` у пузыря и починили утечку `message_fact_rows` при дедупе в SQLite.
+- **Phase 1 (120 Гц вьюпорт и плавные переходы):** добавили `FrameBudgetScope` + `DeferredHeavySlot` с гистерезисом скорости `1800 / 400 px/s` (не больше 1–2 тяжёлых слотов на кадр), кэш высот `MessageExtentCache` прямо в `performLayout()` `_HistoryAnchorBox`, починили двойной рывок `0.7 vs 0.3` в `_scrollToMessage` (единый якорь `0.35`, без `GlobalKey`), отложили сетевые рефреши и фасеты через `TransitionDefer` (учитывая desktop split), дали `MediaAlbumBubble` 4-секундную передышку перед выселением и подключили `PredictiveImagePredecoder` строго для публичной ленты NiosGram (приватные E2EE-фото в глобальный `imageCache` по-прежнему ни ногой).
+- **Phase 2 (Zero-JSON Rust ViewModels):** вынесли разбор сообщений, скрытых маркеров (`_fwd`, интерактивные документы, альбомы, карусели, спойлеры), группировки пузырей (с `div_euclid` и boundary-сентинелами без лишних `keys.open`) и линейный `O(N)` сканер текста (`**bold**`, URL, `@mention`, `:shortcode:`) в `crates/nios_core/src/ui_vm` с FRB SSE-мостом `NiosUiVm` и быстрой веткой `InteractiveMessageText(preParsedRuns: ...)`.
+- **Phase 3 (`StoreWindow` и быстрый старт чатов):** поселили активное окно переписки (~100 записей, hard cap 140, батч 40) и 16-мс `DeltaCoalescer` в Rust (`storage/window.rs`), добавили pre-baked колонку `ui_row_blob` в `chats`, собрали `NiosWindowStore` + `NiosWindowReducer` с детектом пропущенных `seq` и перевели холодный старт списка чатов на синхронный топ-40 с тихим догрузом хвоста.
+- **Phase 4 (Dedicated Web Worker и `O(1)` IDB):** научили `hal::web_global` работать и в `Window`, и в `WorkerGlobalScope`, выкинули прямые `web_sys::window()` из `http_media`/`ws_actor`, подняли схему `web_idb` до v3 с `O(1)` `window_bounds` в `STORE_CHAT_STATE` и plaintext RAM-зеркалом `UiChatRow` (минус 2 из 3 AES-проходов на Web), а также добавили `nios_worker.js` с 16-байтным бинарным RPC через `Transferable ArrayBuffer` без COOP/COEP и ранним прелоадом в `web/index.html`.
+
 ## [4.17.1]
 
 Прогнали весь клиент и Rust-ядро через пятиэтапную комиссию по плавности — отобрали десять самых жирных тормозов и выкрутили им краны:
