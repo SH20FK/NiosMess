@@ -10,6 +10,7 @@ import 'api/e2ee.dart';
 import 'api/net.dart';
 import 'api/sanitize_api.dart';
 import 'api/storage.dart';
+import 'api/ui_vm_api.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:ffi' as ffi;
@@ -160,6 +161,33 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   ApiStorageStats dco_decode_api_storage_stats(dynamic raw);
 
   @protected
+  ApiUiBadgeChip dco_decode_api_ui_badge_chip(dynamic raw);
+
+  @protected
+  ApiUiChatRow dco_decode_api_ui_chat_row(dynamic raw);
+
+  @protected
+  ApiUiHistoryPage dco_decode_api_ui_history_page(dynamic raw);
+
+  @protected
+  ApiUiMediaKind dco_decode_api_ui_media_kind(dynamic raw);
+
+  @protected
+  ApiUiMediaMeta dco_decode_api_ui_media_meta(dynamic raw);
+
+  @protected
+  ApiUiMessagePacket dco_decode_api_ui_message_packet(dynamic raw);
+
+  @protected
+  ApiUiReaction dco_decode_api_ui_reaction(dynamic raw);
+
+  @protected
+  ApiUiTextRun dco_decode_api_ui_text_run(dynamic raw);
+
+  @protected
+  ApiUiTextRunKind dco_decode_api_ui_text_run_kind(dynamic raw);
+
+  @protected
   ApiWindowBounds dco_decode_api_window_bounds(dynamic raw);
 
   @protected
@@ -197,6 +225,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   ApiScrollAnchor dco_decode_box_autoadd_api_scroll_anchor(dynamic raw);
 
   @protected
+  ApiUiMediaMeta dco_decode_box_autoadd_api_ui_media_meta(dynamic raw);
+
+  @protected
   ApiWsClientConfig dco_decode_box_autoadd_api_ws_client_config(dynamic raw);
 
   @protected
@@ -207,6 +238,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   int dco_decode_box_autoadd_u_32(dynamic raw);
+
+  @protected
+  BigInt dco_decode_box_autoadd_u_64(dynamic raw);
 
   @protected
   CoreRuntimeInfo dco_decode_core_runtime_info(dynamic raw);
@@ -272,6 +306,21 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<ApiSearchHit> dco_decode_list_api_search_hit(dynamic raw);
 
   @protected
+  List<ApiUiBadgeChip> dco_decode_list_api_ui_badge_chip(dynamic raw);
+
+  @protected
+  List<ApiUiChatRow> dco_decode_list_api_ui_chat_row(dynamic raw);
+
+  @protected
+  List<ApiUiMessagePacket> dco_decode_list_api_ui_message_packet(dynamic raw);
+
+  @protected
+  List<ApiUiReaction> dco_decode_list_api_ui_reaction(dynamic raw);
+
+  @protected
+  List<ApiUiTextRun> dco_decode_list_api_ui_text_run(dynamic raw);
+
+  @protected
   Int64List dco_decode_list_prim_i_64_strict(dynamic raw);
 
   @protected
@@ -296,6 +345,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   ApiScrollAnchor? dco_decode_opt_box_autoadd_api_scroll_anchor(dynamic raw);
 
   @protected
+  ApiUiMediaMeta? dco_decode_opt_box_autoadd_api_ui_media_meta(dynamic raw);
+
+  @protected
   PlatformInt64? dco_decode_opt_box_autoadd_i_64(dynamic raw);
 
   @protected
@@ -303,6 +355,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   int? dco_decode_opt_box_autoadd_u_32(dynamic raw);
+
+  @protected
+  BigInt? dco_decode_opt_box_autoadd_u_64(dynamic raw);
 
   @protected
   Uint8List? dco_decode_opt_list_prim_u_8_strict(dynamic raw);
@@ -494,6 +549,37 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   ApiStorageStats sse_decode_api_storage_stats(SseDeserializer deserializer);
 
   @protected
+  ApiUiBadgeChip sse_decode_api_ui_badge_chip(SseDeserializer deserializer);
+
+  @protected
+  ApiUiChatRow sse_decode_api_ui_chat_row(SseDeserializer deserializer);
+
+  @protected
+  ApiUiHistoryPage sse_decode_api_ui_history_page(SseDeserializer deserializer);
+
+  @protected
+  ApiUiMediaKind sse_decode_api_ui_media_kind(SseDeserializer deserializer);
+
+  @protected
+  ApiUiMediaMeta sse_decode_api_ui_media_meta(SseDeserializer deserializer);
+
+  @protected
+  ApiUiMessagePacket sse_decode_api_ui_message_packet(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ApiUiReaction sse_decode_api_ui_reaction(SseDeserializer deserializer);
+
+  @protected
+  ApiUiTextRun sse_decode_api_ui_text_run(SseDeserializer deserializer);
+
+  @protected
+  ApiUiTextRunKind sse_decode_api_ui_text_run_kind(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   ApiWindowBounds sse_decode_api_window_bounds(SseDeserializer deserializer);
 
   @protected
@@ -541,6 +627,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  ApiUiMediaMeta sse_decode_box_autoadd_api_ui_media_meta(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   ApiWsClientConfig sse_decode_box_autoadd_api_ws_client_config(
     SseDeserializer deserializer,
   );
@@ -553,6 +644,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   int sse_decode_box_autoadd_u_32(SseDeserializer deserializer);
+
+  @protected
+  BigInt sse_decode_box_autoadd_u_64(SseDeserializer deserializer);
 
   @protected
   CoreRuntimeInfo sse_decode_core_runtime_info(SseDeserializer deserializer);
@@ -632,6 +726,31 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  List<ApiUiBadgeChip> sse_decode_list_api_ui_badge_chip(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<ApiUiChatRow> sse_decode_list_api_ui_chat_row(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<ApiUiMessagePacket> sse_decode_list_api_ui_message_packet(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<ApiUiReaction> sse_decode_list_api_ui_reaction(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<ApiUiTextRun> sse_decode_list_api_ui_text_run(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   Int64List sse_decode_list_prim_i_64_strict(SseDeserializer deserializer);
 
   @protected
@@ -662,6 +781,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  ApiUiMediaMeta? sse_decode_opt_box_autoadd_api_ui_media_meta(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   PlatformInt64? sse_decode_opt_box_autoadd_i_64(SseDeserializer deserializer);
 
   @protected
@@ -669,6 +793,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   int? sse_decode_opt_box_autoadd_u_32(SseDeserializer deserializer);
+
+  @protected
+  BigInt? sse_decode_opt_box_autoadd_u_64(SseDeserializer deserializer);
 
   @protected
   Uint8List? sse_decode_opt_list_prim_u_8_strict(SseDeserializer deserializer);
@@ -914,6 +1041,51 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_api_ui_badge_chip(
+    ApiUiBadgeChip self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_api_ui_chat_row(ApiUiChatRow self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_api_ui_history_page(
+    ApiUiHistoryPage self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_api_ui_media_kind(
+    ApiUiMediaKind self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_api_ui_media_meta(
+    ApiUiMediaMeta self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_api_ui_message_packet(
+    ApiUiMessagePacket self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_api_ui_reaction(ApiUiReaction self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_api_ui_text_run(ApiUiTextRun self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_api_ui_text_run_kind(
+    ApiUiTextRunKind self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_api_window_bounds(
     ApiWindowBounds self,
     SseSerializer serializer,
@@ -974,6 +1146,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_api_ui_media_meta(
+    ApiUiMediaMeta self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_api_ws_client_config(
     ApiWsClientConfig self,
     SseSerializer serializer,
@@ -990,6 +1168,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_box_autoadd_u_32(int self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_box_autoadd_u_64(BigInt self, SseSerializer serializer);
 
   @protected
   void sse_encode_core_runtime_info(
@@ -1088,6 +1269,36 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_api_ui_badge_chip(
+    List<ApiUiBadgeChip> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_api_ui_chat_row(
+    List<ApiUiChatRow> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_api_ui_message_packet(
+    List<ApiUiMessagePacket> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_api_ui_reaction(
+    List<ApiUiReaction> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_api_ui_text_run(
+    List<ApiUiTextRun> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_prim_i_64_strict(
     Int64List self,
     SseSerializer serializer,
@@ -1127,6 +1338,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_opt_box_autoadd_api_ui_media_meta(
+    ApiUiMediaMeta? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_box_autoadd_i_64(
     PlatformInt64? self,
     SseSerializer serializer,
@@ -1137,6 +1354,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_opt_box_autoadd_u_32(int? self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_opt_box_autoadd_u_64(BigInt? self, SseSerializer serializer);
 
   @protected
   void sse_encode_opt_list_prim_u_8_strict(

@@ -294,6 +294,28 @@ mod imp {
         with_read_db(|keys, db| db.get_chats(keys, account_id, limit))
     }
 
+    pub fn get_chats_ui_sync(
+        account_id: i64,
+        limit: Option<u32>,
+    ) -> Result<Vec<crate::ui_vm::UiChatRow>, StorageError> {
+        with_read_db(|keys, db| {
+            let raws = db.get_chats(keys, account_id, limit)?;
+            let mut out = Vec::with_capacity(raws.len());
+            for raw in raws {
+                let record = StorageChatRecord {
+                    chat_id: 0,
+                    sort_order: 0,
+                    is_secret: false,
+                    is_pinned: false,
+                    last_activity_ms: 0,
+                    payload_json: raw,
+                };
+                out.push(crate::ui_vm::projector::project_chat_row(&record));
+            }
+            Ok(out)
+        })
+    }
+
     pub async fn get_chats(account_id: i64, limit: Option<u32>) -> Result<Vec<String>, StorageError> {
         hal::run_blocking(move || with_async_read_db(|keys, db| db.get_chats(keys, account_id, limit))).await
     }
@@ -368,6 +390,76 @@ mod imp {
             with_db(|keys, db| {
                 verify_fence(account_id, expected_account_gen, None)?;
                 db.write_messages(keys, account_id, chat_id, &messages, &remove_ids, now_ms)
+            })
+        })
+        .await
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub async fn read_history_ui(
+        account_id: i64,
+        chat_id: i64,
+        limit: u32,
+        before_order_key: Option<String>,
+        after_order_key: Option<String>,
+        now_ms: i64,
+        tz_offset_minutes: i32,
+        expected_account_gen: Option<u64>,
+    ) -> Result<crate::ui_vm::UiHistoryPage, StorageError> {
+        verify_fence(account_id, expected_account_gen, None)?;
+        hal::run_blocking(move || {
+            with_async_read_db(|keys, db| {
+                verify_fence(account_id, expected_account_gen, None)?;
+                let page = db.read_history(
+                    keys,
+                    account_id,
+                    chat_id,
+                    limit,
+                    before_order_key.as_deref(),
+                    after_order_key.as_deref(),
+                    now_ms,
+                )?;
+                let first_key = page.messages.first().map(|m| m.order_key.as_str());
+                let last_key = page.messages.last().map(|m| m.order_key.as_str());
+                let (prev_sentinel, next_sentinel) = db.read_boundary_sentinels(
+                    account_id,
+                    chat_id,
+                    first_key,
+                    last_key,
+                    now_ms,
+                )?;
+                let messages = crate::ui_vm::projector::project_messages(
+                    &page.messages,
+                    tz_offset_minutes,
+                    prev_sentinel,
+                    next_sentinel,
+                );
+                Ok(crate::ui_vm::UiHistoryPage {
+                    messages,
+                    stored_count: page.bounds.stored_count,
+                    highest_server_id: page.bounds.highest_server_id,
+                    first_order_key: page.bounds.first_order_key,
+                    last_order_key: page.bounds.last_order_key,
+                })
+            })
+        })
+        .await
+    }
+
+    pub async fn get_message_json(
+        account_id: i64,
+        chat_id: i64,
+        msg_id: i64,
+        now_ms: i64,
+        expected_account_gen: Option<u64>,
+    ) -> Result<Option<String>, StorageError> {
+        verify_fence(account_id, expected_account_gen, None)?;
+        hal::run_blocking(move || {
+            with_async_read_db(|keys, db| {
+                verify_fence(account_id, expected_account_gen, None)?;
+                Ok(db
+                    .get_message(keys, account_id, chat_id, msg_id, now_ms)?
+                    .map(|row| row.payload_json))
             })
         })
         .await
@@ -962,6 +1054,26 @@ mod imp {
         })
     }
 
+    pub fn get_chats_ui_sync(
+        account_id: i64,
+        limit: Option<u32>,
+    ) -> Result<Vec<crate::ui_vm::UiChatRow>, StorageError> {
+        let raws = get_chats_sync(account_id, limit)?;
+        let mut out = Vec::with_capacity(raws.len());
+        for raw in raws {
+            let record = StorageChatRecord {
+                chat_id: 0,
+                sort_order: 0,
+                is_secret: false,
+                is_pinned: false,
+                last_activity_ms: 0,
+                payload_json: raw,
+            };
+            out.push(crate::ui_vm::projector::project_chat_row(&record));
+        }
+        Ok(out)
+    }
+
     pub async fn get_chats(account_id: i64, limit: Option<u32>) -> Result<Vec<String>, StorageError> {
         run_serialized(|state| async move {
             let res = state.store.get_chats_sync(&state.keys, account_id, limit);
@@ -1065,6 +1177,90 @@ mod imp {
                 .store
                 .write_messages(&state.keys, account_id, chat_id, &messages, &remove_ids, now_ms)
                 .await;
+            (state, res)
+        })
+        .await
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub async fn read_history_ui(
+        account_id: i64,
+        chat_id: i64,
+        limit: u32,
+        before_order_key: Option<String>,
+        after_order_key: Option<String>,
+        now_ms: i64,
+        tz_offset_minutes: i32,
+        expected_account_gen: Option<u64>,
+    ) -> Result<crate::ui_vm::UiHistoryPage, StorageError> {
+        verify_fence(account_id, expected_account_gen, None)?;
+        run_serialized(|state| async move {
+            if let Err(err) = verify_fence(account_id, expected_account_gen, None) {
+                return (state, Err(err));
+            }
+            let page = match state
+                .store
+                .read_history(
+                    &state.keys,
+                    account_id,
+                    chat_id,
+                    limit,
+                    before_order_key.as_deref(),
+                    after_order_key.as_deref(),
+                    now_ms,
+                )
+                .await
+            {
+                Ok(p) => p,
+                Err(e) => return (state, Err(e)),
+            };
+            let first_key = page.messages.first().map(|m| m.order_key.as_str());
+            let last_key = page.messages.last().map(|m| m.order_key.as_str());
+            let (prev_sentinel, next_sentinel) = match state
+                .store
+                .read_boundary_sentinels(account_id, chat_id, first_key, last_key, now_ms)
+                .await
+            {
+                Ok(s) => s,
+                Err(e) => return (state, Err(e)),
+            };
+            let messages = crate::ui_vm::projector::project_messages(
+                &page.messages,
+                tz_offset_minutes,
+                prev_sentinel,
+                next_sentinel,
+            );
+            (
+                state,
+                Ok(crate::ui_vm::UiHistoryPage {
+                    messages,
+                    stored_count: page.bounds.stored_count,
+                    highest_server_id: page.bounds.highest_server_id,
+                    first_order_key: page.bounds.first_order_key,
+                    last_order_key: page.bounds.last_order_key,
+                }),
+            )
+        })
+        .await
+    }
+
+    pub async fn get_message_json(
+        account_id: i64,
+        chat_id: i64,
+        msg_id: i64,
+        now_ms: i64,
+        expected_account_gen: Option<u64>,
+    ) -> Result<Option<String>, StorageError> {
+        verify_fence(account_id, expected_account_gen, None)?;
+        run_serialized(|state| async move {
+            if let Err(err) = verify_fence(account_id, expected_account_gen, None) {
+                return (state, Err(err));
+            }
+            let res = state
+                .store
+                .get_message(&state.keys, account_id, chat_id, msg_id, now_ms)
+                .await
+                .map(|opt| opt.map(|row| row.payload_json));
             (state, res)
         })
         .await

@@ -517,6 +517,53 @@ class EncryptedHistoryArchive {
         : parsed;
   }
 
+  /// Zero-JSON paginated history read backed by Rust `ui_vm::projector`.
+  Future<List<NiosUiMessagePacket>> readUi({
+    int limit = 100,
+    ApiMessage? before,
+    ApiMessage? after,
+    int? tzOffsetMinutes,
+  }) async {
+    if (!valid) throw StateError('history_account_erased');
+    if (!_niosBacked) return const <NiosUiMessagePacket>[];
+    try {
+      final page = await NiosUiVm.readHistoryUi(
+        accountId: accountId,
+        chatId: chatId,
+        limit: limit,
+        beforeOrderKey: before == null ? null : orderKey(before),
+        afterOrderKey: after == null ? null : orderKey(after),
+        tzOffsetMinutes:
+            tzOffsetMinutes ?? DateTime.now().timeZoneOffset.inMinutes,
+        expectedAccountGen: _niosGeneration,
+      );
+      if (!valid) throw StateError('history_account_erased');
+      _bounds = page.bounds;
+      return page.messages;
+    } catch (e, s) {
+      _rethrowNiosError(e, s);
+    }
+  }
+
+  /// Lazy raw-JSON fetch for rare messages carrying `reply_markup` or an
+  /// interactive document (`poll`/`quiz`/`list`).
+  Future<String?> getMessageRawJson(int msgId) async {
+    if (!valid) throw StateError('history_account_erased');
+    if (!_niosBacked) return null;
+    try {
+      final raw = await NiosUiVm.getMessageJson(
+        accountId: accountId,
+        chatId: chatId,
+        msgId: msgId,
+        expectedAccountGen: _niosGeneration,
+      );
+      if (!valid) throw StateError('history_account_erased');
+      return raw;
+    } catch (e, s) {
+      _rethrowNiosError(e, s);
+    }
+  }
+
   Future<List<ApiMessage>> read({
     int limit = 300,
     ApiMessage? before,

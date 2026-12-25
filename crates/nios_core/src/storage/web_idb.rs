@@ -1087,6 +1087,97 @@ impl WebStorageStore {
         Ok(StorageHistoryPage { messages, bounds })
     }
 
+    /// Metadata-only neighbor lookup across pagination boundaries (zero `keys.open`).
+    pub async fn read_boundary_sentinels(
+        &self,
+        account_id: i64,
+        chat_id: i64,
+        first_order_key: Option<&str>,
+        last_order_key: Option<&str>,
+        now_ms: i64,
+    ) -> Result<
+        (
+            Option<crate::ui_vm::BoundarySentinel>,
+            Option<crate::ui_vm::BoundarySentinel>,
+        ),
+        StorageError,
+    > {
+        let WebBackend::IndexedDb(rexie) = &self.backend else {
+            let WebBackend::Memory(mem) = &self.backend else {
+                unreachable!();
+            };
+            return Ok(mem.read_boundary_sentinels(
+                account_id,
+                chat_id,
+                first_order_key,
+                last_order_key,
+                now_ms,
+            ));
+        };
+        let tx = rexie
+            .transaction(&[STORE_MESSAGES], TransactionMode::ReadOnly)
+            .map_err(map_rexie)?;
+        let msg_store = tx.store(STORE_MESSAGES).map_err(map_rexie)?;
+        let prefix = format!("m:{account_id}:{chat_id}:");
+        let default_upper = format!("m:{account_id}:{chat_id}:\u{ffff}");
+        let prev = if let Some(first_key) = first_order_key {
+            let range = KeyRange::bound(
+                &JsValue::from_str(&prefix),
+                &JsValue::from_str(first_key),
+                Some(false),
+                Some(true),
+            )
+            .map_err(map_idb)?;
+            let pairs = msg_store
+                .scan(Some(range), Some(1), None, Some(Direction::Prev))
+                .await
+                .map_err(map_rexie)?;
+            pairs.into_iter().find_map(|(_, obj)| {
+                if !is_idb_row_visible(&obj, now_ms) {
+                    return None;
+                }
+                let sender_id = get_f64(&obj, "sender_id").ok()? as i64;
+                let sent_micros = get_f64(&obj, "sent_micros").ok()? as i64;
+                Some(crate::ui_vm::BoundarySentinel {
+                    sender_id,
+                    sent_ms: sent_micros / 1_000,
+                    is_deleted: false,
+                })
+            })
+        } else {
+            None
+        };
+        let next = if let Some(last_key) = last_order_key {
+            let range = KeyRange::bound(
+                &JsValue::from_str(last_key),
+                &JsValue::from_str(&default_upper),
+                Some(true),
+                Some(true),
+            )
+            .map_err(map_idb)?;
+            let pairs = msg_store
+                .scan(Some(range), Some(1), None, Some(Direction::Next))
+                .await
+                .map_err(map_rexie)?;
+            pairs.into_iter().find_map(|(_, obj)| {
+                if !is_idb_row_visible(&obj, now_ms) {
+                    return None;
+                }
+                let sender_id = get_f64(&obj, "sender_id").ok()? as i64;
+                let sent_micros = get_f64(&obj, "sent_micros").ok()? as i64;
+                Some(crate::ui_vm::BoundarySentinel {
+                    sender_id,
+                    sent_ms: sent_micros / 1_000,
+                    is_deleted: false,
+                })
+            })
+        } else {
+            None
+        };
+        tx.done().await.map_err(map_rexie)?;
+        Ok((prev, next))
+    }
+
     pub async fn get_message(
         &self,
         keys: &StorageKeys,

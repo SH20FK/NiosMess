@@ -1,9 +1,11 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nios_core_ffi/nios_core_ffi.dart';
 import 'package:pulse_flutter/core/media/predictive_image_predecoder.dart';
 import 'package:pulse_flutter/core/motion/frame_budget_scope.dart';
 import 'package:pulse_flutter/core/motion/transition_defer.dart';
 import 'package:pulse_flutter/models/api/message_model.dart';
+import 'package:pulse_flutter/widgets/chat/bubble/bubble_text_renderer.dart';
 import 'package:pulse_flutter/widgets/chat/chat_message_list.dart';
 
 ApiMessage _msg({
@@ -392,6 +394,103 @@ void main() {
         'https://example.com/2.jpg',
         'https://example.com/0.jpg',
       ]);
+    });
+  });
+
+  group('Phase 2 Zero-JSON UI VM', () {
+    testWidgets('InteractiveMessageText renders preParsedRuns without regex parsing', (
+      WidgetTester tester,
+    ) async {
+      final runs = <NiosUiTextRun>[
+        const NiosUiTextRun(
+          kind: NiosUiTextRunKind.plain,
+          text: 'Hello ',
+          bold: true,
+        ),
+        const NiosUiTextRun(
+          kind: NiosUiTextRunKind.mention,
+          text: '@alice',
+          href: 'alice',
+          trailing: '! ',
+        ),
+        const NiosUiTextRun(
+          kind: NiosUiTextRunKind.url,
+          text: 'https://ni-os.ru/u/1',
+          href: 'https://ni-os.ru/u/1',
+          trailing: '.',
+          bold: true,
+        ),
+      ];
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: InteractiveMessageText(
+              text: '',
+              preParsedRuns: runs,
+              baseStyle: const TextStyle(fontSize: 15),
+              isMine: false,
+              scheme: ColorScheme.fromSeed(seedColor: Colors.blue),
+            ),
+          ),
+        ),
+      );
+
+      final RichText rich = tester.widget<RichText>(find.byType(RichText));
+      expect(rich.text.toPlainText(), 'Hello @alice! https://ni-os.ru/u/1.');
+    });
+
+    test('NiosUiVm.recomputeSeam reconciles date header and grouping flags', () {
+      const baseMs = 1798156800000; // 2026-12-25T00:00:00Z
+      const prev = NiosUiMessagePacket(
+        msgId: 1,
+        chatId: 10,
+        senderId: 5,
+        senderUsername: 'a',
+        senderDisplayName: 'A',
+        sentMs: baseMs,
+        msgFlags: 0,
+        groupFlags: kGflagBoundaryUnknownNext,
+        orderKey: 'm:1',
+      );
+      const nextSame = NiosUiMessagePacket(
+        msgId: 2,
+        chatId: 10,
+        senderId: 5,
+        senderUsername: 'a',
+        senderDisplayName: 'A',
+        sentMs: baseMs + 60000,
+        msgFlags: 0,
+        groupFlags: kGflagShowDateHdr | kGflagBoundaryUnknownPrev,
+        orderKey: 'm:2',
+      );
+      final (p1, n1) = NiosUiVm.recomputeSeam(
+        prev,
+        nextSame,
+        tzOffsetMinutes: 0,
+      );
+      expect(p1.isNextSame, isTrue);
+      expect(n1.isPrevSame, isTrue);
+      expect(n1.showDateHeader, isFalse);
+
+      final nextDay = NiosUiMessagePacket(
+        msgId: 3,
+        chatId: 10,
+        senderId: 5,
+        senderUsername: 'a',
+        senderDisplayName: 'A',
+        sentMs: baseMs + 86400000,
+        msgFlags: 0,
+        groupFlags: 0,
+        orderKey: 'm:3',
+      );
+      final (p2, n2) = NiosUiVm.recomputeSeam(
+        prev,
+        nextDay,
+        tzOffsetMinutes: 0,
+      );
+      expect(p2.isNextSame, isFalse);
+      expect(n2.showDateHeader, isTrue);
     });
   });
 }

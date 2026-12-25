@@ -999,6 +999,74 @@ impl NativeSqliteStore {
         Ok(StorageHistoryPage { messages, bounds })
     }
 
+    /// Metadata-only neighbor lookup across pagination boundaries (zero `keys.open`).
+    pub fn read_boundary_sentinels(
+        &self,
+        account_id: i64,
+        chat_id: i64,
+        first_order_key: Option<&str>,
+        last_order_key: Option<&str>,
+        now_ms: i64,
+    ) -> Result<
+        (
+            Option<crate::ui_vm::BoundarySentinel>,
+            Option<crate::ui_vm::BoundarySentinel>,
+        ),
+        StorageError,
+    > {
+        let prev = if let Some(first_key) = first_order_key {
+            self.conn
+                .query_row(
+                    "SELECT sender_id, sent_micros, is_deleted FROM messages
+                     WHERE account_id = ?1 AND chat_id = ?2
+                       AND order_key < ?3
+                       AND is_deleted = 0 AND (expires_at_ms IS NULL OR expires_at_ms > ?4)
+                     ORDER BY order_key DESC LIMIT 1",
+                    params![account_id, chat_id, first_key, now_ms],
+                    |r| {
+                        let sender_id: i64 = r.get(0)?;
+                        let sent_micros: i64 = r.get(1)?;
+                        let is_deleted: i64 = r.get(2)?;
+                        Ok(crate::ui_vm::BoundarySentinel {
+                            sender_id,
+                            sent_ms: sent_micros / 1_000,
+                            is_deleted: is_deleted != 0,
+                        })
+                    },
+                )
+                .optional()
+                .map_err(map_sql_err)?
+        } else {
+            None
+        };
+        let next = if let Some(last_key) = last_order_key {
+            self.conn
+                .query_row(
+                    "SELECT sender_id, sent_micros, is_deleted FROM messages
+                     WHERE account_id = ?1 AND chat_id = ?2
+                       AND order_key > ?3
+                       AND is_deleted = 0 AND (expires_at_ms IS NULL OR expires_at_ms > ?4)
+                     ORDER BY order_key ASC LIMIT 1",
+                    params![account_id, chat_id, last_key, now_ms],
+                    |r| {
+                        let sender_id: i64 = r.get(0)?;
+                        let sent_micros: i64 = r.get(1)?;
+                        let is_deleted: i64 = r.get(2)?;
+                        Ok(crate::ui_vm::BoundarySentinel {
+                            sender_id,
+                            sent_ms: sent_micros / 1_000,
+                            is_deleted: is_deleted != 0,
+                        })
+                    },
+                )
+                .optional()
+                .map_err(map_sql_err)?
+        } else {
+            None
+        };
+        Ok((prev, next))
+    }
+
     pub fn get_message(
         &self,
         keys: &StorageKeys,

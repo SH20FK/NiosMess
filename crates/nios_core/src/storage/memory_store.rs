@@ -549,6 +549,45 @@ impl MemoryStore {
         Ok(StorageHistoryPage { messages, bounds })
     }
 
+    /// Metadata-only neighbor lookup across pagination boundaries (zero `keys.open`).
+    pub fn read_boundary_sentinels(
+        &self,
+        account_id: i64,
+        chat_id: i64,
+        first_order_key: Option<&str>,
+        last_order_key: Option<&str>,
+        now_ms: i64,
+    ) -> (
+        Option<crate::ui_vm::BoundarySentinel>,
+        Option<crate::ui_vm::BoundarySentinel>,
+    ) {
+        let Some(chat_msgs) = self.messages.get(&(account_id, chat_id)) else {
+            return (None, None);
+        };
+        let prev = first_order_key.and_then(|first_key| {
+            chat_msgs
+                .range(..first_key.to_owned())
+                .rev()
+                .find(|(_, row)| is_visible(row, now_ms))
+                .map(|(_, row)| crate::ui_vm::BoundarySentinel {
+                    sender_id: row.sender_id,
+                    sent_ms: super::order_key::decode_sent_micros(&row.order_key).unwrap_or(0) / 1_000,
+                    is_deleted: row.is_deleted,
+                })
+        });
+        let next = last_order_key.and_then(|last_key| {
+            chat_msgs
+                .range(last_key.to_owned()..)
+                .find(|(k, row)| k.as_str() > last_key && is_visible(row, now_ms))
+                .map(|(_, row)| crate::ui_vm::BoundarySentinel {
+                    sender_id: row.sender_id,
+                    sent_ms: super::order_key::decode_sent_micros(&row.order_key).unwrap_or(0) / 1_000,
+                    is_deleted: row.is_deleted,
+                })
+        });
+        (prev, next)
+    }
+
     pub fn get_message(
         &self,
         keys: &StorageKeys,

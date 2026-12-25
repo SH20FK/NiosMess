@@ -13,3 +13,4 @@ pub mod media;
 pub mod net;
 pub mod preview;
 pub mod storage;
+pub mod ui_vm;

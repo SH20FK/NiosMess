@@ -37,6 +37,36 @@ pub fn build_order_key(
     )
 }
 
+/// Decodes the sign-encoded `sent_micros` field back out of a canonical `order_key`.
+pub fn decode_sent_micros(order_key: &str) -> Option<i64> {
+    let encoded = order_key.split(':').nth(3)?;
+    let bytes = encoded.as_bytes();
+    if bytes.len() != 21 {
+        return None;
+    }
+    let sign = bytes[0];
+    let mut abs = 0u64;
+    for &b in &bytes[1..] {
+        if !b.is_ascii_digit() {
+            return None;
+        }
+        let digit = if sign == b'0' {
+            9 - (b - b'0')
+        } else {
+            b - b'0'
+        };
+        abs = abs.checked_mul(10)?.checked_add(u64::from(digit))?;
+    }
+    if sign == b'0' {
+        let v = i64::try_from(abs).ok()?;
+        Some(-v)
+    } else if sign == b'1' {
+        i64::try_from(abs).ok()
+    } else {
+        None
+    }
+}
+
 pub fn resolve_client_id(
     account_id: i64,
     chat_id: i64,

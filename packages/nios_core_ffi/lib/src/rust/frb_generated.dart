@@ -10,6 +10,7 @@ import 'api/e2ee.dart';
 import 'api/net.dart';
 import 'api/sanitize_api.dart';
 import 'api/storage.dart';
+import 'api/ui_vm_api.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'frb_generated.dart';
@@ -70,7 +71,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => 1598520699;
+  int get rustContentHash => -1667217906;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -536,6 +537,11 @@ abstract class RustLibApi extends BaseApi {
     int? limit,
   });
 
+  List<ApiUiChatRow> crateApiUiVmApiStorageGetChatsUiSync({
+    required PlatformInt64 accountId,
+    int? limit,
+  });
+
   Future<String?> crateApiStorageStorageGetDraft({
     required PlatformInt64 accountId,
     required PlatformInt64 chatId,
@@ -565,6 +571,14 @@ abstract class RustLibApi extends BaseApi {
     required PlatformInt64 msgId,
     required PlatformInt64 nowMs,
     PlatformInt64? expectedAccountGen,
+  });
+
+  Future<String?> crateApiUiVmApiStorageGetMessageJson({
+    required PlatformInt64 accountId,
+    required PlatformInt64 chatId,
+    required PlatformInt64 msgId,
+    required PlatformInt64 nowMs,
+    BigInt? expectedAccountGen,
   });
 
   Future<bool> crateApiStorageStorageGetMetaFlag({required String key});
@@ -637,6 +651,17 @@ abstract class RustLibApi extends BaseApi {
     PlatformInt64? expectedAccountGen,
   });
 
+  Future<ApiUiHistoryPage> crateApiUiVmApiStorageReadHistoryUi({
+    required PlatformInt64 accountId,
+    required PlatformInt64 chatId,
+    required int limit,
+    String? beforeOrderKey,
+    String? afterOrderKey,
+    required PlatformInt64 nowMs,
+    required int tzOffsetMinutes,
+    BigInt? expectedAccountGen,
+  });
+
   Future<ApiScrollAnchor?> crateApiStorageStorageReadScrollAnchor({
     required PlatformInt64 accountId,
     required PlatformInt64 chatId,
@@ -694,6 +719,11 @@ abstract class RustLibApi extends BaseApi {
     required PlatformInt64 chatId,
     ApiScrollAnchor? anchor,
     PlatformInt64? expectedAccountGen,
+  });
+
+  List<ApiUiTextRun> crateApiUiVmApiUiVmParseText({
+    required String text,
+    required bool parseSpoilers,
   });
 }
 
@@ -3953,6 +3983,36 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
+  List<ApiUiChatRow> crateApiUiVmApiStorageGetChatsUiSync({
+    required PlatformInt64 accountId,
+    int? limit,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_i_64(accountId, serializer);
+          sse_encode_opt_box_autoadd_u_32(limit, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 99)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_list_api_ui_chat_row,
+          decodeErrorData: sse_decode_nios_core_error,
+        ),
+        constMeta: kCrateApiUiVmApiStorageGetChatsUiSyncConstMeta,
+        argValues: [accountId, limit],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiUiVmApiStorageGetChatsUiSyncConstMeta =>
+      const TaskConstMeta(
+        debugName: "storage_get_chats_ui_sync",
+        argNames: ["accountId", "limit"],
+      );
+
+  @override
   Future<String?> crateApiStorageStorageGetDraft({
     required PlatformInt64 accountId,
     required PlatformInt64 chatId,
@@ -3966,7 +4026,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 99,
+            funcId: 100,
             port: port_,
           );
         },
@@ -4003,7 +4063,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 100,
+            funcId: 101,
             port: port_,
           );
         },
@@ -4040,7 +4100,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 101,
+            funcId: 102,
             port: port_,
           );
         },
@@ -4077,7 +4137,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 102,
+            funcId: 103,
           )!;
         },
         codec: SseCodec(
@@ -4117,7 +4177,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 103,
+            funcId: 104,
             port: port_,
           );
         },
@@ -4145,6 +4205,53 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
+  Future<String?> crateApiUiVmApiStorageGetMessageJson({
+    required PlatformInt64 accountId,
+    required PlatformInt64 chatId,
+    required PlatformInt64 msgId,
+    required PlatformInt64 nowMs,
+    BigInt? expectedAccountGen,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_i_64(accountId, serializer);
+          sse_encode_i_64(chatId, serializer);
+          sse_encode_i_64(msgId, serializer);
+          sse_encode_i_64(nowMs, serializer);
+          sse_encode_opt_box_autoadd_u_64(expectedAccountGen, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 105,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_opt_String,
+          decodeErrorData: sse_decode_nios_core_error,
+        ),
+        constMeta: kCrateApiUiVmApiStorageGetMessageJsonConstMeta,
+        argValues: [accountId, chatId, msgId, nowMs, expectedAccountGen],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiUiVmApiStorageGetMessageJsonConstMeta =>
+      const TaskConstMeta(
+        debugName: "storage_get_message_json",
+        argNames: [
+          "accountId",
+          "chatId",
+          "msgId",
+          "nowMs",
+          "expectedAccountGen",
+        ],
+      );
+
+  @override
   Future<bool> crateApiStorageStorageGetMetaFlag({required String key}) {
     return handler.executeNormal(
       NormalTask(
@@ -4154,7 +4261,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 104,
+            funcId: 106,
             port: port_,
           );
         },
@@ -4184,7 +4291,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 105,
+            funcId: 107,
           )!;
         },
         codec: SseCodec(
@@ -4213,7 +4320,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 106,
+            funcId: 108,
             port: port_,
           );
         },
@@ -4250,7 +4357,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 107,
+            funcId: 109,
             port: port_,
           );
         },
@@ -4291,7 +4398,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 108,
+            funcId: 110,
             port: port_,
           );
         },
@@ -4332,7 +4439,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 109,
+            funcId: 111,
             port: port_,
           );
         },
@@ -4372,7 +4479,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 110,
+            funcId: 112,
           )!;
         },
         codec: SseCodec(
@@ -4406,7 +4513,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 111,
+            funcId: 113,
             port: port_,
           );
         },
@@ -4451,7 +4558,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 112,
+            funcId: 114,
             port: port_,
           );
         },
@@ -4512,7 +4619,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 113,
+            funcId: 115,
             port: port_,
           );
         },
@@ -4573,7 +4680,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 114,
+            funcId: 116,
             port: port_,
           );
         },
@@ -4611,6 +4718,71 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
+  Future<ApiUiHistoryPage> crateApiUiVmApiStorageReadHistoryUi({
+    required PlatformInt64 accountId,
+    required PlatformInt64 chatId,
+    required int limit,
+    String? beforeOrderKey,
+    String? afterOrderKey,
+    required PlatformInt64 nowMs,
+    required int tzOffsetMinutes,
+    BigInt? expectedAccountGen,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_i_64(accountId, serializer);
+          sse_encode_i_64(chatId, serializer);
+          sse_encode_u_32(limit, serializer);
+          sse_encode_opt_String(beforeOrderKey, serializer);
+          sse_encode_opt_String(afterOrderKey, serializer);
+          sse_encode_i_64(nowMs, serializer);
+          sse_encode_i_32(tzOffsetMinutes, serializer);
+          sse_encode_opt_box_autoadd_u_64(expectedAccountGen, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 117,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_api_ui_history_page,
+          decodeErrorData: sse_decode_nios_core_error,
+        ),
+        constMeta: kCrateApiUiVmApiStorageReadHistoryUiConstMeta,
+        argValues: [
+          accountId,
+          chatId,
+          limit,
+          beforeOrderKey,
+          afterOrderKey,
+          nowMs,
+          tzOffsetMinutes,
+          expectedAccountGen,
+        ],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiUiVmApiStorageReadHistoryUiConstMeta =>
+      const TaskConstMeta(
+        debugName: "storage_read_history_ui",
+        argNames: [
+          "accountId",
+          "chatId",
+          "limit",
+          "beforeOrderKey",
+          "afterOrderKey",
+          "nowMs",
+          "tzOffsetMinutes",
+          "expectedAccountGen",
+        ],
+      );
+
+  @override
   Future<ApiScrollAnchor?> crateApiStorageStorageReadScrollAnchor({
     required PlatformInt64 accountId,
     required PlatformInt64 chatId,
@@ -4626,7 +4798,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 115,
+            funcId: 118,
             port: port_,
           );
         },
@@ -4665,7 +4837,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 116,
+            funcId: 119,
             port: port_,
           );
         },
@@ -4713,7 +4885,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 117,
+            funcId: 120,
             port: port_,
           );
         },
@@ -4768,7 +4940,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 118,
+            funcId: 121,
             port: port_,
           );
         },
@@ -4809,7 +4981,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 119,
+            funcId: 122,
             port: port_,
           );
         },
@@ -4839,7 +5011,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 120,
+            funcId: 123,
             port: port_,
           );
         },
@@ -4873,7 +5045,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 121,
+            funcId: 124,
             port: port_,
           );
         },
@@ -4916,7 +5088,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 122,
+            funcId: 125,
             port: port_,
           );
         },
@@ -4969,7 +5141,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 123,
+            funcId: 126,
             port: port_,
           );
         },
@@ -4988,6 +5160,40 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(
         debugName: "storage_write_scroll_anchor",
         argNames: ["accountId", "chatId", "anchor", "expectedAccountGen"],
+      );
+
+  @override
+  List<ApiUiTextRun> crateApiUiVmApiUiVmParseText({
+    required String text,
+    required bool parseSpoilers,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(text, serializer);
+          sse_encode_bool(parseSpoilers, serializer);
+          return pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 127,
+          )!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_list_api_ui_text_run,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiUiVmApiUiVmParseTextConstMeta,
+        argValues: [text, parseSpoilers],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiUiVmApiUiVmParseTextConstMeta =>
+      const TaskConstMeta(
+        debugName: "ui_vm_parse_text",
+        argNames: ["text", "parseSpoilers"],
       );
 
   @protected
@@ -5560,6 +5766,159 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  ApiUiBadgeChip dco_decode_api_ui_badge_chip(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 4)
+      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
+    return ApiUiBadgeChip(
+      id: dco_decode_i_64(arr[0]),
+      name: dco_decode_String(arr[1]),
+      icon: dco_decode_String(arr[2]),
+      color: dco_decode_String(arr[3]),
+    );
+  }
+
+  @protected
+  ApiUiChatRow dco_decode_api_ui_chat_row(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 19)
+      throw Exception('unexpected arr length: expect 19 but see ${arr.length}');
+    return ApiUiChatRow(
+      chatId: dco_decode_i_64(arr[0]),
+      chatType: dco_decode_u_8(arr[1]),
+      chatFlags: dco_decode_u_32(arr[2]),
+      topicParentId: dco_decode_opt_box_autoadd_i_64(arr[3]),
+      partnerUserId: dco_decode_opt_box_autoadd_i_64(arr[4]),
+      unreadCount: dco_decode_u_32(arr[5]),
+      membersCount: dco_decode_u_32(arr[6]),
+      pinnedMs: dco_decode_opt_box_autoadd_i_64(arr[7]),
+      lastActivityMs: dco_decode_i_64(arr[8]),
+      autoDeleteSeconds: dco_decode_opt_box_autoadd_u_32(arr[9]),
+      name: dco_decode_String(arr[10]),
+      username: dco_decode_opt_String(arr[11]),
+      avatarUrl: dco_decode_opt_String(arr[12]),
+      statusEmojiCode: dco_decode_opt_String(arr[13]),
+      statusEmojiUrl: dco_decode_opt_String(arr[14]),
+      previewSenderId: dco_decode_i_64(arr[15]),
+      previewMediaKind: dco_decode_api_ui_media_kind(arr[16]),
+      previewForwardSender: dco_decode_opt_String(arr[17]),
+      previewRuns: dco_decode_list_api_ui_text_run(arr[18]),
+    );
+  }
+
+  @protected
+  ApiUiHistoryPage dco_decode_api_ui_history_page(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 5)
+      throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
+    return ApiUiHistoryPage(
+      messages: dco_decode_list_api_ui_message_packet(arr[0]),
+      storedCount: dco_decode_i_64(arr[1]),
+      highestServerId: dco_decode_i_64(arr[2]),
+      firstOrderKey: dco_decode_opt_String(arr[3]),
+      lastOrderKey: dco_decode_opt_String(arr[4]),
+    );
+  }
+
+  @protected
+  ApiUiMediaKind dco_decode_api_ui_media_kind(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return ApiUiMediaKind.values[raw as int];
+  }
+
+  @protected
+  ApiUiMediaMeta dco_decode_api_ui_media_meta(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 13)
+      throw Exception('unexpected arr length: expect 13 but see ${arr.length}');
+    return ApiUiMediaMeta(
+      kind: dco_decode_api_ui_media_kind(arr[0]),
+      url: dco_decode_String(arr[1]),
+      extraUrls: dco_decode_list_String(arr[2]),
+      mime: dco_decode_opt_String(arr[3]),
+      name: dco_decode_opt_String(arr[4]),
+      sizeBytes: dco_decode_opt_box_autoadd_i_64(arr[5]),
+      durationSec: dco_decode_opt_box_autoadd_u_32(arr[6]),
+      width: dco_decode_u_32(arr[7]),
+      height: dco_decode_u_32(arr[8]),
+      stickerId: dco_decode_opt_box_autoadd_i_64(arr[9]),
+      stickerSetId: dco_decode_opt_box_autoadd_i_64(arr[10]),
+      stickerEmoji: dco_decode_opt_String(arr[11]),
+      isAnimated: dco_decode_bool(arr[12]),
+    );
+  }
+
+  @protected
+  ApiUiMessagePacket dco_decode_api_ui_message_packet(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 23)
+      throw Exception('unexpected arr length: expect 23 but see ${arr.length}');
+    return ApiUiMessagePacket(
+      msgId: dco_decode_i_64(arr[0]),
+      chatId: dco_decode_i_64(arr[1]),
+      clientMsgId: dco_decode_opt_String(arr[2]),
+      senderId: dco_decode_i_64(arr[3]),
+      senderUsername: dco_decode_String(arr[4]),
+      senderDisplayName: dco_decode_String(arr[5]),
+      senderAvatarUrl: dco_decode_opt_String(arr[6]),
+      senderBadges: dco_decode_list_api_ui_badge_chip(arr[7]),
+      hiddenBadgesCount: dco_decode_u_16(arr[8]),
+      sentMs: dco_decode_i_64(arr[9]),
+      editedMs: dco_decode_opt_box_autoadd_i_64(arr[10]),
+      expiresAtMs: dco_decode_opt_box_autoadd_i_64(arr[11]),
+      msgFlags: dco_decode_u_32(arr[12]),
+      groupFlags: dco_decode_u_32(arr[13]),
+      replyToId: dco_decode_opt_box_autoadd_i_64(arr[14]),
+      commentsCount: dco_decode_u_32(arr[15]),
+      forwardSender: dco_decode_opt_String(arr[16]),
+      runs: dco_decode_list_api_ui_text_run(arr[17]),
+      media: dco_decode_opt_box_autoadd_api_ui_media_meta(arr[18]),
+      e2EeFileKey: dco_decode_opt_String(arr[19]),
+      reactions: dco_decode_list_api_ui_reaction(arr[20]),
+      orderKey: dco_decode_String(arr[21]),
+      estLines: dco_decode_u_16(arr[22]),
+    );
+  }
+
+  @protected
+  ApiUiReaction dco_decode_api_ui_reaction(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 2)
+      throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    return ApiUiReaction(
+      emoji: dco_decode_String(arr[0]),
+      count: dco_decode_u_32(arr[1]),
+    );
+  }
+
+  @protected
+  ApiUiTextRun dco_decode_api_ui_text_run(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 5)
+      throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
+    return ApiUiTextRun(
+      kind: dco_decode_api_ui_text_run_kind(arr[0]),
+      text: dco_decode_String(arr[1]),
+      href: dco_decode_String(arr[2]),
+      trailing: dco_decode_String(arr[3]),
+      bold: dco_decode_bool(arr[4]),
+    );
+  }
+
+  @protected
+  ApiUiTextRunKind dco_decode_api_ui_text_run_kind(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return ApiUiTextRunKind.values[raw as int];
+  }
+
+  @protected
   ApiWindowBounds dco_decode_api_window_bounds(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
@@ -5661,6 +6020,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  ApiUiMediaMeta dco_decode_box_autoadd_api_ui_media_meta(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_api_ui_media_meta(raw);
+  }
+
+  @protected
   ApiWsClientConfig dco_decode_box_autoadd_api_ws_client_config(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return dco_decode_api_ws_client_config(raw);
@@ -5682,6 +6047,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   int dco_decode_box_autoadd_u_32(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw as int;
+  }
+
+  @protected
+  BigInt dco_decode_box_autoadd_u_64(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_u_64(raw);
   }
 
   @protected
@@ -5820,6 +6191,38 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  List<ApiUiBadgeChip> dco_decode_list_api_ui_badge_chip(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_api_ui_badge_chip).toList();
+  }
+
+  @protected
+  List<ApiUiChatRow> dco_decode_list_api_ui_chat_row(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_api_ui_chat_row).toList();
+  }
+
+  @protected
+  List<ApiUiMessagePacket> dco_decode_list_api_ui_message_packet(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>)
+        .map(dco_decode_api_ui_message_packet)
+        .toList();
+  }
+
+  @protected
+  List<ApiUiReaction> dco_decode_list_api_ui_reaction(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_api_ui_reaction).toList();
+  }
+
+  @protected
+  List<ApiUiTextRun> dco_decode_list_api_ui_text_run(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_api_ui_text_run).toList();
+  }
+
+  @protected
   Int64List dco_decode_list_prim_i_64_strict(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return dcoDecodeInt64List(raw);
@@ -5874,6 +6277,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  ApiUiMediaMeta? dco_decode_opt_box_autoadd_api_ui_media_meta(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_box_autoadd_api_ui_media_meta(raw);
+  }
+
+  @protected
   PlatformInt64? dco_decode_opt_box_autoadd_i_64(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw == null ? null : dco_decode_box_autoadd_i_64(raw);
@@ -5889,6 +6298,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   int? dco_decode_opt_box_autoadd_u_32(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw == null ? null : dco_decode_box_autoadd_u_32(raw);
+  }
+
+  @protected
+  BigInt? dco_decode_opt_box_autoadd_u_64(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_box_autoadd_u_64(raw);
   }
 
   @protected
@@ -6590,6 +7005,214 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  ApiUiBadgeChip sse_decode_api_ui_badge_chip(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_id = sse_decode_i_64(deserializer);
+    var var_name = sse_decode_String(deserializer);
+    var var_icon = sse_decode_String(deserializer);
+    var var_color = sse_decode_String(deserializer);
+    return ApiUiBadgeChip(
+      id: var_id,
+      name: var_name,
+      icon: var_icon,
+      color: var_color,
+    );
+  }
+
+  @protected
+  ApiUiChatRow sse_decode_api_ui_chat_row(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_chatId = sse_decode_i_64(deserializer);
+    var var_chatType = sse_decode_u_8(deserializer);
+    var var_chatFlags = sse_decode_u_32(deserializer);
+    var var_topicParentId = sse_decode_opt_box_autoadd_i_64(deserializer);
+    var var_partnerUserId = sse_decode_opt_box_autoadd_i_64(deserializer);
+    var var_unreadCount = sse_decode_u_32(deserializer);
+    var var_membersCount = sse_decode_u_32(deserializer);
+    var var_pinnedMs = sse_decode_opt_box_autoadd_i_64(deserializer);
+    var var_lastActivityMs = sse_decode_i_64(deserializer);
+    var var_autoDeleteSeconds = sse_decode_opt_box_autoadd_u_32(deserializer);
+    var var_name = sse_decode_String(deserializer);
+    var var_username = sse_decode_opt_String(deserializer);
+    var var_avatarUrl = sse_decode_opt_String(deserializer);
+    var var_statusEmojiCode = sse_decode_opt_String(deserializer);
+    var var_statusEmojiUrl = sse_decode_opt_String(deserializer);
+    var var_previewSenderId = sse_decode_i_64(deserializer);
+    var var_previewMediaKind = sse_decode_api_ui_media_kind(deserializer);
+    var var_previewForwardSender = sse_decode_opt_String(deserializer);
+    var var_previewRuns = sse_decode_list_api_ui_text_run(deserializer);
+    return ApiUiChatRow(
+      chatId: var_chatId,
+      chatType: var_chatType,
+      chatFlags: var_chatFlags,
+      topicParentId: var_topicParentId,
+      partnerUserId: var_partnerUserId,
+      unreadCount: var_unreadCount,
+      membersCount: var_membersCount,
+      pinnedMs: var_pinnedMs,
+      lastActivityMs: var_lastActivityMs,
+      autoDeleteSeconds: var_autoDeleteSeconds,
+      name: var_name,
+      username: var_username,
+      avatarUrl: var_avatarUrl,
+      statusEmojiCode: var_statusEmojiCode,
+      statusEmojiUrl: var_statusEmojiUrl,
+      previewSenderId: var_previewSenderId,
+      previewMediaKind: var_previewMediaKind,
+      previewForwardSender: var_previewForwardSender,
+      previewRuns: var_previewRuns,
+    );
+  }
+
+  @protected
+  ApiUiHistoryPage sse_decode_api_ui_history_page(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_messages = sse_decode_list_api_ui_message_packet(deserializer);
+    var var_storedCount = sse_decode_i_64(deserializer);
+    var var_highestServerId = sse_decode_i_64(deserializer);
+    var var_firstOrderKey = sse_decode_opt_String(deserializer);
+    var var_lastOrderKey = sse_decode_opt_String(deserializer);
+    return ApiUiHistoryPage(
+      messages: var_messages,
+      storedCount: var_storedCount,
+      highestServerId: var_highestServerId,
+      firstOrderKey: var_firstOrderKey,
+      lastOrderKey: var_lastOrderKey,
+    );
+  }
+
+  @protected
+  ApiUiMediaKind sse_decode_api_ui_media_kind(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var inner = sse_decode_i_32(deserializer);
+    return ApiUiMediaKind.values[inner];
+  }
+
+  @protected
+  ApiUiMediaMeta sse_decode_api_ui_media_meta(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_kind = sse_decode_api_ui_media_kind(deserializer);
+    var var_url = sse_decode_String(deserializer);
+    var var_extraUrls = sse_decode_list_String(deserializer);
+    var var_mime = sse_decode_opt_String(deserializer);
+    var var_name = sse_decode_opt_String(deserializer);
+    var var_sizeBytes = sse_decode_opt_box_autoadd_i_64(deserializer);
+    var var_durationSec = sse_decode_opt_box_autoadd_u_32(deserializer);
+    var var_width = sse_decode_u_32(deserializer);
+    var var_height = sse_decode_u_32(deserializer);
+    var var_stickerId = sse_decode_opt_box_autoadd_i_64(deserializer);
+    var var_stickerSetId = sse_decode_opt_box_autoadd_i_64(deserializer);
+    var var_stickerEmoji = sse_decode_opt_String(deserializer);
+    var var_isAnimated = sse_decode_bool(deserializer);
+    return ApiUiMediaMeta(
+      kind: var_kind,
+      url: var_url,
+      extraUrls: var_extraUrls,
+      mime: var_mime,
+      name: var_name,
+      sizeBytes: var_sizeBytes,
+      durationSec: var_durationSec,
+      width: var_width,
+      height: var_height,
+      stickerId: var_stickerId,
+      stickerSetId: var_stickerSetId,
+      stickerEmoji: var_stickerEmoji,
+      isAnimated: var_isAnimated,
+    );
+  }
+
+  @protected
+  ApiUiMessagePacket sse_decode_api_ui_message_packet(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_msgId = sse_decode_i_64(deserializer);
+    var var_chatId = sse_decode_i_64(deserializer);
+    var var_clientMsgId = sse_decode_opt_String(deserializer);
+    var var_senderId = sse_decode_i_64(deserializer);
+    var var_senderUsername = sse_decode_String(deserializer);
+    var var_senderDisplayName = sse_decode_String(deserializer);
+    var var_senderAvatarUrl = sse_decode_opt_String(deserializer);
+    var var_senderBadges = sse_decode_list_api_ui_badge_chip(deserializer);
+    var var_hiddenBadgesCount = sse_decode_u_16(deserializer);
+    var var_sentMs = sse_decode_i_64(deserializer);
+    var var_editedMs = sse_decode_opt_box_autoadd_i_64(deserializer);
+    var var_expiresAtMs = sse_decode_opt_box_autoadd_i_64(deserializer);
+    var var_msgFlags = sse_decode_u_32(deserializer);
+    var var_groupFlags = sse_decode_u_32(deserializer);
+    var var_replyToId = sse_decode_opt_box_autoadd_i_64(deserializer);
+    var var_commentsCount = sse_decode_u_32(deserializer);
+    var var_forwardSender = sse_decode_opt_String(deserializer);
+    var var_runs = sse_decode_list_api_ui_text_run(deserializer);
+    var var_media = sse_decode_opt_box_autoadd_api_ui_media_meta(deserializer);
+    var var_e2EeFileKey = sse_decode_opt_String(deserializer);
+    var var_reactions = sse_decode_list_api_ui_reaction(deserializer);
+    var var_orderKey = sse_decode_String(deserializer);
+    var var_estLines = sse_decode_u_16(deserializer);
+    return ApiUiMessagePacket(
+      msgId: var_msgId,
+      chatId: var_chatId,
+      clientMsgId: var_clientMsgId,
+      senderId: var_senderId,
+      senderUsername: var_senderUsername,
+      senderDisplayName: var_senderDisplayName,
+      senderAvatarUrl: var_senderAvatarUrl,
+      senderBadges: var_senderBadges,
+      hiddenBadgesCount: var_hiddenBadgesCount,
+      sentMs: var_sentMs,
+      editedMs: var_editedMs,
+      expiresAtMs: var_expiresAtMs,
+      msgFlags: var_msgFlags,
+      groupFlags: var_groupFlags,
+      replyToId: var_replyToId,
+      commentsCount: var_commentsCount,
+      forwardSender: var_forwardSender,
+      runs: var_runs,
+      media: var_media,
+      e2EeFileKey: var_e2EeFileKey,
+      reactions: var_reactions,
+      orderKey: var_orderKey,
+      estLines: var_estLines,
+    );
+  }
+
+  @protected
+  ApiUiReaction sse_decode_api_ui_reaction(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_emoji = sse_decode_String(deserializer);
+    var var_count = sse_decode_u_32(deserializer);
+    return ApiUiReaction(emoji: var_emoji, count: var_count);
+  }
+
+  @protected
+  ApiUiTextRun sse_decode_api_ui_text_run(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_kind = sse_decode_api_ui_text_run_kind(deserializer);
+    var var_text = sse_decode_String(deserializer);
+    var var_href = sse_decode_String(deserializer);
+    var var_trailing = sse_decode_String(deserializer);
+    var var_bold = sse_decode_bool(deserializer);
+    return ApiUiTextRun(
+      kind: var_kind,
+      text: var_text,
+      href: var_href,
+      trailing: var_trailing,
+      bold: var_bold,
+    );
+  }
+
+  @protected
+  ApiUiTextRunKind sse_decode_api_ui_text_run_kind(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var inner = sse_decode_i_32(deserializer);
+    return ApiUiTextRunKind.values[inner];
+  }
+
+  @protected
   ApiWindowBounds sse_decode_api_window_bounds(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_storedCount = sse_decode_i_64(deserializer);
@@ -6707,6 +7330,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  ApiUiMediaMeta sse_decode_box_autoadd_api_ui_media_meta(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_api_ui_media_meta(deserializer));
+  }
+
+  @protected
   ApiWsClientConfig sse_decode_box_autoadd_api_ws_client_config(
     SseDeserializer deserializer,
   ) {
@@ -6730,6 +7361,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   int sse_decode_box_autoadd_u_32(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return (sse_decode_u_32(deserializer));
+  }
+
+  @protected
+  BigInt sse_decode_box_autoadd_u_64(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_u_64(deserializer));
   }
 
   @protected
@@ -6952,6 +7589,76 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  List<ApiUiBadgeChip> sse_decode_list_api_ui_badge_chip(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <ApiUiBadgeChip>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_api_ui_badge_chip(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<ApiUiChatRow> sse_decode_list_api_ui_chat_row(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <ApiUiChatRow>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_api_ui_chat_row(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<ApiUiMessagePacket> sse_decode_list_api_ui_message_packet(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <ApiUiMessagePacket>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_api_ui_message_packet(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<ApiUiReaction> sse_decode_list_api_ui_reaction(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <ApiUiReaction>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_api_ui_reaction(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<ApiUiTextRun> sse_decode_list_api_ui_text_run(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <ApiUiTextRun>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_api_ui_text_run(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
   Int64List sse_decode_list_prim_i_64_strict(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var len_ = sse_decode_i_32(deserializer);
@@ -7027,6 +7734,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  ApiUiMediaMeta? sse_decode_opt_box_autoadd_api_ui_media_meta(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_api_ui_media_meta(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
   PlatformInt64? sse_decode_opt_box_autoadd_i_64(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
 
@@ -7054,6 +7774,17 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
     if (sse_decode_bool(deserializer)) {
       return (sse_decode_box_autoadd_u_32(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
+  BigInt? sse_decode_opt_box_autoadd_u_64(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_u_64(deserializer));
     } else {
       return null;
     }
@@ -7611,6 +8342,145 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_api_ui_badge_chip(
+    ApiUiBadgeChip self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_64(self.id, serializer);
+    sse_encode_String(self.name, serializer);
+    sse_encode_String(self.icon, serializer);
+    sse_encode_String(self.color, serializer);
+  }
+
+  @protected
+  void sse_encode_api_ui_chat_row(ApiUiChatRow self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_64(self.chatId, serializer);
+    sse_encode_u_8(self.chatType, serializer);
+    sse_encode_u_32(self.chatFlags, serializer);
+    sse_encode_opt_box_autoadd_i_64(self.topicParentId, serializer);
+    sse_encode_opt_box_autoadd_i_64(self.partnerUserId, serializer);
+    sse_encode_u_32(self.unreadCount, serializer);
+    sse_encode_u_32(self.membersCount, serializer);
+    sse_encode_opt_box_autoadd_i_64(self.pinnedMs, serializer);
+    sse_encode_i_64(self.lastActivityMs, serializer);
+    sse_encode_opt_box_autoadd_u_32(self.autoDeleteSeconds, serializer);
+    sse_encode_String(self.name, serializer);
+    sse_encode_opt_String(self.username, serializer);
+    sse_encode_opt_String(self.avatarUrl, serializer);
+    sse_encode_opt_String(self.statusEmojiCode, serializer);
+    sse_encode_opt_String(self.statusEmojiUrl, serializer);
+    sse_encode_i_64(self.previewSenderId, serializer);
+    sse_encode_api_ui_media_kind(self.previewMediaKind, serializer);
+    sse_encode_opt_String(self.previewForwardSender, serializer);
+    sse_encode_list_api_ui_text_run(self.previewRuns, serializer);
+  }
+
+  @protected
+  void sse_encode_api_ui_history_page(
+    ApiUiHistoryPage self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_list_api_ui_message_packet(self.messages, serializer);
+    sse_encode_i_64(self.storedCount, serializer);
+    sse_encode_i_64(self.highestServerId, serializer);
+    sse_encode_opt_String(self.firstOrderKey, serializer);
+    sse_encode_opt_String(self.lastOrderKey, serializer);
+  }
+
+  @protected
+  void sse_encode_api_ui_media_kind(
+    ApiUiMediaKind self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.index, serializer);
+  }
+
+  @protected
+  void sse_encode_api_ui_media_meta(
+    ApiUiMediaMeta self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_api_ui_media_kind(self.kind, serializer);
+    sse_encode_String(self.url, serializer);
+    sse_encode_list_String(self.extraUrls, serializer);
+    sse_encode_opt_String(self.mime, serializer);
+    sse_encode_opt_String(self.name, serializer);
+    sse_encode_opt_box_autoadd_i_64(self.sizeBytes, serializer);
+    sse_encode_opt_box_autoadd_u_32(self.durationSec, serializer);
+    sse_encode_u_32(self.width, serializer);
+    sse_encode_u_32(self.height, serializer);
+    sse_encode_opt_box_autoadd_i_64(self.stickerId, serializer);
+    sse_encode_opt_box_autoadd_i_64(self.stickerSetId, serializer);
+    sse_encode_opt_String(self.stickerEmoji, serializer);
+    sse_encode_bool(self.isAnimated, serializer);
+  }
+
+  @protected
+  void sse_encode_api_ui_message_packet(
+    ApiUiMessagePacket self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_64(self.msgId, serializer);
+    sse_encode_i_64(self.chatId, serializer);
+    sse_encode_opt_String(self.clientMsgId, serializer);
+    sse_encode_i_64(self.senderId, serializer);
+    sse_encode_String(self.senderUsername, serializer);
+    sse_encode_String(self.senderDisplayName, serializer);
+    sse_encode_opt_String(self.senderAvatarUrl, serializer);
+    sse_encode_list_api_ui_badge_chip(self.senderBadges, serializer);
+    sse_encode_u_16(self.hiddenBadgesCount, serializer);
+    sse_encode_i_64(self.sentMs, serializer);
+    sse_encode_opt_box_autoadd_i_64(self.editedMs, serializer);
+    sse_encode_opt_box_autoadd_i_64(self.expiresAtMs, serializer);
+    sse_encode_u_32(self.msgFlags, serializer);
+    sse_encode_u_32(self.groupFlags, serializer);
+    sse_encode_opt_box_autoadd_i_64(self.replyToId, serializer);
+    sse_encode_u_32(self.commentsCount, serializer);
+    sse_encode_opt_String(self.forwardSender, serializer);
+    sse_encode_list_api_ui_text_run(self.runs, serializer);
+    sse_encode_opt_box_autoadd_api_ui_media_meta(self.media, serializer);
+    sse_encode_opt_String(self.e2EeFileKey, serializer);
+    sse_encode_list_api_ui_reaction(self.reactions, serializer);
+    sse_encode_String(self.orderKey, serializer);
+    sse_encode_u_16(self.estLines, serializer);
+  }
+
+  @protected
+  void sse_encode_api_ui_reaction(
+    ApiUiReaction self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.emoji, serializer);
+    sse_encode_u_32(self.count, serializer);
+  }
+
+  @protected
+  void sse_encode_api_ui_text_run(ApiUiTextRun self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_api_ui_text_run_kind(self.kind, serializer);
+    sse_encode_String(self.text, serializer);
+    sse_encode_String(self.href, serializer);
+    sse_encode_String(self.trailing, serializer);
+    sse_encode_bool(self.bold, serializer);
+  }
+
+  @protected
+  void sse_encode_api_ui_text_run_kind(
+    ApiUiTextRunKind self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.index, serializer);
+  }
+
+  @protected
   void sse_encode_api_window_bounds(
     ApiWindowBounds self,
     SseSerializer serializer,
@@ -7717,6 +8587,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_box_autoadd_api_ui_media_meta(
+    ApiUiMediaMeta self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_api_ui_media_meta(self, serializer);
+  }
+
+  @protected
   void sse_encode_box_autoadd_api_ws_client_config(
     ApiWsClientConfig self,
     SseSerializer serializer,
@@ -7744,6 +8623,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   void sse_encode_box_autoadd_u_32(int self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_u_32(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_u_64(BigInt self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_u_64(self, serializer);
   }
 
   @protected
@@ -7940,6 +8825,66 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_list_api_ui_badge_chip(
+    List<ApiUiBadgeChip> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_api_ui_badge_chip(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_api_ui_chat_row(
+    List<ApiUiChatRow> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_api_ui_chat_row(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_api_ui_message_packet(
+    List<ApiUiMessagePacket> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_api_ui_message_packet(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_api_ui_reaction(
+    List<ApiUiReaction> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_api_ui_reaction(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_api_ui_text_run(
+    List<ApiUiTextRun> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_api_ui_text_run(item, serializer);
+    }
+  }
+
+  @protected
   void sse_encode_list_prim_i_64_strict(
     Int64List self,
     SseSerializer serializer,
@@ -8027,6 +8972,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_opt_box_autoadd_api_ui_media_meta(
+    ApiUiMediaMeta? self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_api_ui_media_meta(self, serializer);
+    }
+  }
+
+  @protected
   void sse_encode_opt_box_autoadd_i_64(
     PlatformInt64? self,
     SseSerializer serializer,
@@ -8056,6 +9014,16 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_bool(self != null, serializer);
     if (self != null) {
       sse_encode_box_autoadd_u_32(self, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_opt_box_autoadd_u_64(BigInt? self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_u_64(self, serializer);
     }
   }
 
