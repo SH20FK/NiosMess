@@ -3,8 +3,10 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:pulse_flutter/core/localization/l10n.dart';
 import 'package:pulse_flutter/core/theme/app_theme.dart';
+import 'package:pulse_flutter/core/theme/expressive_tokens.dart';
 import 'package:pulse_flutter/providers/ui_settings_provider.dart';
 import 'package:pulse_flutter/widgets/app_logo_mark.dart';
+import 'package:pulse_flutter/widgets/effects/ethereal_ripple_mesh.dart';
 import 'package:pulse_flutter/widgets/pulse_loading_indicator.dart';
 
 /// Paints a first frame before local storage and other bootstrap work begin.
@@ -33,6 +35,7 @@ class _AppStartupGateState extends State<AppStartupGate> {
   @override
   void initState() {
     super.initState();
+    unawaited(EtherealRippleMesh.preload());
     WidgetsBinding.instance.addPostFrameCallback((_) => _start());
   }
 
@@ -89,88 +92,107 @@ class _AppStartupGateState extends State<AppStartupGate> {
           final theme = Theme.of(context);
           final scheme = theme.colorScheme;
           return Scaffold(
-            body: SafeArea(
-              child: Center(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(24),
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 440),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const AppLogoMark(size: 88),
-                        const SizedBox(height: 20),
-                        Text(
-                          l10n.appName,
-                          textAlign: TextAlign.center,
-                          style: theme.textTheme.headlineLarge,
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          l10n.splashTagline,
-                          textAlign: TextAlign.center,
-                          style: theme.textTheme.bodyLarge?.copyWith(
-                            color: scheme.onSurfaceVariant,
-                          ),
-                        ),
-                        const SizedBox(height: 32),
-                        if (_hasError)
-                          Semantics(
-                            liveRegion: true,
-                            child: Material(
-                              color: scheme.errorContainer,
-                              shape: RoundedSuperellipseBorder(
-                                borderRadius: BorderRadius.circular(28),
-                              ),
-                              child: Padding(
-                                padding: const EdgeInsets.all(20),
-                                child: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(
-                                      Icons.error_outline_rounded,
-                                      color: scheme.onErrorContainer,
-                                      size: 28,
-                                    ),
-                                    const SizedBox(height: 12),
-                                    Text(
-                                      l10n.splashInitError,
-                                      textAlign: TextAlign.center,
-                                      style: theme.textTheme.titleMedium
-                                          ?.copyWith(
-                                            color: scheme.onErrorContainer,
-                                          ),
-                                    ),
-                                    const SizedBox(height: 8),
-                                    Text(
-                                      l10n.splashInitErrorSubtitle,
-                                      textAlign: TextAlign.center,
-                                      style: theme.textTheme.bodyMedium
-                                          ?.copyWith(
-                                            color: scheme.onErrorContainer,
-                                          ),
-                                    ),
-                                    const SizedBox(height: 20),
-                                    FilledButton.icon(
-                                      onPressed: _initializing ? null : _start,
-                                      style: FilledButton.styleFrom(
-                                        minimumSize: const Size(48, 48),
-                                      ),
-                                      icon: const Icon(Icons.refresh_rounded),
-                                      label: Text(l10n.commonRetry),
-                                    ),
-                                  ],
-                                ),
+            backgroundColor: scheme.surface,
+            body: Stack(
+              fit: StackFit.expand,
+              children: [
+                EtherealRippleMesh(
+                  scheme: scheme,
+                  calmSurfaceMode: true,
+                  errorMood: _hasError,
+                  haze: 0.88,
+                  grain: 0.42,
+                ),
+                SafeArea(
+                  child: Center(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.all(24),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 440),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const AppLogoMark(size: 88),
+                            const SizedBox(height: 20),
+                            Text(
+                              l10n.appName,
+                              textAlign: TextAlign.center,
+                              style: theme.textTheme.headlineLarge,
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              l10n.splashTagline,
+                              textAlign: TextAlign.center,
+                              style: theme.textTheme.bodyLarge?.copyWith(
+                                color: scheme.onSurfaceVariant,
                               ),
                             ),
-                          )
-                        else
-                          const AppLoadingIndicator(size: 32),
-                      ],
+                            const SizedBox(height: 32),
+                            if (_hasError)
+                              Semantics(
+                                liveRegion: true,
+                                child: Material(
+                                  color: scheme.errorContainer,
+                                  shape: RoundedSuperellipseBorder(
+                                    borderRadius: BorderRadius.circular(28),
+                                  ),
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(20),
+                                    child: Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(
+                                          Icons.error_outline_rounded,
+                                          color: scheme.onErrorContainer,
+                                          size: 28,
+                                        ),
+                                        const SizedBox(height: 12),
+                                        Text(
+                                          l10n.splashInitError,
+                                          textAlign: TextAlign.center,
+                                          style: theme.textTheme.titleMedium
+                                              ?.copyWith(
+                                                color: scheme.onErrorContainer,
+                                              ),
+                                        ),
+                                        const SizedBox(height: 8),
+                                        Text(
+                                          l10n.splashInitErrorSubtitle,
+                                          textAlign: TextAlign.center,
+                                          style: theme.textTheme.bodyMedium
+                                              ?.copyWith(
+                                                color: scheme.onErrorContainer,
+                                              ),
+                                        ),
+                                        const SizedBox(height: 20),
+                                        FilledButton.icon(
+                                          onPressed: _initializing ? null : _start,
+                                          style: FilledButton.styleFrom(
+                                            minimumSize: const Size(48, 48),
+                                            shape: RoundedSuperellipseBorder(
+                                              borderRadius:
+                                                  BorderRadius.circular(
+                                                    AppShape.field,
+                                                  ),
+                                            ),
+                                          ),
+                                          icon: const Icon(Icons.refresh_rounded),
+                                          label: Text(l10n.commonRetry),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              )
+                            else
+                              const AppLoadingIndicator(size: 32),
+                          ],
+                        ),
+                      ),
                     ),
                   ),
                 ),
-              ),
+              ],
             ),
           );
         },

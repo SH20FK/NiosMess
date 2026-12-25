@@ -1,15 +1,15 @@
 import 'dart:async';
 import 'dart:math' as math;
-import 'package:flutter_m3shapes/flutter_m3shapes.dart';
+
+import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:lottie/lottie.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pulse_flutter/core/localization/l10n.dart';
 import 'package:pulse_flutter/core/modal/app_modal.dart';
 import 'package:pulse_flutter/core/motion/m3_motion.dart';
 import 'package:pulse_flutter/core/motion/m3_spring_constants.dart';
-import 'package:pulse_flutter/core/platform/client_capabilities.dart';
+import 'package:pulse_flutter/core/theme/app_symbols.dart';
 import 'package:pulse_flutter/core/theme/app_typography.dart';
 import 'package:pulse_flutter/core/theme/expressive_tokens.dart';
 import 'package:pulse_flutter/core/utils/app_time.dart';
@@ -20,7 +20,20 @@ import 'package:pulse_flutter/providers/session_provider.dart';
 import 'package:pulse_flutter/providers/ui_settings_provider.dart';
 import 'package:pulse_flutter/widgets/about/morphing_brand_mark.dart';
 import 'package:pulse_flutter/widgets/m3_organic_background.dart';
-import 'package:pulse_flutter/widgets/motion/m3_entrance.dart';
+
+class _AtmospherePreset {
+  const _AtmospherePreset(this.id, this.seed);
+
+  final String id;
+  final Color seed;
+}
+
+const List<_AtmospherePreset> _kAtmospherePresets = <_AtmospherePreset>[
+  _AtmospherePreset('forest', Color(0xFF006B4C)),
+  _AtmospherePreset('sea', Color(0xFF036496)),
+  _AtmospherePreset('dawn', Color(0xFFA93B1A)),
+  _AtmospherePreset('slate', Color(0xFF475550)),
+];
 
 class OnboardingScreen extends ConsumerStatefulWidget {
   const OnboardingScreen({super.key});
@@ -29,12 +42,19 @@ class OnboardingScreen extends ConsumerStatefulWidget {
   ConsumerState<OnboardingScreen> createState() => _OnboardingScreenState();
 }
 
-class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
+class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
+    with SingleTickerProviderStateMixin {
+  static const int _totalSlides = 4;
+
   final GlobalKey _stagePageKey = GlobalKey();
   late final PageController _pageController;
-  int _index = 0;
+  late final AnimationController _energyController;
 
-  // Language & TimeZone state
+  int _index = 0;
+  bool _isPlayingWave = false;
+  bool _privacyProtected = false;
+  bool _spoilerHidden = false;
+
   String? _selectedLanguageCode;
   AppTimeZoneMode _timeZoneMode = AppTimeZoneMode.auto;
   String _selectedTimeZoneId = 'Europe/Moscow';
@@ -44,12 +64,15 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   DateTime _now = DateTime.now();
   Timer? _clockTimer;
 
-  static const int _totalSlides = 4;
-
   @override
   void initState() {
     super.initState();
     _pageController = PageController();
+    _energyController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 900),
+      value: 1.0,
+    );
 
     final UiSettingsState settings = ref.read(uiSettingsProvider);
     _selectedLanguageCode = settings.localeCode;
@@ -61,11 +84,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     _deviceOffsetLabel =
         '${offset.isNegative ? '-' : '+'}${offset.inHours.abs().toString().padLeft(2, '0')}:${(offset.inMinutes.abs() % 60).toString().padLeft(2, '0')}';
 
-    if (settings.timeZoneId != null) {
-      _selectedTimeZoneId = settings.timeZoneId!;
-    } else {
-      _selectedTimeZoneId = _findClosestZone(deviceNow.timeZoneOffset);
-    }
+    _selectedTimeZoneId =
+        settings.timeZoneId ?? _findClosestZone(deviceNow.timeZoneOffset);
   }
 
   String _findClosestZone(Duration deviceOffset) {
@@ -75,6 +95,11 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       }
     }
     return 'Europe/Moscow';
+  }
+
+  void _pulseShader() {
+    if (context.reduceMotion) return;
+    _energyController.forward(from: 0.0);
   }
 
   void _startClockTimerIfNeeded() {
@@ -94,8 +119,19 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   @override
   void dispose() {
     _clockTimer?.cancel();
+    _energyController.dispose();
     _pageController.dispose();
     super.dispose();
+  }
+
+  String _atmosphereLabel(BuildContext context, String id) {
+    final l10n = context.l10n;
+    return switch (id) {
+      'forest' => l10n.onboardingAtmoForest,
+      'sea' => l10n.onboardingAtmoSea,
+      'dawn' => l10n.onboardingAtmoDawn,
+      _ => l10n.onboardingAtmoSlate,
+    };
   }
 
   Future<void> _handleGetStarted() async {
@@ -110,48 +146,28 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     }
   }
 
-  void _handleSkip() {
+  void _goToPage(int target) {
     HapticService.selection();
-    if (_index < 3) {
-      if (context.reduceMotion) {
-        _pageController.jumpToPage(3);
-        return;
-      }
-      _pageController.animateToPage(
-        3,
-        duration: M3Durations.medium4,
-        curve: M3SpringCurves.spatialDefault,
-      );
-    } else {
-      _handleGetStarted();
+    if (context.reduceMotion || !_pageController.hasClients) {
+      _pageController.jumpToPage(target);
+      return;
     }
+    _pageController.animateToPage(
+      target,
+      duration: M3Durations.medium3,
+      curve: M3SpringCurves.spatialDefault,
+    );
   }
 
+  void _handleSkip() => _goToPage(_totalSlides - 1);
+
   void _handleBack() {
-    HapticService.selection();
-    if (_index > 0) {
-      if (context.reduceMotion) {
-        _pageController.jumpToPage(_index - 1);
-        return;
-      }
-      _pageController.previousPage(
-        duration: M3Durations.medium3,
-        curve: M3SpringCurves.spatialDefault,
-      );
-    }
+    if (_index > 0) _goToPage(_index - 1);
   }
 
   void _handleNext() {
-    HapticService.selection();
-    if (_index < 3) {
-      if (context.reduceMotion) {
-        _pageController.jumpToPage(_index + 1);
-        return;
-      }
-      _pageController.nextPage(
-        duration: M3Durations.medium3,
-        curve: M3SpringCurves.spatialDefault,
-      );
+    if (_index < _totalSlides - 1) {
+      _goToPage(_index + 1);
     } else {
       _handleGetStarted();
     }
@@ -159,553 +175,835 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final bool isWeb = ref.watch(clientCapabilitiesProvider).isWeb;
     final ColorScheme scheme = Theme.of(context).colorScheme;
     final TextTheme textTheme = Theme.of(context).textTheme;
-    final double bottomInset = MediaQuery.paddingOf(context).bottom;
     final bool reduceMotion = context.reduceMotion;
+    final Color currentSeed = ref.watch(
+      uiSettingsProvider.select((UiSettingsState s) => s.seedColor),
+    );
+    final ThemeMode currentThemeMode = ref.watch(
+      uiSettingsProvider.select((UiSettingsState s) => s.themeMode),
+    );
 
-    return M3OrganicBackground(
-      contentMaxWidth: isWeb ? 1040 : 520,
-      showBackButton: false,
-      showThemeToggle: true,
+    return AnimatedBuilder(
+      animation: _energyController,
+      builder: (BuildContext context, Widget? child) {
+        final double energy = reduceMotion
+            ? 0.0
+            : (1.0 - _energyController.value) * 0.72;
+        return M3OrganicBackground(
+          useLiveCanvas: true,
+          fullBleedContent: true,
+          showBackButton: false,
+          showThemeToggle: false,
+          canvasEnergy: energy,
+          child: child!,
+        );
+      },
       child: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              maxWidth: isWeb ? 1040 : 480,
-              maxHeight: isWeb ? 820 : double.infinity,
-            ),
-            child: LayoutBuilder(
-              builder: (BuildContext context, BoxConstraints constraints) {
-                final bool bounded = constraints.hasBoundedHeight;
-                final bool isWide =
-                    isWeb &&
-                    bounded &&
-                    constraints.maxWidth >= 840 &&
-                    constraints.maxHeight >= 520;
-
-                final Widget brandHeader = _buildBrandHeader(
+        child: LayoutBuilder(
+          builder: (BuildContext context, BoxConstraints constraints) {
+            final bool isWide = constraints.maxWidth >= 720;
+            return Column(
+              children: <Widget>[
+                _buildTopBar(
+                  context: context,
                   scheme: scheme,
-                  large: isWide,
-                );
-
-                final Widget stageCard = Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
-                  child: DecoratedBox(
-                    decoration: ShapeDecoration(
-                      color: scheme.surfaceContainerLow,
-                      shape: RoundedSuperellipseBorder(
-                        borderRadius: BorderRadius.circular(32),
-                        side: BorderSide(
-                          color: scheme.outlineVariant.withValues(alpha: 0.32),
-                          width: 1,
+                  currentSeed: currentSeed,
+                  isWide: isWide,
+                ),
+                Expanded(
+                  child: PageView.builder(
+                    key: _stagePageKey,
+                    controller: _pageController,
+                    onPageChanged: (int index) {
+                      if (ref.read(uiSettingsProvider).haptics) {
+                        HapticService.tap();
+                      }
+                      setState(() {
+                        _index = index;
+                        if (index != 1) _isPlayingWave = false;
+                      });
+                      _startClockTimerIfNeeded();
+                    },
+                    itemCount: _totalSlides,
+                    itemBuilder: (BuildContext context, int index) {
+                      return Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 720),
+                          child: switch (index) {
+                            0 => _buildWelcomeSlide(
+                              context,
+                              scheme,
+                              textTheme,
+                              isWide,
+                            ),
+                            1 => _buildCallsSlide(
+                              context,
+                              scheme,
+                              textTheme,
+                              isWide,
+                            ),
+                            2 => _buildPrivacySlide(
+                              context,
+                              scheme,
+                              textTheme,
+                              isWide,
+                            ),
+                            _ => _buildRegionSlide(
+                              context,
+                              scheme,
+                              textTheme,
+                              currentThemeMode,
+                              isWide,
+                            ),
+                          },
                         ),
-                      ),
-                    ),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(32),
-                      child: PageView.builder(
-                        key: _stagePageKey,
-                        controller: _pageController,
-                        onPageChanged: (int index) {
-                          if (ref.read(uiSettingsProvider).haptics) {
-                            HapticService.tap();
-                          }
-                          setState(() => _index = index);
-                          _startClockTimerIfNeeded();
-                        },
-                        itemCount: _totalSlides,
-                        itemBuilder: (BuildContext context, int index) {
-                          return _AnimatedSlideTransition(
-                            pageController: _pageController,
-                            pageIndex: index,
-                            child: index == 3
-                                ? _buildRegionAndLanguageSlide(
-                                    scheme,
-                                    textTheme,
-                                  )
-                                : _buildFeatureLottieSlide(
-                                    index,
-                                    scheme,
-                                    textTheme,
-                                  ),
-                          );
-                        },
-                      ),
-                    ),
-                  ),
-                );
-
-                final Widget indicatorRow = _ScrollDrivenPillIndicator(
-                  pageController: _pageController,
-                  currentIndex: _index,
-                  count: _totalSlides,
-                  scheme: scheme,
-                  onSelect: (int dotIndex) {
-                    HapticService.selection();
-                    if (reduceMotion) {
-                      _pageController.jumpToPage(dotIndex);
-                    } else {
-                      _pageController.animateToPage(
-                        dotIndex,
-                        duration: M3Durations.medium2,
-                        curve: M3SpringCurves.spatialDefault,
                       );
-                    }
-                  },
-                );
-
-                final Widget bottomActionGroup = Padding(
-                  padding: EdgeInsets.only(
-                    left: 20,
-                    right: 20,
-                    bottom: bottomInset > 0 ? bottomInset + 8 : 20,
+                    },
                   ),
-                  child: _buildExpressiveButtonGroup(
-                    scheme: scheme,
-                    textTheme: textTheme,
-                    reduceMotion: reduceMotion,
-                  ),
-                );
-
-                if (isWide) {
-                  return Padding(
-                    padding: const EdgeInsets.all(32),
-                    child: Row(
-                      children: [
-                        Expanded(flex: 4, child: brandHeader),
-                        const SizedBox(width: 24),
-                        Expanded(
-                          flex: 6,
-                          child: Column(
-                            children: [
-                              Expanded(child: stageCard),
-                              const SizedBox(height: 16),
-                              indicatorRow,
-                              const SizedBox(height: 12),
-                              bottomActionGroup,
-                            ],
-                          ),
-                        ),
-                      ],
+                ),
+                Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 720),
+                    child: _buildFooter(
+                      context: context,
+                      scheme: scheme,
+                      textTheme: textTheme,
+                      reduceMotion: reduceMotion,
                     ),
-                  );
-                }
-
-                if (bounded) {
-                  return Column(
-                    children: [
-                      const SizedBox(height: 12),
-                      brandHeader,
-                      const SizedBox(height: 20),
-                      Expanded(child: stageCard),
-                      const SizedBox(height: 12),
-                      indicatorRow,
-                      const SizedBox(height: 8),
-                      bottomActionGroup,
-                    ],
-                  );
-                }
-
-                return Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const SizedBox(height: 16),
-                    brandHeader,
-                    const SizedBox(height: 20),
-                    SizedBox(height: 430, child: stageCard),
-                    const SizedBox(height: 12),
-                    indicatorRow,
-                    const SizedBox(height: 8),
-                    bottomActionGroup,
-                  ],
-                );
-              },
-            ),
-          ),
+                  ),
+                ),
+              ],
+            );
+          },
         ),
       ),
     );
   }
 
-  Widget _buildBrandHeader({
+  Widget _buildTopBar({
+    required BuildContext context,
     required ColorScheme scheme,
-    required bool large,
+    required Color currentSeed,
+    required bool isWide,
   }) {
-    if (large) {
-      return Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Hero(
-            tag: 'app_brand_logo',
-            child: const MorphingBrandMark(size: 84),
-          ).entrance(scaleFrom: 0.85),
-          const SizedBox(height: 18),
-          Text(
-            context.l10n.appName,
-            style: TextStyle(
-              fontFamily: AppFonts.headline,
-              fontSize: 32,
-              fontWeight: FontWeight.w800,
-              letterSpacing: -0.7,
-              color: scheme.onSurface,
-            ),
-          ).entrance(delay: const Duration(milliseconds: 90)),
-          const SizedBox(height: 8),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Text(
-              context.l10n.loginSlogan,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontFamily: AppFonts.body,
-                fontSize: 15,
-                color: scheme.onSurfaceVariant,
-                height: 1.4,
-              ),
-            ).entrance(delay: const Duration(milliseconds: 140)),
-          ),
-        ],
-      );
-    }
-
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Hero(
-          tag: 'app_brand_logo',
-          child: const MorphingBrandMark(size: 64),
-        ).entrance(scaleFrom: 0.85),
-        const SizedBox(height: 10),
-        Text(
-          context.l10n.appName,
-          style: TextStyle(
-            fontFamily: AppFonts.headline,
-            fontSize: 24,
-            fontWeight: FontWeight.w800,
-            letterSpacing: -0.5,
-            color: scheme.onSurface,
-          ),
-        ).entrance(delay: const Duration(milliseconds: 90)),
-      ],
+    final bool isDark = scheme.brightness == Brightness.dark;
+    final Widget wordmark = Text(
+      context.l10n.appName,
+      style: TextStyle(
+        fontFamily: AppFonts.headline,
+        fontSize: 20,
+        fontWeight: FontWeight.w800,
+        letterSpacing: -0.4,
+        color: scheme.onSurface,
+      ),
     );
-  }
 
-  Widget _buildExpressiveButtonGroup({
-    required ColorScheme scheme,
-    required TextTheme textTheme,
-    required bool reduceMotion,
-  }) {
-    final bool isLast = _index == 3;
-
-    return Row(
-      children: [
-        if (!isLast) ...[
-          Flexible(
-            fit: FlexFit.loose,
-            child: _MorphingActionButton(
-              label: context.l10n.commonSkip,
-              onTap: _handleSkip,
-              backgroundColor: scheme.surfaceContainerHigh,
-              foregroundColor: scheme.onSurfaceVariant,
-              isPrimary: false,
-              reduceMotion: reduceMotion,
+    final Widget switcher = SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Container(
+        padding: const EdgeInsets.all(4),
+        decoration: ShapeDecoration(
+          color: scheme.surfaceContainerHigh.withValues(
+            alpha: isDark ? 0.56 : 0.72,
+          ),
+          shape: RoundedSuperellipseBorder(
+            borderRadius: BorderRadius.circular(14),
+            side: BorderSide(
+              color: scheme.outlineVariant.withValues(alpha: 0.35),
             ),
-          ),
-          const SizedBox(width: 10),
-        ] else ...[
-          _MorphingIconActionButton(
-            icon: Icons.arrow_back_rounded,
-            tooltip: context.l10n.commonBack,
-            onTap: _handleBack,
-            backgroundColor: scheme.surfaceContainerHigh,
-            foregroundColor: scheme.onSurface,
-            reduceMotion: reduceMotion,
-          ),
-          const SizedBox(width: 10),
-        ],
-        Expanded(
-          child: _MorphingActionButton(
-            label: isLast
-                ? context.l10n.setupStartMessaging
-                : context.l10n.commonContinue,
-            trailingIcon: Icons.arrow_forward_rounded,
-            onTap: _handleNext,
-            backgroundColor: scheme.primary,
-            foregroundColor: scheme.onPrimary,
-            isPrimary: true,
-            reduceMotion: reduceMotion,
           ),
         ),
-      ],
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: _kAtmospherePresets.map((_AtmospherePreset preset) {
+            final bool selected =
+                currentSeed.toARGB32() == preset.seed.toARGB32();
+            return Material(
+              color: selected ? scheme.primary : Colors.transparent,
+              shape: RoundedSuperellipseBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(10),
+                onTap: () {
+                  HapticService.selection();
+                  final notifier = ref.read(uiSettingsProvider.notifier);
+                  notifier.setUseSystemDynamic(false);
+                  notifier.setSeedColor(preset.seed);
+                  _pulseShader();
+                },
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
+                  child: Text(
+                    _atmosphereLabel(context, preset.id),
+                    style: TextStyle(
+                      fontFamily: AppFonts.ui,
+                      fontSize: 13,
+                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                      color: selected
+                          ? scheme.onPrimary
+                          : scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+              ),
+            );
+          }).toList(growable: false),
+        ),
+      ),
+    );
+
+    return Padding(
+      padding: EdgeInsets.symmetric(
+        horizontal: isWide ? 32 : 20,
+        vertical: 12,
+      ),
+      child: isWide
+          ? Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: <Widget>[wordmark, switcher],
+            )
+          : Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 12,
+              runSpacing: 8,
+              children: <Widget>[wordmark, switcher],
+            ),
     );
   }
 
-  Widget _buildFeatureLottieSlide(
-    int index,
+  Widget _buildWelcomeSlide(
+    BuildContext context,
     ColorScheme scheme,
     TextTheme textTheme,
+    bool isWide,
   ) {
-    late final String title;
-    late final String description;
-    late final Shapes pedestalShape;
-    late final Widget illustration;
-
-    switch (index) {
-      case 0:
-        title = context.l10n.onboardingSlide1Title;
-        description = context.l10n.onboardingSlide1Desc;
-        pedestalShape = Shapes.c9_sided_cookie;
-        illustration = Lottie.asset(
-          'assets/lottie/onboarding_calls.json',
-          width: 140,
-          height: 140,
-          fit: BoxFit.contain,
-          repeat: true,
-          animate: !context.reduceMotion,
-          delegates: LottieDelegates(
-            values: <ValueDelegate<dynamic>>[
-              ValueDelegate.color(
-                const <String>['Background Circle', '**'],
-                value: scheme.primary,
-              ),
-              ValueDelegate.color(
-                const <String>['Call Icon', '**'],
-                value: scheme.onPrimary,
-              ),
-              ValueDelegate.strokeColor(
-                const <String>['**'],
-                value: scheme.primary,
-              ),
-            ],
+    return SingleChildScrollView(
+      padding: EdgeInsets.symmetric(horizontal: isWide ? 32 : 24, vertical: 24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          MorphingBrandMark(
+            size: isWide ? 104 : 96,
+            onEasterEgg: _pulseShader,
           ),
-          frameRate: FrameRate.max,
-          errorBuilder: (context, error, stackTrace) => Icon(
-            Icons.call_rounded,
-            size: 52,
-            color: scheme.primary,
+          const SizedBox(height: 28),
+          Text(
+            context.l10n.onboardingWelcomeTitle,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontFamily: AppFonts.headline,
+              fontSize: isWide ? 48 : 36,
+              height: 1,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -1,
+              color: scheme.onSurface,
+            ),
           ),
-        );
-        break;
-      case 1:
-        title = context.l10n.onboardingSlide2Title;
-        description = context.l10n.onboardingSlide2Desc;
-        pedestalShape = Shapes.l4_leaf_clover;
-        illustration = _AnimatedChatEmblem(scheme: scheme);
-        break;
-      case 2:
-      default:
-        title = context.l10n.onboardingSlide3Title;
-        description = context.l10n.onboardingSlide3Desc;
-        pedestalShape = Shapes.sunny;
-        illustration = _AnimatedRhythmEmblem(scheme: scheme);
-        break;
-    }
-
-    return Center(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            RepaintBoundary(
-              child: M3Container(
-                pedestalShape,
-                width: 180,
-                height: 180,
-                color: scheme.primaryContainer.withValues(alpha: 0.48),
-                child: Center(child: illustration),
+          const SizedBox(height: 14),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 460),
+            child: Text(
+              context.l10n.onboardingWelcomeDesc,
+              textAlign: TextAlign.center,
+              style: textTheme.bodyLarge?.copyWith(
+                color: scheme.onSurfaceVariant,
+                height: 1.45,
               ),
             ),
-            const SizedBox(height: 28),
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 320),
-              child: Text(
-                title,
-                textAlign: TextAlign.center,
-                style: TextStyle(
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCallsSlide(
+    BuildContext context,
+    ColorScheme scheme,
+    TextTheme textTheme,
+    bool isWide,
+  ) {
+    final bool isDark = scheme.brightness == Brightness.dark;
+    return SingleChildScrollView(
+      padding: EdgeInsets.symmetric(horizontal: isWide ? 32 : 24, vertical: 20),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Text(
+            context.l10n.onboardingSlide1Title,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontFamily: AppFonts.headline,
+              fontSize: isWide ? 38 : 30,
+              height: 1.05,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -0.6,
+              color: scheme.onSurface,
+            ),
+          ),
+          const SizedBox(height: 10),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 460),
+            child: Text(
+              context.l10n.onboardingSlide1Desc,
+              textAlign: TextAlign.center,
+              style: textTheme.bodyMedium?.copyWith(
+                color: scheme.onSurfaceVariant,
+                height: 1.45,
+              ),
+            ),
+          ),
+          const SizedBox(height: 28),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 420),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: DecoratedBox(
+                    decoration: ShapeDecoration(
+                      color: scheme.surfaceContainerHigh.withValues(
+                        alpha: isDark ? 0.72 : 0.86,
+                      ),
+                      shape: const RoundedSuperellipseBorder(
+                        borderRadius: BorderRadius.only(
+                          topLeft: Radius.circular(20),
+                          topRight: Radius.circular(20),
+                          bottomRight: Radius.circular(20),
+                          bottomLeft: Radius.circular(6),
+                        ),
+                      ),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 12,
+                      ),
+                      child: Text(
+                        context.l10n.onboardingVoiceSampleIn,
+                        style: textTheme.bodyMedium?.copyWith(
+                          color: scheme.onSurface,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: DecoratedBox(
+                    decoration: ShapeDecoration(
+                      color: scheme.primary,
+                      shape: const RoundedSuperellipseBorder(
+                        borderRadius: BorderRadius.only(
+                          topLeft: Radius.circular(20),
+                          topRight: Radius.circular(20),
+                          bottomLeft: Radius.circular(20),
+                          bottomRight: Radius.circular(6),
+                        ),
+                      ),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 12,
+                      ),
+                      child: Text(
+                        context.l10n.onboardingVoiceSampleOut,
+                        style: textTheme.bodyMedium?.copyWith(
+                          color: scheme.onPrimary,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 22),
+                _AcousticWaveBar(
+                  playing: _isPlayingWave,
+                  color: scheme.primary,
+                  inactiveColor: scheme.outlineVariant,
+                ),
+                const SizedBox(height: 16),
+                Center(
+                  child: FilledButton.tonalIcon(
+                    onPressed: () {
+                      HapticService.selection();
+                      setState(() => _isPlayingWave = !_isPlayingWave);
+                      _pulseShader();
+                    },
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size(48, 44),
+                      shape: RoundedSuperellipseBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    icon: Icon(
+                      _isPlayingWave ? AppSymbols.pause : AppSymbols.playArrow,
+                      size: 20,
+                    ),
+                    label: Text(
+                      _isPlayingWave
+                          ? context.l10n.onboardingVoiceStop
+                          : context.l10n.onboardingVoicePreview,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPrivacySlide(
+    BuildContext context,
+    ColorScheme scheme,
+    TextTheme textTheme,
+    bool isWide,
+  ) {
+    final bool isDark = scheme.brightness == Brightness.dark;
+    return SingleChildScrollView(
+      padding: EdgeInsets.symmetric(horizontal: isWide ? 32 : 24, vertical: 20),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Text(
+            context.l10n.onboardingPrivacyTitle,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontFamily: AppFonts.headline,
+              fontSize: isWide ? 38 : 30,
+              height: 1.05,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -0.6,
+              color: scheme.onSurface,
+            ),
+          ),
+          const SizedBox(height: 10),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 460),
+            child: Text(
+              context.l10n.onboardingPrivacyDesc,
+              textAlign: TextAlign.center,
+              style: textTheme.bodyMedium?.copyWith(
+                color: scheme.onSurfaceVariant,
+                height: 1.45,
+              ),
+            ),
+          ),
+          const SizedBox(height: 24),
+          // One single cohesive Protection Card over the live canvas.
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 420),
+            child: Material(
+              color: scheme.surfaceContainerHigh.withValues(
+                alpha: isDark ? 0.72 : 0.86,
+              ),
+              shape: RoundedSuperellipseBorder(
+                borderRadius: BorderRadius.circular(AppShape.card),
+                side: BorderSide(
+                  color: _privacyProtected
+                      ? scheme.primary.withValues(alpha: 0.45)
+                      : scheme.outlineVariant.withValues(alpha: 0.35),
+                ),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    // Top bar: lock icon, fingerprint, M3E switch.
+                    Row(
+                      children: <Widget>[
+                        Icon(
+                          AppSymbols.lock,
+                          size: 20,
+                          color: _privacyProtected
+                              ? scheme.primary
+                              : scheme.onSurfaceVariant,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            '4F9A · 8C2E · 1B7D · 90E3',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTypography.tabular(
+                              textTheme.labelMedium?.copyWith(
+                                    color: scheme.onSurfaceVariant,
+                                    letterSpacing: 0.4,
+                                  ) ??
+                                  const TextStyle(fontSize: 12),
+                            ),
+                          ),
+                        ),
+                        Semantics(
+                          label: context.l10n.onboardingPrivacySwitchLabel,
+                          child: Switch(
+                            key: const ValueKey('onboarding-privacy-switch'),
+                            value: _privacyProtected,
+                            onChanged: (bool value) {
+                              HapticService.selection();
+                              setState(() {
+                                _privacyProtected = value;
+                                if (!value) _spoilerHidden = false;
+                              });
+                              _pulseShader();
+                            },
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    // Interactive E2EE message + attachment preview.
+                    Semantics(
+                      button: true,
+                      label: context.l10n.onboardingPrivacyTapHint,
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(14),
+                        onTap: () {
+                          HapticService.selection();
+                          setState(() => _spoilerHidden = !_spoilerHidden);
+                          _pulseShader();
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.all(14),
+                          decoration: ShapeDecoration(
+                            color: scheme.surface.withValues(
+                              alpha: isDark ? 0.56 : 0.76,
+                            ),
+                            shape: RoundedSuperellipseBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                          ),
+                          child: Stack(
+                            children: <Widget>[
+                              AnimatedOpacity(
+                                opacity: _spoilerHidden ? 0.08 : 1.0,
+                                duration: context.reduceMotion
+                                    ? Duration.zero
+                                    : M3Durations.effectsDefault,
+                                curve: M3SpringCurves.effectsDefault,
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: <Widget>[
+                                    Text(
+                                      context.l10n.onboardingPrivacySampleMsg,
+                                      style: textTheme.bodyMedium?.copyWith(
+                                        color: scheme.onSurface,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 8),
+                                    Row(
+                                      children: <Widget>[
+                                        Icon(
+                                          AppSymbols.photoLibrary,
+                                          size: 16,
+                                          color: scheme.onSurfaceVariant,
+                                        ),
+                                        const SizedBox(width: 6),
+                                        Expanded(
+                                          child: Text(
+                                            context
+                                                .l10n
+                                                .onboardingPrivacySampleFile,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: textTheme.bodySmall
+                                                ?.copyWith(
+                                                  color:
+                                                      scheme.onSurfaceVariant,
+                                                ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              if (_spoilerHidden)
+                                Positioned.fill(
+                                  child: _SpoilerParticleVeil(
+                                    color: scheme.primary,
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    // Live metadata status footer.
+                    AnimatedSwitcher(
+                      duration: context.reduceMotion
+                          ? Duration.zero
+                          : M3Durations.effectsDefault,
+                      switchInCurve: M3SpringCurves.effectsDefault,
+                      switchOutCurve: M3SpringCurves.effectsFast,
+                      child: _privacyProtected
+                          ? Row(
+                              key: const ValueKey('privacy-clean'),
+                              children: <Widget>[
+                                Icon(
+                                  AppSymbols.shield,
+                                  size: 18,
+                                  color: scheme.primary,
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    context.l10n.onboardingPrivacyMetaClean,
+                                    style: textTheme.bodySmall?.copyWith(
+                                      color: scheme.primary,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            )
+                          : Row(
+                              key: const ValueKey('privacy-raw'),
+                              children: <Widget>[
+                                Icon(
+                                  AppSymbols.locationOn,
+                                  size: 18,
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    context.l10n.onboardingPrivacyMetaRaw,
+                                    style: textTheme.bodySmall?.copyWith(
+                                      color: scheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            context.l10n.onboardingPrivacyTapHint,
+            textAlign: TextAlign.center,
+            style: textTheme.bodySmall?.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildRegionSlide(
+    BuildContext context,
+    ColorScheme scheme,
+    TextTheme textTheme,
+    ThemeMode currentThemeMode,
+    bool isWide,
+  ) {
+    final bool isDark = scheme.brightness == Brightness.dark;
+    final List<({String? code, String name})> langOptions =
+        <({String? code, String name})>[
+          (code: null, name: context.l10n.commonSystem),
+          (code: 'ru', name: 'Русский'),
+          (code: 'en', name: 'English'),
+        ];
+
+    final List<({ThemeMode mode, String label})> themeOptions =
+        <({ThemeMode mode, String label})>[
+          (mode: ThemeMode.system, label: context.l10n.themeModeSystem),
+          (mode: ThemeMode.dark, label: context.l10n.themeModeDark),
+          (mode: ThemeMode.light, label: context.l10n.themeModeLight),
+        ];
+
+    return SingleChildScrollView(
+      padding: EdgeInsets.symmetric(horizontal: isWide ? 32 : 24, vertical: 16),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              formatFullDateTime(_now),
+              style: AppTypography.tabular(
+                TextStyle(
                   fontFamily: AppFonts.headline,
-                  fontSize: 26,
-                  height: 1.15,
+                  fontSize: isWide ? 36 : 28,
                   fontWeight: FontWeight.w800,
                   letterSpacing: -0.6,
                   color: scheme.onSurface,
                 ),
               ),
             ),
-            const SizedBox(height: 12),
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 310),
-              child: Text(
-                description,
-                textAlign: TextAlign.center,
-                style: textTheme.bodyLarge?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                  height: 1.45,
-                  fontSize: 15,
-                ),
-              ),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            context.l10n.setupLanguageTitle,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontFamily: AppFonts.headline,
+              fontSize: isWide ? 30 : 24,
+              height: 1.1,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -0.5,
+              color: scheme.onSurface,
             ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildRegionAndLanguageSlide(ColorScheme scheme, TextTheme textTheme) {
-    final List<({String? code, String name})> langOptions = [
-      (code: null, name: context.l10n.auditSystemLanguage),
-      (code: 'en', name: context.l10n.languageEnglish),
-      (code: 'ru', name: context.l10n.languageRussian),
-    ];
-
-    return Center(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            RepaintBoundary(
-              child: M3Container(
-                Shapes.c9_sided_cookie,
-                width: 68,
-                height: 68,
-                color: scheme.primaryContainer.withValues(alpha: 0.55),
-                child: Center(
-                  child: Container(
-                    width: 42,
-                    height: 42,
-                    decoration: BoxDecoration(
-                      color: scheme.primary,
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(
-                      Icons.translate_rounded,
-                      size: 22,
-                      color: scheme.onPrimary,
-                    ),
+          ),
+          const SizedBox(height: 18),
+          // Language connected button group (14dp outer / 10dp inner).
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 460),
+            child: Container(
+              key: const ValueKey('onboarding-language'),
+              padding: const EdgeInsets.all(4),
+              decoration: ShapeDecoration(
+                color: scheme.surfaceContainerHigh.withValues(
+                  alpha: isDark ? 0.64 : 0.78,
+                ),
+                shape: RoundedSuperellipseBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  side: BorderSide(
+                    color: scheme.outlineVariant.withValues(alpha: 0.35),
                   ),
                 ),
               ),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              context.l10n.setupLanguageTitle,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontFamily: AppFonts.headline,
-                fontSize: 24,
-                height: 1.15,
-                fontWeight: FontWeight.w800,
-                letterSpacing: -0.5,
-                color: scheme.onSurface,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              context.l10n.setupTimezoneUseDevice,
-              textAlign: TextAlign.center,
-              style: textTheme.bodySmall?.copyWith(
-                color: scheme.onSurfaceVariant,
-              ),
-            ),
-            const SizedBox(height: 18),
-
-            // Official M3 Expressive Connected Button Group (24dp outer / 6dp inner, morphs to full pill when selected)
-            Row(
-              key: const ValueKey('onboarding-language'),
-              children: List.generate(langOptions.length, (int i) {
-                final ({String? code, String name}) lang = langOptions[i];
-                final bool selected = _selectedLanguageCode == lang.code;
-                final bool isFirst = i == 0;
-                final bool isLast = i == langOptions.length - 1;
-
-                final BorderRadius unselectedRadius = BorderRadius.horizontal(
-                  left: Radius.circular(isFirst ? 24 : 6),
-                  right: Radius.circular(isLast ? 24 : 6),
-                );
-                final BorderRadius radius = selected
-                    ? BorderRadius.circular(24)
-                    : unselectedRadius;
-
-                return Expanded(
-                  flex: selected ? 12 : 10,
-                  child: Padding(
-                    padding: EdgeInsets.only(
-                      left: isFirst ? 0 : 2,
-                      right: isLast ? 0 : 2,
-                    ),
-                    child: AnimatedContainer(
-                      duration: context.reduceMotion
-                          ? Duration.zero
-                          : M3Durations.short4,
-                      curve: M3SpringCurves.spatialFast,
-                      height: 48,
-                      decoration: ShapeDecoration(
-                        color: selected
-                            ? scheme.primary
-                            : scheme.surfaceContainerHigh,
-                        shape: RoundedSuperellipseBorder(borderRadius: radius),
+              child: Row(
+                children: langOptions.map((lang) {
+                  final bool selected = _selectedLanguageCode == lang.code;
+                  return Expanded(
+                    child: Material(
+                      color: selected ? scheme.primary : Colors.transparent,
+                      shape: RoundedSuperellipseBorder(
+                        borderRadius: BorderRadius.circular(10),
                       ),
-                      child: Material(
-                        color: Colors.transparent,
-                        child: InkWell(
-                          borderRadius: radius,
-                          onTap: () {
-                            HapticService.selection();
-                            setState(() => _selectedLanguageCode = lang.code);
-                            ref
-                                .read(uiSettingsProvider.notifier)
-                                .setLocaleCode(lang.code);
-                          },
-                          child: Center(
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                              ),
-                              child: Text(
-                                lang.name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                textAlign: TextAlign.center,
-                                style: textTheme.labelLarge?.copyWith(
-                                  fontWeight: selected
-                                      ? FontWeight.w700
-                                      : FontWeight.w600,
-                                  color: selected
-                                      ? scheme.onPrimary
-                                      : scheme.onSurface,
-                                ),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(10),
+                        onTap: () {
+                          HapticService.selection();
+                          setState(() => _selectedLanguageCode = lang.code);
+                          ref
+                              .read(uiSettingsProvider.notifier)
+                              .setLocaleCode(lang.code);
+                        },
+                        child: Container(
+                          height: 44,
+                          alignment: Alignment.center,
+                          padding: const EdgeInsets.symmetric(horizontal: 6),
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              lang.name,
+                              maxLines: 1,
+                              style: textTheme.labelLarge?.copyWith(
+                                fontWeight: selected
+                                    ? FontWeight.w700
+                                    : FontWeight.w600,
+                                color: selected
+                                    ? scheme.onPrimary
+                                    : scheme.onSurface,
                               ),
                             ),
                           ),
                         ),
                       ),
                     ),
-                  ),
-                );
-              }),
+                  );
+                }).toList(growable: false),
+              ),
             ),
-            const SizedBox(height: 16),
-
-            // Official M3E Contained Asymmetric List (20dp outer / 4dp inner, 2dp gap)
-            Column(
+          ),
+          const SizedBox(height: 12),
+          // Theme connected button group.
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 460),
+            child: Container(
+              padding: const EdgeInsets.all(4),
+              decoration: ShapeDecoration(
+                color: scheme.surfaceContainerHigh.withValues(
+                  alpha: isDark ? 0.64 : 0.78,
+                ),
+                shape: RoundedSuperellipseBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  side: BorderSide(
+                    color: scheme.outlineVariant.withValues(alpha: 0.35),
+                  ),
+                ),
+              ),
+              child: Row(
+                children: themeOptions.map((item) {
+                  final bool selected = currentThemeMode == item.mode;
+                  return Expanded(
+                    child: Material(
+                      color: selected ? scheme.primary : Colors.transparent,
+                      shape: RoundedSuperellipseBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(10),
+                        onTap: () {
+                          HapticService.selection();
+                          ref
+                              .read(uiSettingsProvider.notifier)
+                              .setThemeMode(item.mode);
+                        },
+                        child: Container(
+                          height: 42,
+                          alignment: Alignment.center,
+                          padding: const EdgeInsets.symmetric(horizontal: 6),
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              item.label,
+                              maxLines: 1,
+                              style: textTheme.labelLarge?.copyWith(
+                                fontWeight: selected
+                                    ? FontWeight.w700
+                                    : FontWeight.w600,
+                                color: selected
+                                    ? scheme.onPrimary
+                                    : scheme.onSurface,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                }).toList(growable: false),
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          // Asymmetric M3E TimeZone selector.
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 460),
+            child: Column(
               mainAxisSize: MainAxisSize.min,
-              children: [
+              children: <Widget>[
                 _buildAsymmetricTimeZoneTile(
                   scheme: scheme,
                   textTheme: textTheme,
                   selected: _timeZoneMode == AppTimeZoneMode.auto,
                   isTop: true,
-                  icon: Icons.schedule_rounded,
-                  iconColor: scheme.primary,
+                  icon: AppSymbols.schedule,
                   title: context.l10n.commonAutomatic,
                   subtitle: '$_deviceTzName (UTC$_deviceOffsetLabel)',
                   trailingIcon: _timeZoneMode == AppTimeZoneMode.auto
-                      ? Icons.check_circle_rounded
+                      ? AppSymbols.check
                       : null,
                   onTap: () {
                     HapticService.selection();
@@ -721,13 +1019,12 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                   textTheme: textTheme,
                   selected: _timeZoneMode == AppTimeZoneMode.manual,
                   isTop: false,
-                  icon: Icons.public_rounded,
-                  iconColor: scheme.secondary,
+                  icon: AppSymbols.language,
                   title: context.l10n.commonManual,
                   subtitle: _selectedTimeZoneId,
                   trailingIcon: _timeZoneMode == AppTimeZoneMode.manual
-                      ? Icons.check_circle_rounded
-                      : Icons.chevron_right_rounded,
+                      ? AppSymbols.check
+                      : AppSymbols.chevronRight,
                   onTap: () async {
                     HapticService.selection();
                     setState(() => _timeZoneMode = AppTimeZoneMode.manual);
@@ -739,51 +1036,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                 ),
               ],
             ),
-            const SizedBox(height: 12),
-
-            // Live Tabular Time Readout
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
-              decoration: ShapeDecoration(
-                color: scheme.surfaceContainer,
-                shape: RoundedSuperellipseBorder(
-                  borderRadius: BorderRadius.circular(14),
-                ),
-              ),
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(
-                      Icons.access_time_rounded,
-                      size: 14,
-                      color: scheme.onSurfaceVariant,
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      '${context.l10n.languageRegionCurrentTime}: ',
-                      style: textTheme.labelSmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                      ),
-                    ),
-                    Text(
-                      formatFullDateTime(_now),
-                      style: AppTypography.tabular(
-                        textTheme.labelSmall?.copyWith(
-                              fontWeight: FontWeight.w700,
-                              color: scheme.onSurface,
-                            ) ??
-                            const TextStyle(fontWeight: FontWeight.w700),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -794,80 +1048,156 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     required bool selected,
     required bool isTop,
     required IconData icon,
-    required Color iconColor,
     required String title,
     required String subtitle,
     required IconData? trailingIcon,
     required VoidCallback onTap,
   }) {
-    final BorderRadius borderRadius = BorderRadius.vertical(
-      top: Radius.circular(isTop ? 20 : 4),
-      bottom: Radius.circular(isTop ? 4 : 20),
+    final bool isDark = scheme.brightness == Brightness.dark;
+    final BorderRadius radius = BorderRadius.vertical(
+      top: Radius.circular(isTop ? 16 : 4),
+      bottom: Radius.circular(isTop ? 4 : 16),
     );
-
-    return AnimatedContainer(
-      duration: context.reduceMotion ? Duration.zero : M3Durations.short4,
-      curve: M3SpringCurves.effectsDefault,
-      decoration: ShapeDecoration(
-        color: selected ? scheme.primaryContainer : scheme.surfaceContainerHigh,
-        shape: RoundedSuperellipseBorder(borderRadius: borderRadius),
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: borderRadius,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            child: Row(
-              children: [
+    return Material(
+      color: selected
+          ? scheme.primaryContainer.withValues(alpha: isDark ? 0.72 : 0.85)
+          : scheme.surfaceContainerHigh.withValues(
+              alpha: isDark ? 0.64 : 0.78,
+            ),
+      shape: RoundedSuperellipseBorder(borderRadius: radius),
+      child: InkWell(
+        borderRadius: radius,
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          child: Row(
+            children: <Widget>[
+              Icon(
+                icon,
+                size: 20,
+                color: selected
+                    ? scheme.onPrimaryContainer
+                    : scheme.onSurfaceVariant,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      title,
+                      style: textTheme.titleSmall?.copyWith(
+                        color: selected
+                            ? scheme.onPrimaryContainer
+                            : scheme.onSurface,
+                      ),
+                    ),
+                    Text(
+                      subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: textTheme.bodySmall?.copyWith(
+                        color: selected
+                            ? scheme.onPrimaryContainer.withValues(alpha: 0.8)
+                            : scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (trailingIcon != null)
                 Icon(
-                  icon,
+                  trailingIcon,
                   size: 20,
-                  color: selected ? scheme.onPrimaryContainer : iconColor,
+                  color: selected ? scheme.primary : scheme.onSurfaceVariant,
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildFooter({
+    required BuildContext context,
+    required ColorScheme scheme,
+    required TextTheme textTheme,
+    required bool reduceMotion,
+  }) {
+    final bool isLast = _index == _totalSlides - 1;
+    final String primaryLabel = isLast
+        ? context.l10n.onboardingGetStarted
+        : context.l10n.onboardingNext;
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          _StepIndicatorBar(
+            currentIndex: _index,
+            count: _totalSlides,
+            scheme: scheme,
+            onSelect: _goToPage,
+          ),
+          const SizedBox(height: 8),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 460),
+            child: Row(
+              children: <Widget>[
+                Flexible(
+                  child: TextButton(
+                    onPressed: _index == 0 ? _handleSkip : _handleBack,
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(48, 52),
+                      foregroundColor: scheme.onSurfaceVariant,
+                      shape: RoundedSuperellipseBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        _index == 0
+                            ? context.l10n.commonSkip
+                            : context.l10n.commonBack,
+                        maxLines: 1,
+                      ),
+                    ),
+                  ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        title,
-                        style: textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w700,
-                          color: selected
-                              ? scheme.onPrimaryContainer
-                              : scheme.onSurface,
+                  child: SizedBox(
+                    height: 54,
+                    child: FilledButton(
+                      onPressed: _handleNext,
+                      style: FilledButton.styleFrom(
+                        elevation: 0,
+                        backgroundColor: scheme.primary,
+                        foregroundColor: scheme.onPrimary,
+                        shape: RoundedSuperellipseBorder(
+                          borderRadius: BorderRadius.circular(AppShape.field),
                         ),
                       ),
-                      Text(
-                        subtitle,
-                        style: textTheme.bodySmall?.copyWith(
-                          fontSize: 12,
-                          color: selected
-                              ? scheme.onPrimaryContainer.withValues(
-                                  alpha: 0.76,
-                                )
-                              : scheme.onSurfaceVariant,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          primaryLabel,
+                          maxLines: 1,
+                          style: textTheme.labelLarge?.copyWith(
+                            color: scheme.onPrimary,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
                       ),
-                    ],
+                    ),
                   ),
                 ),
-                if (trailingIcon != null)
-                  Icon(
-                    trailingIcon,
-                    size: 20,
-                    color: selected
-                        ? scheme.primary
-                        : scheme.onSurfaceVariant,
-                  ),
               ],
             ),
           ),
-        ),
+        ],
       ),
     );
   }
@@ -903,12 +1233,12 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                 ),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
-                  children: [
+                  children: <Widget>[
                     TextField(
                       controller: searchController,
                       decoration: InputDecoration(
                         hintText: context.l10n.languageRegionSearchTimeZones,
-                        prefixIcon: const Icon(Icons.search_rounded),
+                        prefixIcon: const Icon(AppSymbols.search),
                       ),
                       onChanged: (String val) {
                         setModalState(() => query = val);
@@ -929,8 +1259,11 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                             color: selected
                                 ? scheme.primaryContainer
                                 : scheme.surfaceContainerLow,
-                            borderRadius: AppRadii.mdRadius,
+                            shape: RoundedSuperellipseBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
                             child: InkWell(
+                              borderRadius: BorderRadius.circular(12),
                               onTap: () {
                                 setState(() {
                                   _selectedTimeZoneId = option.id;
@@ -941,14 +1274,13 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                                     .useManualTimeZone(option.id);
                                 Navigator.of(sheetContext).pop();
                               },
-                              borderRadius: AppRadii.mdRadius,
                               child: Padding(
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 14,
                                   vertical: 10,
                                 ),
                                 child: Row(
-                                  children: [
+                                  children: <Widget>[
                                     Expanded(
                                       child: Text(
                                         option.label,
@@ -971,10 +1303,10 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                                             const TextStyle(),
                                       ),
                                     ),
-                                    if (selected) ...[
+                                    if (selected) ...<Widget>[
                                       const SizedBox(width: 8),
                                       Icon(
-                                        Icons.check_circle_rounded,
+                                        AppSymbols.check,
                                         color: scheme.primary,
                                         size: 18,
                                       ),
@@ -1000,58 +1332,14 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   }
 }
 
-// ── Scroll-Driven Slide Scale & Opacity ──
-
-class _AnimatedSlideTransition extends StatelessWidget {
-  const _AnimatedSlideTransition({
-    required this.pageController,
-    required this.pageIndex,
-    required this.child,
-  });
-
-  final PageController pageController;
-  final int pageIndex;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    if (context.reduceMotion) return child;
-
-    return AnimatedBuilder(
-      animation: pageController,
-      child: child,
-      builder: (BuildContext context, Widget? staticChild) {
-        double delta = 0;
-        if (pageController.hasClients &&
-            pageController.position.haveDimensions) {
-          final double page =
-              pageController.page ?? pageController.initialPage.toDouble();
-          delta = (page - pageIndex).abs().clamp(0.0, 1.0);
-        }
-        final double scale = 1.0 - (delta * 0.06);
-        final double opacity = (1.0 - (delta * 0.35)).clamp(0.0, 1.0);
-
-        return Opacity(
-          opacity: opacity,
-          child: Transform.scale(scale: scale, child: staticChild),
-        );
-      },
-    );
-  }
-}
-
-// ── Scroll-Driven Continuous M3E Pill Indicator ──
-
-class _ScrollDrivenPillIndicator extends StatelessWidget {
-  const _ScrollDrivenPillIndicator({
-    required this.pageController,
+class _StepIndicatorBar extends StatelessWidget {
+  const _StepIndicatorBar({
     required this.currentIndex,
     required this.count,
     required this.scheme,
     required this.onSelect,
   });
 
-  final PageController pageController;
   final int currentIndex;
   final int count;
   final ColorScheme scheme;
@@ -1059,164 +1347,121 @@ class _ScrollDrivenPillIndicator extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: pageController,
-      builder: (BuildContext context, Widget? _) {
-        final double page =
-            pageController.hasClients &&
-                pageController.positions.length == 1 &&
-                pageController.position.haveDimensions
-            ? (pageController.page ?? currentIndex.toDouble())
-            : currentIndex.toDouble();
-
-        return Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: List.generate(count, (int dotIndex) {
-            final double dist = (page - dotIndex).abs().clamp(0.0, 1.0);
-            final double activeT = 1.0 - dist;
-            final double width = 8.0 + (22.0 * activeT);
-            final Color color =
-                Color.lerp(
-                  scheme.surfaceContainerHighest,
-                  scheme.primary,
-                  activeT,
-                ) ??
-                scheme.primary;
-
-            return Semantics(
-              button: true,
-              selected: dotIndex == currentIndex,
-              label: '${dotIndex + 1} / $count',
-              onTap: () => onSelect(dotIndex),
-              excludeSemantics: true,
-              child: TextButton(
-                onPressed: () => onSelect(dotIndex),
-                key: ValueKey('onboarding-step-$dotIndex'),
-                style: TextButton.styleFrom(
-                  minimumSize: const Size(44, 44),
-                  padding: EdgeInsets.zero,
-                  tapTargetSize: MaterialTapTargetSize.padded,
-                ),
-                child: Container(
-                  width: width,
-                  height: 8,
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: List<Widget>.generate(count, (int i) {
+        final bool active = i == currentIndex;
+        return Semantics(
+          button: true,
+          selected: active,
+          label: '${i + 1} / $count',
+          child: InkWell(
+            key: ValueKey<String>('onboarding-step-$i'),
+            borderRadius: BorderRadius.circular(12),
+            onTap: () => onSelect(i),
+            child: SizedBox(
+              width: 48,
+              height: 48,
+              child: Center(
+                child: AnimatedContainer(
+                  duration: context.reduceMotion
+                      ? Duration.zero
+                      : M3Durations.spatialFast,
+                  curve: M3SpringCurves.spatialFast,
+                  width: active ? 28 : 10,
+                  height: 4,
                   decoration: BoxDecoration(
-                    color: color,
-                    borderRadius: AppRadii.fullRadius,
+                    color: active ? scheme.primary : scheme.outlineVariant,
+                    borderRadius: BorderRadius.circular(4),
                   ),
                 ),
               ),
-            );
-          }),
+            ),
+          ),
         );
-      },
+      }),
     );
   }
 }
 
-// ── M3 Expressive Press-Morphing Action Buttons ──
-
-class _MorphingActionButton extends StatefulWidget {
-  const _MorphingActionButton({
-    required this.label,
-    required this.onTap,
-    required this.backgroundColor,
-    required this.foregroundColor,
-    required this.isPrimary,
-    required this.reduceMotion,
-    this.trailingIcon,
+/// Lightweight acoustic bar wave animated by a controlled [Ticker] only when playing.
+class _AcousticWaveBar extends StatefulWidget {
+  const _AcousticWaveBar({
+    required this.playing,
+    required this.color,
+    required this.inactiveColor,
   });
 
-  final String label;
-  final VoidCallback onTap;
-  final Color backgroundColor;
-  final Color foregroundColor;
-  final bool isPrimary;
-  final bool reduceMotion;
-  final IconData? trailingIcon;
+  final bool playing;
+  final Color color;
+  final Color inactiveColor;
 
   @override
-  State<_MorphingActionButton> createState() => _MorphingActionButtonState();
+  State<_AcousticWaveBar> createState() => _AcousticWaveBarState();
 }
 
-class _MorphingActionButtonState extends State<_MorphingActionButton> {
-  bool _pressed = false;
+class _AcousticWaveBarState extends State<_AcousticWaveBar>
+    with SingleTickerProviderStateMixin {
+  final ValueNotifier<double> _phase = ValueNotifier<double>(0.0);
+  Ticker? _ticker;
+  Duration? _lastTick;
+
+  @override
+  void initState() {
+    super.initState();
+    _syncTicker();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _syncTicker();
+  }
+
+  @override
+  void didUpdateWidget(covariant _AcousticWaveBar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.playing != widget.playing) _syncTicker();
+  }
+
+  void _syncTicker() {
+    final bool shouldRun =
+        mounted && widget.playing && !context.reduceMotion;
+    if (shouldRun) {
+      _ticker ??= createTicker((Duration elapsed) {
+        final Duration? prev = _lastTick;
+        _lastTick = elapsed;
+        if (prev == null) return;
+        _phase.value += (elapsed - prev).inMicroseconds / 1000000.0;
+      });
+      if (!_ticker!.isActive) {
+        _lastTick = null;
+        _ticker!.start();
+      }
+    } else {
+      _ticker?.stop();
+      _lastTick = null;
+    }
+  }
+
+  @override
+  void dispose() {
+    _ticker?.dispose();
+    _phase.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    final BorderRadius radius = BorderRadius.circular(_pressed ? 16 : 28);
-
-    return GestureDetector(
-      onTapDown: (_) => setState(() => _pressed = true),
-      onTapUp: (_) => setState(() => _pressed = false),
-      onTapCancel: () => setState(() => _pressed = false),
-      child: AnimatedScale(
-        scale: _pressed && !widget.reduceMotion ? 0.97 : 1.0,
-        duration: widget.reduceMotion
-            ? Duration.zero
-            : M3Durations.short3,
-        curve: M3SpringCurves.spatialFast,
-        child: AnimatedContainer(
-          duration: widget.reduceMotion
-              ? Duration.zero
-              : M3Durations.short3,
-          curve: M3SpringCurves.spatialFast,
-          height: 56,
-          decoration: ShapeDecoration(
-            color: widget.backgroundColor,
-            shape: RoundedSuperellipseBorder(borderRadius: radius),
-          ),
-          child: Material(
-            color: Colors.transparent,
-            child: InkWell(
-              onTap: widget.onTap,
-              borderRadius: radius,
-              child: Padding(
-                padding: EdgeInsets.symmetric(
-                  horizontal: widget.isPrimary ? 24 : 22,
-                ),
-                child: Row(
-                  mainAxisSize: widget.isPrimary
-                      ? MainAxisSize.max
-                      : MainAxisSize.min,
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Flexible(
-                      child: AnimatedSwitcher(
-                        duration: widget.reduceMotion
-                            ? Duration.zero
-                            : M3Durations.short3,
-                        switchInCurve: M3SpringCurves.effectsDefault,
-                        switchOutCurve: M3SpringCurves.effectsFast,
-                        child: Text(
-                          widget.label,
-                          key: ValueKey(widget.label),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontFamily: AppFonts.ui,
-                            fontSize: 16,
-                            fontWeight: widget.isPrimary
-                                ? FontWeight.w700
-                                : FontWeight.w600,
-                            letterSpacing: -0.1,
-                            color: widget.foregroundColor,
-                          ),
-                        ),
-                      ),
-                    ),
-                    if (widget.trailingIcon != null) ...[
-                      const SizedBox(width: 8),
-                      Icon(
-                        widget.trailingIcon,
-                        size: 20,
-                        color: widget.foregroundColor,
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-            ),
+    return RepaintBoundary(
+      child: SizedBox(
+        height: 44,
+        child: CustomPaint(
+          painter: _AcousticWavePainter(
+            phase: _phase,
+            playing: widget.playing,
+            color: widget.color,
+            inactiveColor: widget.inactiveColor,
           ),
         ),
       ),
@@ -1224,307 +1469,135 @@ class _MorphingActionButtonState extends State<_MorphingActionButton> {
   }
 }
 
-class _MorphingIconActionButton extends StatefulWidget {
-  const _MorphingIconActionButton({
-    required this.icon,
-    required this.tooltip,
-    required this.onTap,
-    required this.backgroundColor,
-    required this.foregroundColor,
-    required this.reduceMotion,
-  });
+class _AcousticWavePainter extends CustomPainter {
+  _AcousticWavePainter({
+    required this.phase,
+    required this.playing,
+    required this.color,
+    required this.inactiveColor,
+  }) : super(repaint: phase);
 
-  final IconData icon;
-  final String tooltip;
-  final VoidCallback onTap;
-  final Color backgroundColor;
-  final Color foregroundColor;
-  final bool reduceMotion;
+  final ValueNotifier<double> phase;
+  final bool playing;
+  final Color color;
+  final Color inactiveColor;
 
   @override
-  State<_MorphingIconActionButton> createState() =>
-      _MorphingIconActionButtonState();
+  void paint(Canvas canvas, Size size) {
+    const int barCount = 28;
+    final double gap = size.width / barCount;
+    final double barWidth = (gap * 0.48).clamp(2.5, 4.5);
+    final Paint paint = Paint()
+      ..color = playing ? color : inactiveColor
+      ..style = PaintingStyle.fill;
+
+    final double t = phase.value;
+    for (int i = 0; i < barCount; i++) {
+      final double norm = i / (barCount - 1);
+      final double envelope = math.sin(norm * math.pi);
+      final double wave = playing
+          ? (0.5 + 0.5 * math.sin(t * 5.2 + i * 0.48))
+          : (0.45 + 0.35 * math.sin(i * 0.7));
+      final double h = (6 + envelope * wave * (size.height - 8)).clamp(
+        6.0,
+        size.height,
+      );
+      final double x = i * gap + (gap - barWidth) * 0.5;
+      final double y = (size.height - h) * 0.5;
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTWH(x, y, barWidth, h),
+          Radius.circular(barWidth * 0.5),
+        ),
+        paint,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_AcousticWavePainter old) =>
+      old.playing != playing ||
+      old.color != color ||
+      old.inactiveColor != inactiveColor;
 }
 
-class _MorphingIconActionButtonState extends State<_MorphingIconActionButton> {
-  bool _pressed = false;
+/// Lightweight privacy spoiler veil drawn with a controlled [Ticker].
+class _SpoilerParticleVeil extends StatefulWidget {
+  const _SpoilerParticleVeil({required this.color});
+
+  final Color color;
+
+  @override
+  State<_SpoilerParticleVeil> createState() => _SpoilerParticleVeilState();
+}
+
+class _SpoilerParticleVeilState extends State<_SpoilerParticleVeil>
+    with SingleTickerProviderStateMixin {
+  final ValueNotifier<double> _phase = ValueNotifier<double>(0.0);
+  Ticker? _ticker;
+  Duration? _lastTick;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!context.reduceMotion) {
+      _ticker ??= createTicker((Duration elapsed) {
+        final Duration? prev = _lastTick;
+        _lastTick = elapsed;
+        if (prev == null) return;
+        _phase.value += (elapsed - prev).inMicroseconds / 1000000.0;
+      });
+      if (!_ticker!.isActive) _ticker!.start();
+    } else {
+      _ticker?.stop();
+    }
+  }
+
+  @override
+  void dispose() {
+    _ticker?.dispose();
+    _phase.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    final BorderRadius radius = BorderRadius.circular(_pressed ? 16 : 28);
-
-    return Semantics(
-      button: true,
-      label: widget.tooltip,
-      child: GestureDetector(
-        onTapDown: (_) => setState(() => _pressed = true),
-        onTapUp: (_) => setState(() => _pressed = false),
-        onTapCancel: () => setState(() => _pressed = false),
-        child: AnimatedScale(
-          scale: _pressed && !widget.reduceMotion ? 0.94 : 1.0,
-          duration: widget.reduceMotion
-              ? Duration.zero
-              : M3Durations.short3,
-          curve: M3SpringCurves.spatialFast,
-          child: AnimatedContainer(
-            duration: widget.reduceMotion
-                ? Duration.zero
-                : M3Durations.short3,
-            curve: M3SpringCurves.spatialFast,
-            width: 56,
-            height: 56,
-            decoration: ShapeDecoration(
-              color: widget.backgroundColor,
-              shape: RoundedSuperellipseBorder(borderRadius: radius),
-            ),
-            child: Material(
-              color: Colors.transparent,
-              child: InkWell(
-                onTap: widget.onTap,
-                borderRadius: radius,
-                child: Center(
-                  child: Icon(
-                    widget.icon,
-                    size: 22,
-                    color: widget.foregroundColor,
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
+    return RepaintBoundary(
+      child: CustomPaint(
+        painter: _SpoilerVeilPainter(phase: _phase, color: widget.color),
       ),
     );
   }
 }
 
-// ── Cohesive M3E Monotone Animated Emblems (matching Slide 0 Call Lottie) ──
+class _SpoilerVeilPainter extends CustomPainter {
+  _SpoilerVeilPainter({required this.phase, required this.color})
+    : super(repaint: phase);
 
-class _AnimatedChatEmblem extends StatefulWidget {
-  const _AnimatedChatEmblem({required this.scheme});
-
-  final ColorScheme scheme;
-
-  @override
-  State<_AnimatedChatEmblem> createState() => _AnimatedChatEmblemState();
-}
-
-class _AnimatedChatEmblemState extends State<_AnimatedChatEmblem>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _ctrl = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 2600),
-  )..repeat(reverse: true);
+  final ValueNotifier<double> phase;
+  final Color color;
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (context.reduceMotion) {
-      if (_ctrl.isAnimating) _ctrl.stop();
-    } else if (!_ctrl.isAnimating) {
-      _ctrl.repeat(reverse: true);
+  void paint(Canvas canvas, Size size) {
+    const int cols = 20;
+    const int rows = 5;
+    final double dx = size.width / cols;
+    final double dy = size.height / rows;
+    final double t = phase.value;
+    final Paint paint = Paint();
+
+    for (int r = 0; r < rows; r++) {
+      for (int c = 0; c < cols; c++) {
+        final double seed = (r * 13 + c * 7) * 0.61;
+        final double pulse = 0.25 + 0.55 * (0.5 + 0.5 * math.sin(t * 3.0 + seed));
+        paint.color = color.withValues(alpha: pulse.clamp(0.18, 0.8));
+        final double x = c * dx + dx * (0.35 + 0.3 * math.sin(seed * 1.9));
+        final double y = r * dy + dy * (0.35 + 0.3 * math.cos(seed * 1.3));
+        canvas.drawCircle(Offset(x, y), 1.6, paint);
+      }
     }
   }
 
   @override
-  void dispose() {
-    _ctrl.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final Color primary = widget.scheme.primary;
-    final Color onPrimary = widget.scheme.onPrimary;
-
-    return AnimatedBuilder(
-      animation: _ctrl,
-      builder: (BuildContext context, Widget? _) {
-        final double t = context.reduceMotion
-            ? 0.5
-            : Curves.easeInOutSine.transform(_ctrl.value);
-
-        return SizedBox(
-          width: 124,
-          height: 124,
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              // Subtle outer breathing ring
-              Transform.scale(
-                scale: 0.92 + 0.10 * t,
-                child: Container(
-                  width: 96,
-                  height: 96,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: primary.withValues(alpha: 0.28 - 0.12 * t),
-                      width: 2,
-                    ),
-                  ),
-                ),
-              ),
-              // Incoming compact pill bubble (top-left)
-              Positioned(
-                top: 22 - 3 * t,
-                left: 16,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 7,
-                  ),
-                  decoration: BoxDecoration(
-                    color: primary.withValues(alpha: 0.22),
-                    borderRadius: const BorderRadius.only(
-                      topLeft: Radius.circular(14),
-                      topRight: Radius.circular(14),
-                      bottomRight: Radius.circular(14),
-                      bottomLeft: Radius.circular(4),
-                    ),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(
-                        width: 22,
-                        height: 4,
-                        decoration: BoxDecoration(
-                          color: primary,
-                          borderRadius: AppRadii.fullRadius,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              // Primary focal circle with forum icon
-              Container(
-                width: 68,
-                height: 68,
-                decoration: BoxDecoration(
-                  color: primary,
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(
-                  Icons.forum_rounded,
-                  size: 32,
-                  color: onPrimary,
-                ),
-              ),
-              // Outgoing check badge (bottom-right)
-              Positioned(
-                bottom: 20 - 3 * (1 - t),
-                right: 18,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: onPrimary,
-                    borderRadius: AppRadii.fullRadius,
-                  ),
-                  child: Icon(
-                    Icons.done_all_rounded,
-                    size: 14,
-                    color: primary,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-}
-
-class _AnimatedRhythmEmblem extends StatefulWidget {
-  const _AnimatedRhythmEmblem({required this.scheme});
-
-  final ColorScheme scheme;
-
-  @override
-  State<_AnimatedRhythmEmblem> createState() => _AnimatedRhythmEmblemState();
-}
-
-class _AnimatedRhythmEmblemState extends State<_AnimatedRhythmEmblem>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _ctrl = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 2800),
-  )..repeat();
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (context.reduceMotion) {
-      if (_ctrl.isAnimating) _ctrl.stop();
-    } else if (!_ctrl.isAnimating) {
-      _ctrl.repeat();
-    }
-  }
-
-  @override
-  void dispose() {
-    _ctrl.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final Color primary = widget.scheme.primary;
-    final Color onPrimary = widget.scheme.onPrimary;
-
-    return AnimatedBuilder(
-      animation: _ctrl,
-      builder: (BuildContext context, Widget? _) {
-        final double phase = context.reduceMotion ? 0.25 : _ctrl.value;
-        final double pulse = 0.5 + 0.5 * math.sin(phase * 2 * math.pi);
-        final double radius = 20.0 + 14.0 * pulse;
-
-        return SizedBox(
-          width: 124,
-          height: 124,
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              // Expanding ripple ring
-              Transform.scale(
-                scale: 0.78 + 0.36 * phase,
-                child: Opacity(
-                  opacity: (1.0 - phase) * 0.45,
-                  child: Container(
-                    width: 96,
-                    height: 96,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      border: Border.all(color: primary, width: 2.2),
-                    ),
-                  ),
-                ),
-              ),
-              // Morphing superellipse-to-circle core
-              Container(
-                width: 68,
-                height: 68,
-                decoration: ShapeDecoration(
-                  color: primary,
-                  shape: RoundedSuperellipseBorder(
-                    borderRadius: BorderRadius.circular(radius),
-                  ),
-                ),
-                child: Icon(
-                  Icons.bolt_rounded,
-                  size: 36,
-                  color: onPrimary,
-                ),
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
+  bool shouldRepaint(_SpoilerVeilPainter old) => old.color != color;
 }

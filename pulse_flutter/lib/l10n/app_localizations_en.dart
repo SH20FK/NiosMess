@@ -5757,4 +5757,49 @@ class AppLocalizationsEn extends AppLocalizations {
   String get searchFacetError => 'Could not search local archive';
   @override
   String get searchFacetHint => 'Search in chat...';
+
+  @override
+  String get onboardingAtmoForest => 'Forest';
+  @override
+  String get onboardingAtmoSea => 'Sea';
+  @override
+  String get onboardingAtmoDawn => 'Dawn';
+  @override
+  String get onboardingAtmoSlate => 'Slate';
+  @override
+  String get onboardingWelcomeTitle => 'A calm rhythm for every chat';
+  @override
+  String get onboardingWelcomeDesc =>
+      'Fast chats, clear calls, and privacy built in from the first message.';
+  @override
+  String get onboardingVoiceSampleIn => 'Quick voice call?';
+  @override
+  String get onboardingVoiceSampleOut => 'Sure, call me, I have headphones on.';
+  @override
+  String get onboardingVoicePreview => 'Preview voice wave';
+  @override
+  String get onboardingVoiceStop => 'Stop';
+  @override
+  String get onboardingPrivacyTitle => 'Private by default';
+  @override
+  String get onboardingPrivacyDesc =>
+      'Encryption keys stay on your device, and hidden metadata is stripped before sending.';
+  @override
+  String get onboardingPrivacySwitchLabel => 'Protect before sending';
+  @override
+  String get onboardingPrivacySampleMsg =>
+      'Meet at the north entrance at 19:30';
+  @override
+  String get onboardingPrivacySampleFile => 'evening_quay.jpg · 2.4 MB';
+  @override
+  String get onboardingPrivacyMetaRaw =>
+      'Camera EXIF · GPS 55.75°N · UTM tags';
+  @override
+  String get onboardingPrivacyMetaClean =>
+      'Keys on device · EXIF and UTM stripped';
+  @override
+  String get onboardingPrivacyTapHint =>
+      'Tap message to preview spoiler shield';
+  @override
+  String get onboardingThemeLabel => 'Theme';
 }

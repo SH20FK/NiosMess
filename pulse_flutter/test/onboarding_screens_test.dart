@@ -184,7 +184,7 @@ void main() {
             }
             await tester.tap(find.byKey(const ValueKey('onboarding-step-3')));
             await _pumpFrames(tester, 12);
-            final system = find.text(locale == 'ru' ? 'Системный' : 'System');
+            final system = find.text(locale == 'ru' ? 'Системная' : 'System');
             await tester.ensureVisible(system);
             expect(system, findsOneWidget);
             expect(tester.takeException(), isNull);
@@ -204,38 +204,56 @@ void main() {
         expect(find.byType(MorphingBrandMark), findsOneWidget);
         expect(find.text('NiosMess'), findsOneWidget);
 
-        // Slide 1 Content
-        expect(find.text('Fast calls with less friction'), findsOneWidget);
+        // Slide 1 Content (Welcome + Live Canvas atmospheres)
+        expect(find.text('A calm rhythm for every chat'), findsOneWidget);
+        expect(find.text('Forest'), findsOneWidget);
+        expect(find.text('Sea'), findsOneWidget);
 
         // Indicators and Buttons
-        expect(find.text('Continue'), findsOneWidget);
+        expect(find.text('Next'), findsOneWidget);
         expect(find.text('Skip'), findsOneWidget);
       },
     );
 
     testWidgets(
-      'Swiping carousel slides advances through slides to region and language setup',
+      'Swiping carousel slides advances through calls, privacy toggle, and language setup',
       (WidgetTester tester) async {
         await tester.pumpWidget(_buildTestApp(initialLocation: '/onboarding'));
         await _pumpFrames(tester, 4);
 
+        expect(find.text('A calm rhythm for every chat'), findsOneWidget);
+
+        // Drag to slide 2 (Calls & voice wave)
+        await tester.drag(find.byType(PageView), const Offset(-450, 0));
+        await _pumpFrames(tester, 12);
         expect(find.text('Fast calls with less friction'), findsOneWidget);
+        expect(find.text('Preview voice wave'), findsOneWidget);
 
-        // Drag to slide 2 (Chats)
+        // Drag to slide 3 (Redesigned cohesive Privacy card)
         await tester.drag(find.byType(PageView), const Offset(-450, 0));
         await _pumpFrames(tester, 12);
-        expect(find.text('Organized conversations'), findsOneWidget);
+        expect(find.text('Private by default'), findsOneWidget);
+        expect(
+          find.text('Camera EXIF · GPS 55.75°N · UTM tags'),
+          findsOneWidget,
+        );
 
-        // Drag to slide 3 (Speed)
-        await tester.drag(find.byType(PageView), const Offset(-450, 0));
-        await _pumpFrames(tester, 12);
-        expect(find.text('Designed for daily rhythm'), findsOneWidget);
+        final privacySwitch = find.byKey(
+          const ValueKey('onboarding-privacy-switch'),
+        );
+        await tester.ensureVisible(privacySwitch);
+        await tester.tap(privacySwitch);
+        await _pumpFrames(tester, 8);
+        expect(
+          find.text('Keys on device · EXIF and UTM stripped'),
+          findsOneWidget,
+        );
 
-        // Drag to slide 4 (Language & Timezone setup)
+        // Drag to slide 4 (Language, Theme & Timezone setup)
         await tester.drag(find.byType(PageView), const Offset(-450, 0));
         await _pumpFrames(tester, 12);
         expect(find.text('Choose your language'), findsOneWidget);
-        expect(find.text('Start messaging'), findsOneWidget);
+        expect(find.text('Get started'), findsOneWidget);
       },
     );
 
@@ -245,7 +263,7 @@ void main() {
         await tester.pumpWidget(_buildTestApp(initialLocation: '/onboarding'));
         await _pumpFrames(tester, 4);
 
-        expect(find.text('Fast calls with less friction'), findsOneWidget);
+        expect(find.text('A calm rhythm for every chat'), findsOneWidget);
 
         // Tap Skip on Slide 0
         await tester.tap(find.text('Skip'));
@@ -258,7 +276,7 @@ void main() {
         await _pumpFrames(tester, 8);
 
         expect(find.text('Choose your language'), findsOneWidget);
-        expect(find.text('Start messaging'), findsOneWidget);
+        expect(find.text('Get started'), findsOneWidget);
       },
     );
 
@@ -274,8 +292,8 @@ void main() {
 
       expect(find.text('Login Target'), findsNothing);
 
-      // Tap Start messaging
-      await tester.tap(find.text('Start messaging'));
+      // Tap Get started
+      await tester.tap(find.text('Get started'));
       await _pumpFrames(tester, 6);
 
       expect(find.text('Login Target'), findsOneWidget);
@@ -302,7 +320,7 @@ void main() {
 
         expect(find.text('Chats Target'), findsNothing);
 
-        await tester.tap(find.text('Start messaging'));
+        await tester.tap(find.text('Get started'));
         await _pumpFrames(tester, 6);
 
         expect(find.text('Chats Target'), findsOneWidget);

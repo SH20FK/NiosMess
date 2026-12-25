@@ -57,6 +57,7 @@ Widget _createLoginHarness({
         size: surfaceSize,
         padding: EdgeInsets.zero,
         viewInsets: EdgeInsets.zero,
+        disableAnimations: true,
       ),
       child: MaterialApp.router(
         routerConfig: router,

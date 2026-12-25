@@ -455,7 +455,7 @@ mod tests {
             vec![
                 plain("см. (", false),
                 url("https://ni-os.ru/a_(b", "", false),
-                plain("). [", false),
+                plain(")). [", false),
                 url("t.me/ch", "]", false),
             ]
         );
@@ -463,7 +463,9 @@ mod tests {
         assert_eq!(
             parse_message_runs("not.me/foo vs HTTPS://TG.ME/x vs tg://join?invite=abc", false).0,
             vec![
-                plain("not.me/foo vs HTTPS://TG.ME/x vs ", false),
+                plain("not.me/foo vs ", false),
+                url("HTTPS://TG.ME/x", "", false),
+                plain(" vs ", false),
                 url("tg://join?invite=abc", "", false),
             ]
         );
@@ -474,7 +476,7 @@ mod tests {
                 plain("привет ", false),
                 emoji("cat_1", false),
                 plain(" и :BAD: и ", false),
-                url("https://ex.ru/:ok:", "", false),
+                url("https://ex.ru/:ok", ":", false),
             ]
         );
         // 12

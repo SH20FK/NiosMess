@@ -24,6 +24,9 @@ class EtherealRippleMesh extends StatefulWidget {
     this.opacity = 1.0,
     this.collapseWhenZero = false,
     this.energy = 0.0,
+    this.speed = 1.0,
+    this.calmSurfaceMode = false,
+    this.errorMood = false,
     this.isReconnecting = false,
     this.forceDarkBackdrop = false,
     this.respectWeakDevice = true,
@@ -38,6 +41,9 @@ class EtherealRippleMesh extends StatefulWidget {
   final double opacity;
   final bool collapseWhenZero;
   final double energy;
+  final double speed;
+  final bool calmSurfaceMode;
+  final bool errorMood;
   final bool isReconnecting;
   final bool forceDarkBackdrop;
   final bool respectWeakDevice;
@@ -47,6 +53,11 @@ class EtherealRippleMesh extends StatefulWidget {
   /// Preloads and caches the shared fragment program once per isolate.
   static Future<ui.FragmentProgram?>? _programFuture;
   static ui.FragmentProgram? _cachedProgram;
+
+  /// Warms up `assets/shaders/ethereal_mesh.frag` once per isolate.
+  static Future<void> preload() async {
+    await _loadProgram();
+  }
 
   static Future<ui.FragmentProgram?> _loadProgram() {
     return _programFuture ??= ui.FragmentProgram.fromAsset(
@@ -210,12 +221,33 @@ class _EtherealRippleMeshState extends State<EtherealRippleMesh>
     final double dt = ((elapsed - prev).inMicroseconds / 1000000.0)
         .clamp(0.0, 0.1)
         .toDouble();
-    _accumulatedSeconds += dt;
+    final double speedFactor = widget.speed.clamp(0.0, 3.0).toDouble();
+    _accumulatedSeconds += dt * speedFactor;
     _timeNotifier.value = _accumulatedSeconds;
   }
 
   _MeshPalette _derivePalette() {
     final ColorScheme scheme = widget.scheme;
+    if (widget.errorMood) {
+      final bool isDark = scheme.brightness == Brightness.dark;
+      if (isDark) {
+        return _MeshPalette(
+          c0: Color.lerp(scheme.surfaceContainerLowest, scheme.onSurface, 0.06)!,
+          c1: Color.lerp(scheme.surfaceContainerLow, scheme.error, 0.14)!,
+          c2: Color.lerp(scheme.surfaceContainer, scheme.onSurfaceVariant, 0.18)!,
+          c3: Color.lerp(scheme.surfaceContainerHigh, scheme.errorContainer, 0.18)!,
+          light: 0.0,
+        );
+      }
+      return _MeshPalette(
+        c0: Color.lerp(scheme.surfaceContainerLow, scheme.errorContainer, 0.16)!,
+        c1: Color.lerp(scheme.surfaceContainer, scheme.outlineVariant, 0.28)!,
+        c2: Color.lerp(scheme.surfaceContainerHigh, scheme.error, 0.12)!,
+        c3: Color.lerp(scheme.surface, scheme.outlineVariant, 0.18)!,
+        light: 1.0,
+      );
+    }
+
     if (widget.forceDarkBackdrop) {
       final Color primaryOrb = widget.isReconnecting
           ? scheme.error
@@ -234,6 +266,25 @@ class _EtherealRippleMeshState extends State<EtherealRippleMesh>
     }
 
     final bool isDark = scheme.brightness == Brightness.dark;
+    if (widget.calmSurfaceMode) {
+      if (isDark) {
+        return _MeshPalette(
+          c0: Color.lerp(scheme.surfaceContainerLowest, scheme.primaryContainer, 0.30)!,
+          c1: Color.lerp(scheme.surfaceContainerLow, scheme.primary, 0.22)!,
+          c2: Color.lerp(scheme.surfaceContainerLowest, scheme.tertiaryContainer, 0.34)!,
+          c3: Color.lerp(scheme.surfaceContainerLow, scheme.secondary, 0.24)!,
+          light: 0.0,
+        );
+      }
+      return _MeshPalette(
+        c0: Color.lerp(scheme.surface, scheme.primaryContainer, 0.42)!,
+        c1: Color.lerp(scheme.surfaceContainerLow, scheme.secondaryContainer, 0.48)!,
+        c2: Color.lerp(scheme.surfaceContainerLow, scheme.tertiaryContainer, 0.36)!,
+        c3: Color.lerp(scheme.surface, scheme.primary, 0.14)!,
+        light: 1.0,
+      );
+    }
+
     if (isDark) {
       return _MeshPalette(
         c0: Color.lerp(scheme.surfaceContainerLowest, scheme.primaryContainer, 0.58)!,

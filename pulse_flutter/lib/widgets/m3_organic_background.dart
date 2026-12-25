@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pulse_flutter/core/theme/app_surfaces.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -5,6 +6,7 @@ import 'package:pulse_flutter/core/localization/l10n.dart';
 import 'package:pulse_flutter/core/utils/haptic_service.dart';
 import 'package:pulse_flutter/providers/ui_settings_provider.dart';
 import 'package:pulse_flutter/widgets/circular_theme_reveal.dart';
+import 'package:pulse_flutter/widgets/effects/ethereal_ripple_mesh.dart';
 
 class M3OrganicBackground extends ConsumerWidget {
   const M3OrganicBackground({
@@ -14,6 +16,11 @@ class M3OrganicBackground extends ConsumerWidget {
     this.showThemeToggle = true,
     this.onBack,
     this.contentMaxWidth = 560,
+    this.useLiveCanvas = false,
+    this.canvasSpeed = 1.0,
+    this.canvasEnergy = 0.0,
+    this.canvasErrorMood = false,
+    this.fullBleedContent = false,
   });
 
   final Widget child;
@@ -21,32 +28,53 @@ class M3OrganicBackground extends ConsumerWidget {
   final bool showThemeToggle;
   final VoidCallback? onBack;
   final double contentMaxWidth;
+  final bool useLiveCanvas;
+  final double canvasSpeed;
+  final double canvasEnergy;
+  final bool canvasErrorMood;
+  final bool fullBleedContent;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
+    final bool isDark = scheme.brightness == Brightness.dark;
     final topPadding = MediaQuery.paddingOf(context).top;
 
-    return Scaffold(
+    final Widget scaffold = Scaffold(
       backgroundColor: AppSurfaces.of(context),
       body: Stack(
         children: [
-          // ── Child Content ────────────────────────────────────────────
-          Positioned.fill(
-            child: LayoutBuilder(
-              builder: (BuildContext context, BoxConstraints constraints) {
-                final bool isDesktop = constraints.maxWidth >= 840;
-                if (!isDesktop) {
-                  return child;
-                }
-                return Center(
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(maxWidth: contentMaxWidth),
-                    child: child,
-                  ),
-                );
-              },
+          if (useLiveCanvas)
+            Positioned.fill(
+              child: EtherealRippleMesh(
+                scheme: scheme,
+                calmSurfaceMode: true,
+                haze: 0.88,
+                grain: 0.42,
+                speed: canvasSpeed,
+                energy: canvasEnergy,
+                errorMood: canvasErrorMood,
+              ),
             ),
+
+          // Child Content
+          Positioned.fill(
+            child: fullBleedContent
+                ? child
+                : LayoutBuilder(
+                    builder: (BuildContext context, BoxConstraints constraints) {
+                      final bool isDesktop = constraints.maxWidth >= 840;
+                      if (!isDesktop) {
+                        return child;
+                      }
+                      return Center(
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(maxWidth: contentMaxWidth),
+                          child: child,
+                        ),
+                      );
+                    },
+                  ),
           ),
 
           // ── Top Header Actions (Back & Theme Toggle) ──────────────────
@@ -142,6 +170,13 @@ class M3OrganicBackground extends ConsumerWidget {
             ),
         ],
       ),
+    );
+
+    if (!useLiveCanvas) return scaffold;
+
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
+      child: scaffold,
     );
   }
 }

@@ -34,9 +34,11 @@ class AuthPrimaryButton extends StatelessWidget {
     final ButtonStyle style = FilledButton.styleFrom(
       minimumSize: const Size(0, 56),
       elevation: 0,
-      shape: RoundedRectangleBorder(borderRadius: AppRadii.fullRadius),
+      shape: RoundedSuperellipseBorder(
+        borderRadius: BorderRadius.circular(AppShape.field),
+      ),
       backgroundColor: isTonal
-          ? scheme.surfaceContainerHigh.withValues(alpha: 0.65)
+          ? scheme.surfaceContainerHigh.withValues(alpha: 0.72)
           : scheme.primary,
       foregroundColor: isTonal ? scheme.onSurface : scheme.onPrimary,
       disabledBackgroundColor: scheme.onSurface.withValues(alpha: 0.12),
@@ -144,6 +146,8 @@ class AuthScaffold extends StatelessWidget {
     final TextTheme textTheme = Theme.of(context).textTheme;
 
     return M3OrganicBackground(
+      useLiveCanvas: true,
+      canvasSpeed: 0.45,
       showBackButton: showBackButton,
       showThemeToggle: showThemeToggle,
       onBack: onBack,

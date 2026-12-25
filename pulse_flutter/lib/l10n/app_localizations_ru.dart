@@ -5796,4 +5796,49 @@ class AppLocalizationsRu extends AppLocalizations {
   String get searchFacetError => 'Не удалось выполнить локальный поиск';
   @override
   String get searchFacetHint => 'Поиск в чате...';
+
+  @override
+  String get onboardingAtmoForest => 'Лес';
+  @override
+  String get onboardingAtmoSea => 'Море';
+  @override
+  String get onboardingAtmoDawn => 'Рассвет';
+  @override
+  String get onboardingAtmoSlate => 'Графит';
+  @override
+  String get onboardingWelcomeTitle => 'Спокойный ритм общения';
+  @override
+  String get onboardingWelcomeDesc =>
+      'Быстрые чаты, чистые звонки и приватность по умолчанию.';
+  @override
+  String get onboardingVoiceSampleIn => 'Поговорим пару минут?';
+  @override
+  String get onboardingVoiceSampleOut => 'Да, набирай, я в наушниках.';
+  @override
+  String get onboardingVoicePreview => 'Проверить волну';
+  @override
+  String get onboardingVoiceStop => 'Остановить';
+  @override
+  String get onboardingPrivacyTitle => 'Приватность по умолчанию';
+  @override
+  String get onboardingPrivacyDesc =>
+      'Ключи остаются на вашем устройстве, а лишние метаданные очищаются перед отправкой.';
+  @override
+  String get onboardingPrivacySwitchLabel => 'Защита перед отправкой';
+  @override
+  String get onboardingPrivacySampleMsg =>
+      'Встречаемся у северного входа в 19:30';
+  @override
+  String get onboardingPrivacySampleFile => 'вечер_набережная.jpg · 2.4 МБ';
+  @override
+  String get onboardingPrivacyMetaRaw =>
+      'EXIF камеры · GPS 55.75°N · UTM-метки';
+  @override
+  String get onboardingPrivacyMetaClean =>
+      'Ключи на устройстве · EXIF и UTM очищены';
+  @override
+  String get onboardingPrivacyTapHint =>
+      'Нажмите на сообщение, чтобы скрыть текст';
+  @override
+  String get onboardingThemeLabel => 'Тема';
 }

@@ -8567,6 +8567,26 @@ abstract class AppLocalizations {
   String get searchFacetEmpty;
   String get searchFacetError;
   String get searchFacetHint;
+
+  String get onboardingAtmoForest;
+  String get onboardingAtmoSea;
+  String get onboardingAtmoDawn;
+  String get onboardingAtmoSlate;
+  String get onboardingWelcomeTitle;
+  String get onboardingWelcomeDesc;
+  String get onboardingVoiceSampleIn;
+  String get onboardingVoiceSampleOut;
+  String get onboardingVoicePreview;
+  String get onboardingVoiceStop;
+  String get onboardingPrivacyTitle;
+  String get onboardingPrivacyDesc;
+  String get onboardingPrivacySwitchLabel;
+  String get onboardingPrivacySampleMsg;
+  String get onboardingPrivacySampleFile;
+  String get onboardingPrivacyMetaRaw;
+  String get onboardingPrivacyMetaClean;
+  String get onboardingPrivacyTapHint;
+  String get onboardingThemeLabel;
 }
 
 class _AppLocalizationsDelegate

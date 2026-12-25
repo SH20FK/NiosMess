@@ -1,7 +1,8 @@
-import 'package:material_ui/material_ui.dart';
-import 'package:pulse_flutter/widgets/motion/m3_entrance.dart';
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:pulse_flutter/core/localization/l10n.dart';
 import 'package:pulse_flutter/core/theme/expressive_tokens.dart';
 import 'package:pulse_flutter/core/utils/haptic_service.dart';
@@ -9,6 +10,7 @@ import 'package:pulse_flutter/providers/auth_provider.dart';
 import 'package:pulse_flutter/providers/session_provider.dart';
 import 'package:pulse_flutter/widgets/app_logo_mark.dart';
 import 'package:pulse_flutter/widgets/m3_organic_background.dart';
+import 'package:pulse_flutter/widgets/motion/m3_entrance.dart';
 import 'package:pulse_flutter/widgets/pulse_loading_indicator.dart';
 
 class SplashScreen extends ConsumerStatefulWidget {
@@ -20,7 +22,8 @@ class SplashScreen extends ConsumerStatefulWidget {
 
 class _SplashScreenState extends ConsumerState<SplashScreen> {
   bool _hasError = false;
-  bool _isRetrying = false;
+  bool _showLoader = false;
+  Timer? _loaderDelayTimer;
 
   @override
   void initState() {
@@ -28,23 +31,36 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) => _startFlow());
   }
 
+  @override
+  void dispose() {
+    _loaderDelayTimer?.cancel();
+    super.dispose();
+  }
+
+  void _scheduleLoaderReveal() {
+    _loaderDelayTimer?.cancel();
+    _showLoader = false;
+    // M3E Wait-Time Rule: stay silent on instant (< 220ms) cached launches.
+    _loaderDelayTimer = Timer(const Duration(milliseconds: 220), () {
+      if (!mounted || _hasError) return;
+      setState(() => _showLoader = true);
+    });
+  }
+
   Future<void> _startFlow() async {
     if (!mounted) return;
     setState(() {
       _hasError = false;
-      _isRetrying = true;
+      _showLoader = false;
     });
+    _scheduleLoaderReveal();
 
     try {
-      final Future<void> minDisplayDelay = Future<void>.delayed(
-        const Duration(milliseconds: 350),
-      );
-      final Future<void> initialization = Future.wait(<Future<void>>[
+      await Future.wait(<Future<void>>[
         ref.read(sessionProvider.notifier).ensureLoaded(),
         ref.read(authProvider.notifier).ensureLoaded(),
       ]);
-
-      await Future.wait(<Future<void>>[minDisplayDelay, initialization]);
+      _loaderDelayTimer?.cancel();
       if (!mounted) return;
 
       // A deep-link redirect may already have replaced the startup route.
@@ -52,27 +68,28 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
         return;
       }
 
-      // 1. Authenticated users always proceed directly to main chats (zero onboarding flash)
+      // 1. Authenticated users always proceed directly to main chats.
       final AuthState auth = ref.read(authProvider);
       if (auth.isAuthenticated) {
         context.go('/main/chats');
         return;
       }
 
-      // 2. Unauthenticated first-time users proceed to onboarding
+      // 2. Unauthenticated first-time users proceed to onboarding.
       final SessionState session = ref.read(sessionProvider);
       if (!session.onboardingCompleted) {
         context.go('/onboarding');
         return;
       }
 
-      // 3. Returning unauthenticated users proceed to login
+      // 3. Returning unauthenticated users proceed to login.
       context.go('/login');
     } catch (_) {
+      _loaderDelayTimer?.cancel();
       if (!mounted) return;
       setState(() {
         _hasError = true;
-        _isRetrying = false;
+        _showLoader = false;
       });
     }
   }
@@ -83,101 +100,106 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
     final ColorScheme scheme = Theme.of(context).colorScheme;
 
     return M3OrganicBackground(
+      useLiveCanvas: true,
+      canvasErrorMood: _hasError,
       showBackButton: false,
       showThemeToggle: false,
       child: Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.symmetric(horizontal: 24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              // Hero Brand Logo with unified tag and M3 spring motion
-              Hero(tag: 'app_brand_logo', child: const AppLogoMark(size: 96))
-                  .entrance(scaleFrom: 0.82),
-              const SizedBox(height: 20),
-
-              Text(
-                context.l10n.appName,
-                style: textTheme.displayLarge?.copyWith(
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -0.5,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 440),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                // Unified hero logo matching AppStartupGate 1:1 with zero jump.
+                const Hero(
+                  tag: 'app_brand_logo',
+                  child: AppLogoMark(size: 88),
                 ),
-              ).entrance(delay: const Duration(milliseconds: 80)),
-              const SizedBox(height: 8),
+                const SizedBox(height: 20),
 
-              Text(
-                context.l10n.splashTagline,
-                style: textTheme.bodyLarge?.copyWith(
-                  color: scheme.onSurfaceVariant,
+                Text(
+                  context.l10n.appName,
+                  textAlign: TextAlign.center,
+                  style: textTheme.headlineLarge,
                 ),
-                textAlign: TextAlign.center,
-              ).entrance(delay: const Duration(milliseconds: 140)),
-              const SizedBox(height: 36),
+                const SizedBox(height: 8),
 
-              // Dynamic State: Error with Retry, or subtle M3 indicator if delayed
-              if (_hasError) ...[
-                Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: scheme.errorContainer.withValues(alpha: 0.6),
-                    borderRadius: AppRadii.lgRadius,
-                    border: Border.all(
-                      color: scheme.error.withValues(alpha: 0.3),
+                Text(
+                  context.l10n.splashTagline,
+                  style: textTheme.bodyLarge?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 32),
+
+                if (_hasError)
+                  Semantics(
+                    liveRegion: true,
+                    child: Material(
+                      color: scheme.errorContainer,
+                      shape: RoundedSuperellipseBorder(
+                        borderRadius: BorderRadius.circular(28),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.all(20),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.error_outline_rounded,
+                              color: scheme.onErrorContainer,
+                              size: 28,
+                            ),
+                            const SizedBox(height: 12),
+                            Text(
+                              context.l10n.splashInitError,
+                              style: textTheme.titleMedium?.copyWith(
+                                color: scheme.onErrorContainer,
+                              ),
+                              textAlign: TextAlign.center,
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              context.l10n.splashInitErrorSubtitle,
+                              style: textTheme.bodyMedium?.copyWith(
+                                color: scheme.onErrorContainer,
+                              ),
+                              textAlign: TextAlign.center,
+                            ),
+                            const SizedBox(height: 20),
+                            FilledButton.icon(
+                              onPressed: () {
+                                HapticService.selection();
+                                _startFlow();
+                              },
+                              style: FilledButton.styleFrom(
+                                minimumSize: const Size(48, 48),
+                                shape: RoundedSuperellipseBorder(
+                                  borderRadius: BorderRadius.circular(
+                                    AppShape.field,
+                                  ),
+                                ),
+                              ),
+                              icon: const Icon(Icons.refresh_rounded, size: 18),
+                              label: Text(context.l10n.commonRetry),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
-                  ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.error_outline_rounded,
-                        color: scheme.error,
-                        size: 28,
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        context.l10n.splashInitError,
-                        style: textTheme.titleSmall?.copyWith(
-                          color: scheme.onErrorContainer,
-                          fontWeight: FontWeight.w700,
-                        ),
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        context.l10n.splashInitErrorSubtitle,
-                        style: textTheme.bodySmall?.copyWith(
-                          color: scheme.onErrorContainer.withValues(
-                            alpha: 0.85,
-                          ),
-                        ),
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: 12),
-                      FilledButton.icon(
-                        onPressed: () {
-                          HapticService.selection();
-                          _startFlow();
-                        },
-                        style: FilledButton.styleFrom(
-                          backgroundColor: scheme.error,
-                          foregroundColor: scheme.onError,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: AppRadii.fullRadius,
-                          ),
-                        ),
-                        icon: const Icon(Icons.refresh_rounded, size: 18),
-                        label: Text(context.l10n.commonRetry),
-                      ),
-                    ],
-                  ),
-                ).entrance(),
-              ] else if (_isRetrying) ...[
-                AppLoadingIndicator(
-                  size: 28,
-                  color: scheme.primary,
-                ).entrance(delay: const Duration(milliseconds: 500)),
+                  ).entrance()
+                else if (_showLoader)
+                  AppLoadingIndicator(
+                    size: 28,
+                    color: scheme.primary,
+                  ).entrance()
+                else
+                  const SizedBox(height: 28),
               ],
-            ],
+            ),
           ),
         ),
       ),
